@@ -418,7 +418,7 @@
             </thead>
             <tbody>
                 <tr>
-                    <td style="font-weight: 700;">Anticipo 20%</td>
+                    <td style="font-weight: 700;">Anticipo ({{ $datos["anticipo_porcentaje"] ?? 20 }}%)</td>
                     <td class="monto-col">Bs {{ number_format($datos['anticipo_monto'], 2, ',', '.') }}</td>
                     <td>
                         <span class="status-badge-pagado">&#x2714; {{ $datos['anticipo_estado'] }}</span>
@@ -426,10 +426,14 @@
                     <td>{{ $datos['anticipo_comprobante'] }}</td>
                 </tr>
                 <tr>
-                    <td style="font-weight: 700;">Saldo 80%</td>
+                    <td style="font-weight: 700;">Saldo ({{ $datos["saldo_porcentaje"] ?? 80 }}%)</td>
                     <td class="monto-col">Bs {{ number_format($datos['saldo_monto'], 2, ',', '.') }}</td>
                     <td>
+                        @if(($datos["saldo_monto"] ?? 0) <= 0.01)
+                        <span class="status-badge-pagado">&#x2714; Cancelado</span>
+                    @else
                         <span class="status-badge-pendiente">&#x23F3; Pendiente</span>
+                    @endif
                     </td>
                     <td>—</td>
                 </tr>

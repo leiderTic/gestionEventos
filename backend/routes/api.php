@@ -22,6 +22,7 @@ use App\Http\Controllers\TipoCrmController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DocumentoCotizacionController;
+use App\Http\Controllers\NotificacionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('/v1/auth')->group(function () {
@@ -30,6 +31,8 @@ Route::prefix('/v1/auth')->group(function () {
     
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/profile', [AuthController::class, 'funProfile']);   
+        Route::put('/profile', [AuthController::class, 'updateProfile']);   
+        Route::put('/password', [AuthController::class, 'updatePassword']);   
         Route::post('/logout', [AuthController::class, 'funLogout']);
         Route::get('/me', [AuthController::class, 'me']);
     });
@@ -112,6 +115,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Módulo Administrativo / Pagos
     Route::get('administrativo/pagos-pendientes', [PagoController::class, 'pagosPendientes']);
+    Route::get('notificaciones/pendientes', [NotificacionController::class, 'pendientes']);
     Route::put('pagos/{id}/verificar', [PagoController::class, 'verificarPago']);
 
     // Tarifas y Servicios

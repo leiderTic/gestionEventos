@@ -68,6 +68,14 @@ const model = computed(() => {
         });
     }
 
+    // 4. Mi Cuenta (Perfil e Identidad)
+    sections.push({
+        label: 'MI CUENTA',
+        items: [
+            { label: 'Mi Perfil', icon: 'pi pi-fw pi-user', to: '/admin/perfil' }
+        ]
+    });
+
     return sections;
 });
 </script>

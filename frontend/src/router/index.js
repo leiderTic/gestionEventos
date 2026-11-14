@@ -8,6 +8,7 @@ import Cotizacion from '@/views/admin/cotizacion/Cotizacion.vue';
 import CotizacionDetalle from '@/views/admin/cotizacion/CotizacionDetalle.vue';
 import UsuarioList from '@/views/admin/usuarios/UsuarioList.vue';
 import EspacioList from '@/views/admin/espacios/EspacioList.vue';
+import UsuarioPerfil from '@/views/admin/perfil/UsuarioPerfil.vue';
 import { useAuthStore } from '@/stores/auth';
 
 const routes = [
@@ -84,6 +85,11 @@ const routes = [
             {
                 path: 'roles',
                 redirect: { name: 'usuarios' }
+            },
+            {
+                path: 'perfil',
+                name: 'perfil',
+                component: UsuarioPerfil
             }
         ]
     },

@@ -1,105 +1,198 @@
 <template>
     <div class="px-2 md:px-4 pb-10" v-if="!loading && cotizacion">
-        <!-- HEADER VOLVER -->
-        <div class="flex items-center justify-between mb-4 mt-2">
-            <router-link :to="{ name: 'cotizacion' }">
-                <Button label="Volver a la lista" icon="pi pi-arrow-left" text
-                    class="!text-surface-500 font-bold !p-0 hover:!bg-transparent hover:!text-primary" />
+        <!-- Navegación Superior -->
+        <div class="flex items-center justify-between mb-4 mt-1">
+            <router-link :to="{ name: 'cotizacion' }" class="no-underline">
+                <Button
+                    label="Volver a cotizaciones"
+                    icon="pi pi-arrow-left"
+                    text
+                    size="small"
+                    severity="secondary"
+                    class="!text-xs font-semibold !px-2 hover:!text-primary"
+                />
             </router-link>
-            <!-- <div class="font-bold text-lg text-surface-700">Detalle</div> -->
+
+            <!-- Acceso rápido a datos completos -->
+            <Button
+                label="Ficha de Expediente"
+                icon="pi pi-info-circle"
+                text
+                size="small"
+                severity="secondary"
+                class="!text-xs"
+                @click="drawerVisible = true"
+            />
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <!-- COLUMNA IZQUIERDA: Tarjeta Principal -->
+            <!-- COLUMNA IZQUIERDA: Contenido Principal del Expediente -->
             <div class="lg:col-span-9 space-y-6">
-                <!-- TARJETA PRINCIPAL -->
-                <div
-                    class="bg-white dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-700 shadow-sm p-6 lg:p-8 relative">
+                <!-- TARJETA PRINCIPAL DEL EXPEDIENTE -->
+                <div class="bg-surface-0 dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 shadow-xs p-6 md:p-7 relative">
+                    <!-- ENCABEZADO INSTITUCIONAL -->
+                    <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-5 border-b border-surface-200 dark:border-surface-800">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2 mb-2">
+                                <span class="px-2.5 py-0.5 rounded text-xs font-bold tracking-wider bg-surface-100 dark:bg-surface-800 text-surface-800 dark:text-surface-200 border border-surface-200 dark:border-surface-700">
+                                    {{ cotizacion.codigo }}
+                                </span>
+                                <span class="text-xs text-surface-400">·</span>
+                                <span class="text-xs text-surface-600 dark:text-surface-400 font-medium">
+                                    Emitida el {{ formatDateShort(cotizacion.created_at || cotizacion.fecha_ini) }}
+                                </span>
+                                <span class="text-xs text-surface-400">·</span>
+                                <span class="text-xs text-surface-600 dark:text-surface-400 font-medium flex items-center gap-1.5">
+                                    <i class="pi pi-user text-xs text-surface-400"></i>
+                                    {{ cotizacion.user?.name || 'Sistema' }}
+                                </span>
+                            </div>
 
-                    <!-- ENCABEZADO -->
-                    <div class="flex justify-between items-start mb-6">
-                        <div>
-                            <p
-                                class="text-surface-500 dark:text-surface-400 text-xs font-bold uppercase tracking-wider !m-0 !p-0 leading-none mb-1">
-                                {{ cotizacion.codigo }}</p>
-                            <h2
-                                class="text-2xl lg:text-3xl font-black text-surface-900 dark:text-surface-0 !m-0 !p-0 leading-none">
-                                {{
-                                    getInstitucionNombre() }}</h2>
-                            <p class="text-surface-500 dark:text-surface-400 text-sm !m-0 !p-0 leading-none mt-1">{{
-                                getContactoNombre() }} -
-                                {{ getContactoTelefono() }}</p>
+                            <h1 class="text-2xl sm:text-3xl font-bold text-surface-900 dark:text-surface-0 m-0 leading-tight">
+                                {{ getInstitucionNombre() }}
+                            </h1>
+
+                            <p class="text-sm text-surface-600 dark:text-surface-300 m-0 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <span><strong class="font-semibold text-surface-800 dark:text-surface-100">Titular:</strong> {{ getContactoNombre() }}</span>
+                                <span v-if="getContactoTelefono()" class="text-surface-400">·</span>
+                                <span v-if="getContactoTelefono()" class="flex items-center gap-1.5">
+                                    <i class="pi pi-phone text-xs text-surface-400"></i>
+                                    {{ getContactoTelefono() }}
+                                </span>
+                                <span v-if="getContactoEmail()" class="text-surface-400">·</span>
+                                <span v-if="getContactoEmail()" class="flex items-center gap-1.5">
+                                    <i class="pi pi-envelope text-xs text-surface-400"></i>
+                                    {{ getContactoEmail() }}
+                                </span>
+                            </p>
                         </div>
-                        <div class="text-right flex flex-col items-end">
-                            <span v-if="cotizacion.paso >= 2"
-                                class="border border-[#d8b4fe] text-[#6b21a8] bg-[#f3e8ff] dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800 px-3.5 py-1 rounded-full text-xs font-bold shadow-sm">
-                                Confirmación de Reserva
+
+                        <!-- Estado y Etapa Oficial -->
+                        <div class="flex flex-col md:items-end justify-start gap-1 flex-shrink-0">
+                            <Tag
+                                :severity="obtenerEstadoPaso(cotizacion).severity"
+                                :value="cotizacion.paso >= 2 ? 'Confirmación de Reserva' : obtenerEstadoPaso(cotizacion).label"
+                                class="!text-xs font-bold !px-3 !py-1"
+                            />
+                            <span class="text-xs text-surface-600 dark:text-surface-400 font-semibold mt-0.5">
+                                {{ obtenerEstadoPaso(cotizacion).area }}
                             </span>
-                            <span v-else
-                                class="border border-blue-200 text-blue-600 bg-blue-50 px-3 py-1 rounded-full text-xs font-bold shadow-sm">
-                                {{ getEstadoLabel(cotizacion.paso) }}
-                            </span>
-                            <p class="text-xs text-surface-400 mt-1.5">Por {{ cotizacion.user?.name || 'Sistema' }}</p>
                         </div>
                     </div>
 
-                    <!-- STEPPER HORIZONTAL -->
-                    <div class="flex items-center gap-2 overflow-x-auto pb-4 hide-scrollbar mb-6">
-                        <template v-for="(step, index) in stepsBase" :key="index">
-                            <div class="flex items-center flex-shrink-0">
-                                <div @click="step.id === cotizacion.paso ? drawerVisible = true : null" :class="[
-                                    'px-3 py-1 rounded text-xs border whitespace-nowrap text-center transition-all flex items-center gap-1',
-                                    step.id === cotizacion.paso
-                                        ? 'bg-red-600 text-white border-red-600 font-bold cursor-pointer shadow-sm hover:bg-red-700'
-                                        : step.id < cotizacion.paso
-                                            ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800 font-medium cursor-default'
-                                            : 'bg-surface-50 dark:bg-surface-800 text-surface-400 dark:text-surface-500 border-surface-200 dark:border-surface-700 opacity-60 cursor-default'
-                                ]" :title="step.label">
-                                    <span>{{ step.label }}</span>
-                                    <span v-if="step.id <= cotizacion.paso" class="text-[10px] font-bold">›</span>
-                                </div>
-                            </div>
-                            <div v-if="index < stepsBase.length - 1"
-                                class="w-3 border-t border-dashed border-surface-300 dark:border-surface-700 flex-shrink-0">
-                            </div>
-                        </template>
+                    <!-- BARRA DE ACCIONES EJECUTIVAS -->
+                    <div class="py-4 flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 dark:border-surface-800">
+                        <span class="text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider">
+                            Acciones del Expediente
+                        </span>
+
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <!-- Acciones para Paso 1 (En gestión) -->
+                            <template v-if="cotizacion.paso < 2">
+                                <Button
+                                    label="Reimprimir PDF"
+                                    icon="pi pi-print"
+                                    size="small"
+                                    severity="secondary"
+                                    outlined
+                                    class="font-semibold"
+                                    @click="reimprimirCotizacion"
+                                    :loading="printing"
+                                />
+                                <Button
+                                    label="Gestionar Cotización"
+                                    icon="pi pi-pencil"
+                                    size="small"
+                                    severity="secondary"
+                                    outlined
+                                    class="font-semibold"
+                                    @click="abrirModalEdicion"
+                                />
+                                <Button
+                                    label="Confirmar Reserva / Anticipo"
+                                    icon="pi pi-check-circle"
+                                    size="small"
+                                    severity="primary"
+                                    class="font-bold shadow-xs"
+                                    @click="abrirModalReserva"
+                                />
+                            </template>
+
+                            <!-- Acciones para Paso >= 2 (Reserva confirmada en adelante) -->
+                            <template v-else>
+                                <Button
+                                    label="Reimprimir"
+                                    icon="pi pi-print"
+                                    size="small"
+                                    severity="secondary"
+                                    outlined
+                                    class="font-semibold"
+                                    @click="reimprimirCotizacion"
+                                    :loading="printing"
+                                />
+                                <Button
+                                    label="Ficha de Reserva"
+                                    icon="pi pi-id-card"
+                                    size="small"
+                                    severity="secondary"
+                                    outlined
+                                    class="font-semibold"
+                                    @click="abrirFichaReserva"
+                                />
+                                <Button
+                                    label="Acta Reunión Operativa"
+                                    icon="pi pi-clipboard"
+                                    size="small"
+                                    severity="primary"
+                                    class="font-bold shadow-xs"
+                                    @click="showModalActaReunion = true"
+                                />
+                            </template>
+                        </div>
                     </div>
 
-                    <!-- DATOS DE LA COTIZACION -->
-                    <div
-                        class="grid grid-cols-2 gap-y-4 gap-x-8 text-sm mb-8 border-b border-surface-200 dark:border-surface-800 pb-8">
-                        <div>
-                            <p
-                                class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-wider !m-0 !p-0 leading-none mb-1">
-                                Tipo de
-                                Evento</p>
-                            <p class="font-bold text-surface-900 dark:text-surface-0 !m-0 !p-0 leading-tight">{{
-                                cotizacion.evento?.descripcion || 'No definido'
-                                }}</p>
+                    <!-- FICHA BENTO DE METADATOS DEL EVENTO -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 py-5">
+                        <div class="p-3.5 rounded-lg border border-surface-200 dark:border-surface-800 bg-surface-50/60 dark:bg-surface-800/40">
+                            <span class="text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider block mb-1.5">
+                                Tipo de Evento
+                            </span>
+                            <span class="font-bold text-surface-900 dark:text-surface-0 text-sm flex items-center gap-1.5 truncate">
+                                <i class="pi pi-tag text-xs text-primary"></i>
+                                {{ cotizacion.evento?.descripcion || 'No definido' }}
+                            </span>
                         </div>
-                        <div>
-                            <p
-                                class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-wider !m-0 !p-0 leading-none mb-1">
-                                Fechas</p>
-                            <p class="font-bold text-surface-900 dark:text-surface-0 !m-0 !p-0 leading-tight">{{
-                                formatDateShort(cotizacion.fecha_ini) }} — {{
-                                    formatDateShort(cotizacion.fecha_fin) }} ({{ totalDias }} días)</p>
+
+                        <div class="p-3.5 rounded-lg border border-surface-200 dark:border-surface-800 bg-surface-50/60 dark:bg-surface-800/40">
+                            <span class="text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider block mb-1.5">
+                                Período y Duración
+                            </span>
+                            <span class="font-bold text-surface-900 dark:text-surface-0 text-sm flex items-center gap-1.5 truncate">
+                                <i class="pi pi-calendar text-xs text-primary"></i>
+                                {{ formatDateShort(cotizacion.fecha_ini) }} – {{ formatDateShort(cotizacion.fecha_fin) }}
+                            </span>
+                            <span class="text-xs text-surface-600 dark:text-surface-400 font-medium mt-1 block">
+                                {{ totalDias }} día(s) programado(s)
+                            </span>
                         </div>
-                        <div>
-                            <p
-                                class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-wider !m-0 !p-0 leading-none mb-1">
-                                Espacios</p>
-                            <p class="text-surface-800 dark:text-surface-200 !m-0 !p-0 leading-tight">{{
-                                getEspaciosList() || '-' }}</p>
+
+                        <div class="p-3.5 rounded-lg border border-surface-200 dark:border-surface-800 bg-surface-50/60 dark:bg-surface-800/40">
+                            <span class="text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider block mb-1.5">
+                                Espacios Cotizados
+                            </span>
+                            <span class="font-bold text-surface-900 dark:text-surface-0 text-sm flex items-center gap-1.5 truncate" :title="getEspaciosList()">
+                                <i class="pi pi-building text-xs text-primary"></i>
+                                {{ getEspaciosList() || 'Sin espacios' }}
+                            </span>
                         </div>
-                        <div>
-                            <p
-                                class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-wider !m-0 !p-0 leading-none mb-1">
-                                Descripción
-                            </p>
-                            <p class="text-surface-800 dark:text-surface-200 !m-0 !p-0 leading-tight">{{
-                                cotizacion.descripcion || '-' }}
-                            </p>
+
+                        <div class="p-3.5 rounded-lg border border-surface-200 dark:border-surface-800 bg-surface-50/60 dark:bg-surface-800/40">
+                            <span class="text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider block mb-1.5">
+                                Glosa / Descripción
+                            </span>
+                            <span class="text-sm text-surface-700 dark:text-surface-300 line-clamp-2" :title="cotizacion.descripcion || 'Sin descripción'">
+                                {{ cotizacion.descripcion || 'Sin descripción registrada.' }}
+                            </span>
                         </div>
                     </div>
 
@@ -115,328 +208,200 @@
                         @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
                     />
 
-                    <!-- LISTA DE ITEMS (CARRO) -->
-                    <div class="mb-6 space-y-1">
-                        <template v-if="cotizacion.tarifas && cotizacion.tarifas.length > 0">
-                            <div v-for="(tarifa, index) in cotizacion.tarifas" :key="'t-' + index"
-                                class="flex justify-between py-2 border-b border-surface-100 dark:border-surface-800 items-center">
-                                <div>
-                                    <p
-                                        class="font-bold text-surface-900 dark:text-surface-0 text-sm !m-0 !p-0 leading-tight">
-                                        {{
-                                            tarifa.espacio?.nombre || 'Espacio' }}</p>
-                                    <p
-                                        class="text-xs text-surface-500 dark:text-surface-400 !m-0 !p-0 leading-tight mt-0.5">
-                                        {{
-                                            tarifa.pivot?.dias || 0 }}d × Bs {{ formatCurrency(tarifa.pivot?.precio_aplicado
-                                            || 0) }} ({{ tarifa.evento?.descripcion || tarifa.tipo_tarifa?.nombre ||
-                                            'Tarifa' }})</p>
-                                </div>
-                                <div class="font-black text-surface-900 dark:text-surface-0 text-base">
-                                    Bs {{ formatCurrency(Number(tarifa.pivot?.dias || 0) *
-                                        Number(tarifa.pivot?.precio_aplicado || 0)) }}
-                                </div>
-                            </div>
-                        </template>
+                    <!-- DESGLOSE CONTABLE DE ÍTEMS (Espacios y Servicios) -->
+                    <div class="mt-6">
+                        <div class="flex items-center justify-between pb-2 mb-2 border-b border-surface-200 dark:border-surface-800 text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider">
+                            <span>Concepto / Arrendamiento</span>
+                            <span>Monto Total</span>
+                        </div>
 
-                        <template v-if="cotizacion.servicios && cotizacion.servicios.length > 0">
-                            <div v-for="(servicio, index) in cotizacion.servicios" :key="'s-' + index"
-                                class="flex justify-between py-2 border-b border-surface-100 dark:border-surface-800 items-center">
-                                <div>
-                                    <p
-                                        class="font-bold text-surface-900 dark:text-surface-0 text-sm !m-0 !p-0 leading-tight">
-                                        {{
-                                            servicio.nombre }}</p>
-                                    <p
-                                        class="text-xs text-surface-500 dark:text-surface-400 !m-0 !p-0 leading-tight mt-0.5">
-                                        {{ servicio.pivot?.cantidad || 1 }}u × Bs {{
-                                            formatCurrency(servicio.pivot?.precio_aplicado || 0) }} <span
-                                            v-if="servicio.pivot?.dias">× {{ servicio.pivot.dias }} día(s)</span>
+                        <!-- Filas de Espacios -->
+                        <template v-if="cotizacion.tarifas && cotizacion.tarifas.length > 0">
+                            <div
+                                v-for="(tarifa, index) in cotizacion.tarifas"
+                                :key="'t-' + index"
+                                class="flex items-center justify-between py-2.5 border-b border-surface-100 dark:border-surface-800/80"
+                            >
+                                <div class="min-w-0 pr-4">
+                                    <p class="font-bold text-surface-900 dark:text-surface-0 text-sm m-0 leading-snug flex items-center gap-1.5">
+                                        <i class="pi pi-building text-xs text-primary"></i>
+                                        <span>{{ tarifa.espacio?.nombre || 'Espacio' }}</span>
+                                    </p>
+                                    <p class="text-xs text-surface-600 dark:text-surface-400 font-medium m-0 mt-0.5">
+                                        {{ tarifa.pivot?.dias || 0 }} día(s) × Bs {{ formatCurrency(tarifa.pivot?.precio_aplicado || 0) }}
+                                        <span class="text-surface-400">({{ tarifa.evento?.descripcion || tarifa.tipo_tarifa?.nombre || 'Tarifa Oficial' }})</span>
                                     </p>
                                 </div>
-                                <div class="font-black text-surface-900 dark:text-surface-0 text-base">
-                                    Bs {{ formatCurrency(Number(servicio.pivot?.cantidad || 1) *
-                                        Number(servicio.pivot?.precio_aplicado || 0) * Number(servicio.pivot?.dias || 1)) }}
-                                </div>
+                                <span class="font-bold text-surface-900 dark:text-surface-0 text-sm whitespace-nowrap">
+                                    Bs {{ formatCurrency(Number(tarifa.pivot?.dias || 0) * Number(tarifa.pivot?.precio_aplicado || 0)) }}
+                                </span>
                             </div>
                         </template>
-                    </div>
 
-                    <!-- BANNER TOTAL -->
-                    <div
-                        class="bg-[#06352c] dark:bg-surface-950 text-white py-3.5 px-6 flex justify-between items-center rounded-lg mt-6 shadow-md">
-                        <span class="text-sm font-bold uppercase tracking-wider">TOTAL COTIZACIÓN</span>
-                        <span class="text-xl font-black">Bs {{ formatCurrency(cotizacion.monto_total) }}</span>
-                    </div>
-
-                    <!-- ESTADO DE PAGOS (Activo en paso >= 2 o con pagos registrados) -->
-                    <div v-if="cotizacion.paso >= 2 || (cotizacion.pagos && cotizacion.pagos.length > 0)"
-                        class="border-2 border-emerald-400 bg-emerald-50/20 dark:bg-emerald-950/20 rounded-xl p-5 mt-6 text-left shadow-sm">
-                        <div class="flex items-center gap-2 text-xs font-black text-emerald-700 dark:text-emerald-400 mb-3 tracking-wide">
-                            <i class="pi pi-credit-card text-emerald-600"></i>
-                            <span>ESTADO DE PAGOS</span>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
-                            <!-- Columna 1: ANTICIPO PAGADO -->
-                            <div>
-                                <p class="text-[11px] font-bold text-surface-500 dark:text-surface-400 uppercase tracking-tight m-0">ANTICIPO PAGADO</p>
-                                <p class="text-lg font-black text-emerald-600 dark:text-emerald-400 m-0 leading-tight mt-1">
-                                    Bs {{ formatCurrency(pagoAnticipoMonto) }}
-                                </p>
-                                <p class="text-[11px] text-surface-500 dark:text-surface-400 m-0 mt-0.5">
-                                    {{ pagoAnticipoFecha }}
-                                </p>
-                            </div>
-                            <!-- Columna 2: SALDO PENDIENTE -->
-                            <div>
-                                <p class="text-[11px] font-bold text-surface-500 dark:text-surface-400 uppercase tracking-tight m-0">SALDO PENDIENTE</p>
-                                <p class="text-lg font-black text-red-500 dark:text-red-400 m-0 leading-tight mt-1">
-                                    Bs {{ formatCurrency(saldoPendienteMonto) }}
-                                </p>
-                                <p class="text-[11px] text-surface-500 dark:text-surface-400 m-0 mt-0.5">
-                                    Límite {{ fechaLimitePagoStr }}
-                                </p>
-                            </div>
-                            <!-- Columna 3: GARANTÍA PENDIENTE -->
-                            <div>
-                                <p class="text-[11px] font-bold text-surface-500 dark:text-surface-400 uppercase tracking-tight m-0">GARANTÍA PENDIENTE</p>
-                                <p class="text-lg font-black text-amber-500 dark:text-amber-400 m-0 leading-tight mt-1">
-                                    Bs {{ formatCurrency(garantiaPendienteMonto) }}
-                                </p>
-                                <p class="text-[11px] text-surface-500 dark:text-surface-400 m-0 mt-0.5">
-                                    Límite {{ fechaLimitePagoStr }}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- BOTONERAS DE ACCIÓN -->
-                    <div v-if="cotizacion.paso >= 2" class="mt-6 flex flex-col gap-3">
-                        <Button label="Reimprimir" icon="pi pi-print" severity="secondary" outlined
-                            class="w-full font-bold shadow-sm !py-2.5 !bg-white hover:!bg-surface-50 dark:!bg-surface-800"
-                            @click="reimprimirCotizacion" :loading="printing" />
-
-                        <button type="button" @click="abrirFichaReserva"
-                            class="w-full bg-[#581c87] hover:bg-[#4a148c] text-white font-bold py-2.5 px-4 rounded-lg flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer">
-                            <i class="pi pi-id-card text-sm"></i>
-                            <span>Ficha de Reserva</span>
-                        </button>
-
-                        <button type="button" @click="showModalActaReunion = true"
-                            class="w-full bg-[#581c87] hover:bg-[#4a148c] text-white font-bold py-2.5 px-4 rounded-lg flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer">
-                            <i class="pi pi-clipboard text-sm"></i>
-                            <span>Acta Reunión Operativa</span>
-                        </button>
-                    </div>
-                    <div v-else class="mt-6 flex flex-col gap-3">
-                        <Button label="Reimprimir" icon="pi pi-print" severity="secondary" outlined
-                            class="w-full font-bold shadow-sm" @click="reimprimirCotizacion" :loading="printing" />
-
-                        <Button label="Gestionar Cotización" icon="pi pi-pencil" severity="warning"
-                            class="w-full font-bold shadow-sm" @click="abrirModalEdicion" />
-
-                        <Button :label="'Confirmar Reserva / Registrar Anticipo'" icon="pi pi-check-square"
-                            severity="success" class="w-full font-bold shadow-sm" @click="abrirModalReserva" />
-                    </div>
-                </div>
-
-                <!-- HISTORIAL CRM -->
-                <div
-                    class="bg-white dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-700 shadow-sm relative pt-0">
-                    <!-- CRM HEADER -->
-                    <div
-                        class="flex items-center justify-between p-6 border-b border-surface-100 dark:border-surface-800">
-                        <div class="flex items-center gap-3">
-                            <span
-                                class="bg-yellow-100 dark:bg-yellow-900/30 text-yellow-600 dark:text-yellow-400 rounded-lg p-2 text-sm leading-none shadow-sm">🤝</span>
-                            <h3 class="text-lg font-black text-surface-900 dark:text-surface-0 m-0">Historial CRM</h3>
-                            <span
-                                class="text-xs bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 px-3 py-1 rounded-full font-bold ml-2">0
-                                gestiones</span>
-                        </div>
-                        <Button label="+ Nueva gestión" size="small" severity="primary" class="rounded-full px-4" />
-                    </div>
-
-                    <!-- FORMULARIO NUEVA GESTION -->
-                    <div class="p-6">
-                        <div
-                            class="bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 p-6 rounded-xl text-left shadow-inner">
-                            <h4
-                                class="text-sm font-bold text-primary dark:text-primary-400 mb-4 m-0 uppercase tracking-widest">
-                                +
-                                Registrar nueva gestión</h4>
-
-                            <div class="grid grid-cols-2 gap-4 mb-4">
-                                <div>
-                                    <label
-                                        class="block text-xs font-bold text-surface-500 dark:text-surface-400 mb-2 uppercase tracking-tighter">TIPO</label>
-                                    <Dropdown :options="['Llamada', 'Reunión', 'Correo', 'WhatsApp']"
-                                        placeholder="Llamada" class="w-full" />
+                        <!-- Filas de Servicios Adicionales -->
+                        <template v-if="cotizacion.servicios && cotizacion.servicios.length > 0">
+                            <div
+                                v-for="(servicio, index) in cotizacion.servicios"
+                                :key="'s-' + index"
+                                class="flex items-center justify-between py-2.5 border-b border-surface-100 dark:border-surface-800/80"
+                            >
+                                <div class="min-w-0 pr-4">
+                                    <p class="font-bold text-surface-900 dark:text-surface-0 text-sm m-0 leading-snug flex items-center gap-1.5">
+                                        <i class="pi pi-box text-xs text-primary"></i>
+                                        <span>{{ servicio.nombre }}</span>
+                                    </p>
+                                    <p class="text-xs text-surface-600 dark:text-surface-400 font-medium m-0 mt-0.5">
+                                        {{ servicio.pivot?.cantidad || 1 }} {{ servicio.unidad || 'unidad(es)' }} × Bs {{ formatCurrency(servicio.pivot?.precio_aplicado || 0) }}
+                                        <span v-if="servicio.pivot?.dias">× {{ servicio.pivot.dias }} día(s)</span>
+                                    </p>
                                 </div>
-                                <div>
-                                    <label
-                                        class="block text-xs font-bold text-surface-500 dark:text-surface-400 mb-2 uppercase tracking-tighter">FECHA</label>
-                                    <Calendar placeholder="06/05/2026" class="w-full" />
-                                </div>
+                                <span class="font-bold text-surface-900 dark:text-surface-0 text-sm whitespace-nowrap">
+                                    Bs {{ formatCurrency(Number(servicio.pivot?.cantidad || 1) * Number(servicio.pivot?.precio_aplicado || 0) * Number(servicio.pivot?.dias || 1)) }}
+                                </span>
                             </div>
+                        </template>
 
-                            <div class="mb-4">
-                                <label
-                                    class="block text-xs font-bold text-surface-500 dark:text-surface-400 mb-2 uppercase tracking-tighter">DESCRIPCIÓN</label>
-                                <Textarea rows="3"
-                                    class="w-full border-surface-300 dark:border-surface-700 dark:bg-surface-900" />
-                            </div>
+                        <div v-if="(!cotizacion.tarifas || cotizacion.tarifas.length === 0) && (!cotizacion.servicios || cotizacion.servicios.length === 0)" class="py-4 text-center text-sm text-surface-500">
+                            No se registran ítems cotizados.
+                        </div>
+                    </div>
 
-                            <div class="mb-5">
-                                <label
-                                    class="block text-xs font-bold text-surface-500 dark:text-surface-400 mb-2 uppercase tracking-tighter">RESULTADO
-                                    / SIGUIENTE PASO</label>
-                                <InputText class="w-full dark:border-surface-700 dark:bg-surface-900" />
-                            </div>
-
-                            <Button label="Guardar gestión" severity="primary" class="rounded-full px-6" />
+                    <!-- RESUMEN FINANCIERO Y TOTAL INSTITUCIONAL -->
+                    <div class="mt-6 p-4 rounded-xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                        <div class="text-xs text-surface-600 dark:text-surface-400 space-y-0.5 font-medium">
+                            <p class="m-0">Todos los precios incluyen impuestos de ley vigentes (IVA / IT).</p>
+                            <p class="m-0 text-xs text-surface-500">Validez sujeta a confirmación de reserva y suscripción de contrato.</p>
                         </div>
 
-                        <p class="text-surface-400 text-sm text-center mt-8 mb-4">Sin gestiones registradas aún.</p>
-                    </div>
-                </div>
-
-                <!-- HISTORIAL DE AUDITORÍA (Cambios en la cotización) -->
-                <div v-if="cotizacion.historial && cotizacion.historial.length > 0"
-                    class="bg-white dark:bg-surface-900 rounded-2xl border border-surface-200 dark:border-surface-700 shadow-sm relative pt-0 mt-6">
-                    <div
-                        class="flex items-center justify-between p-6 border-b border-surface-100 dark:border-surface-800">
-                        <div class="flex items-center gap-3">
-                            <i
-                                class="pi pi-history text-primary dark:text-primary-400 bg-primary-50 dark:bg-primary-900/20 p-2 rounded-lg text-sm"></i>
-                            <h3 class="text-lg font-black text-surface-900 dark:text-surface-0 m-0">Auditoría de Cambios
-                            </h3>
-                            <span
-                                class="text-xs bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 px-3 py-1 rounded-full font-bold ml-2">
-                                {{ cotizacion.historial.length }} cambios
+                        <div class="flex items-baseline gap-4 self-end md:self-center">
+                            <span class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider">
+                                Total Cotización
+                            </span>
+                            <span class="text-2xl font-black text-surface-900 dark:text-surface-0">
+                                Bs {{ formatCurrency(cotizacion.monto_total) }}
                             </span>
                         </div>
                     </div>
-                    <div class="p-6 pt-0 space-y-4">
-                        <div v-for="(item, index) in cotizacion.historial" :key="index"
-                            class="bg-surface-50 dark:bg-surface-800 p-4 rounded-xl border border-surface-200 dark:border-surface-700 relative hover:border-primary/30 transition-all">
-                            <div class="flex justify-between items-start mb-2">
-                                <div class="flex items-center gap-2">
-                                    <div
-                                        class="w-8 h-8 rounded-full bg-primary/10 dark:bg-primary-900/40 flex items-center justify-center text-primary dark:text-primary-400">
-                                        <i class="pi pi-user text-xs"></i>
-                                    </div>
-                                    <div class="flex flex-col">
-                                        <span
-                                            class="font-bold text-surface-900 dark:text-surface-0 text-sm leading-none">{{
-                                                item.user?.name || 'Usuario' }}</span>
-                                        <span
-                                            class="text-[10px] text-surface-400 dark:text-surface-500 font-medium mt-1 uppercase tracking-tighter">
-                                            {{ formatDateTime(item.created_at) }}
-                                        </span>
-                                    </div>
-                                </div>
-                                <div
-                                    class="bg-primary/5 dark:bg-primary-900/20 text-primary dark:text-primary-400 text-[10px] font-bold px-2 py-0.5 rounded uppercase">
-                                    Edición
-                                </div>
-                            </div>
-                            <div class="pl-10">
-                                <p
-                                    class="text-sm text-surface-600 dark:text-surface-300 m-0 leading-relaxed italic border-l-2 border-surface-200 dark:border-surface-700 pl-3 py-1">
-                                    "{{ item.motivo }}"
+
+                    <!-- ESTADO DE PAGOS (Activo en paso >= 2 o con pagos registrados) -->
+                    <div
+                        v-if="cotizacion.paso >= 2 || (cotizacion.pagos && cotizacion.pagos.length > 0)"
+                        class="mt-6 p-5 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50/30 dark:bg-surface-800/20"
+                    >
+                        <div class="flex items-center gap-2 text-xs font-bold text-surface-700 dark:text-surface-300 mb-3 uppercase tracking-wider">
+                            <i class="pi pi-credit-card text-primary"></i>
+                            <span>Estado de Liquidación y Pagos</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <!-- Columna 1: ANTICIPO PAGADO -->
+                            <div class="p-3.5 rounded-lg bg-surface-0 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                                <span class="text-[11px] font-semibold text-surface-500 uppercase tracking-tight block">
+                                    Anticipo Registrado
+                                </span>
+                                <p class="text-lg font-bold text-emerald-600 dark:text-emerald-400 m-0 mt-1 leading-tight">
+                                    Bs {{ formatCurrency(pagoAnticipoMonto) }}
                                 </p>
+                                <span class="text-[11px] text-surface-400 mt-1 block">
+                                    {{ pagoAnticipoFecha }}
+                                </span>
+                            </div>
+
+                            <!-- Columna 2: SALDO PENDIENTE -->
+                            <div class="p-3.5 rounded-lg bg-surface-0 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                                <span class="text-[11px] font-semibold text-surface-500 uppercase tracking-tight block">
+                                    Saldo Pendiente (80%)
+                                </span>
+                                <p class="text-lg font-bold text-surface-900 dark:text-surface-0 m-0 mt-1 leading-tight">
+                                    Bs {{ formatCurrency(saldoPendienteMonto) }}
+                                </p>
+                                <span class="text-[11px] text-surface-500 mt-1 block">
+                                    Límite: {{ fechaLimitePagoStr }}
+                                </span>
+                            </div>
+
+                            <!-- Columna 3: GARANTÍA PENDIENTE -->
+                            <div class="p-3.5 rounded-lg bg-surface-0 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                                <span class="text-[11px] font-semibold text-surface-500 uppercase tracking-tight block">
+                                    Garantía (20%)
+                                </span>
+                                <p class="text-lg font-bold text-amber-600 dark:text-amber-400 m-0 mt-1 leading-tight">
+                                    Bs {{ formatCurrency(garantiaPendienteMonto) }}
+                                </p>
+                                <span class="text-[11px] text-surface-500 mt-1 block">
+                                    Límite: {{ fechaLimitePagoStr }}
+                                </span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-            </div>
+                <!-- BITÁCORA COMERCIAL Y SEGUIMIENTO CRM (Componente Modular) -->
+                <DetalleHistorialCrm
+                    :reuniones="cotizacion.reuniones || []"
+                    :gestiones="cotizacion.crms || []"
+                    :saving="savingCrm"
+                    @guardar="guardarGestionCrm"
+                    @abrir-acta="abrirModalActaDesdeHistorial"
+                />
 
-            <!-- COLUMNA DERECHA: Flujo de Aprobación -->
-            <div class="lg:col-span-3">
+                <!-- HISTORIAL DE AUDITORÍA (Cambios en la cotización) -->
                 <div
-                    class="bg-white dark:bg-surface-900 rounded-2xl shadow-sm border border-surface-200 dark:border-surface-700 p-5 sticky top-24">
-                    <h3
-                        class="text-base font-black text-surface-800 dark:text-surface-0 mb-4 flex items-center gap-2 m-0 tracking-tight leading-none">
-                        <i class="pi pi-list-check text-emerald-700 dark:text-emerald-400"></i> Flujo de Aprobación
-                    </h3>
+                    v-if="cotizacion.historial && cotizacion.historial.length > 0"
+                    class="bg-surface-0 dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 shadow-xs p-6"
+                >
+                    <div class="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-surface-200 dark:border-surface-800">
+                        <i class="pi pi-history text-primary"></i>
+                        <h3 class="text-sm font-bold text-surface-900 dark:text-surface-0 m-0">
+                            Auditoría de Modificaciones
+                        </h3>
+                        <span class="text-xs bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-400 px-2.5 py-0.5 rounded-full font-semibold ml-auto">
+                            {{ cotizacion.historial.length }} registro(s)
+                        </span>
+                    </div>
 
                     <div class="space-y-3">
-                        <div v-for="step in approvalCards" :key="step.id" :class="[
-                            'rounded-xl border p-3 flex gap-3 items-center relative transition-all',
-                            step.status === 'completed'
-                                ? 'bg-[#f0fdf4] dark:bg-emerald-950/20 border-[#86efac] dark:border-emerald-800/60 shadow-sm'
-                                : (step.status === 'current'
-                                    ? 'bg-[#fffbeb] dark:bg-amber-950/20 border-[#fcd34d] dark:border-amber-700/60 shadow-md'
-                                    : 'bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-800 opacity-60')
-                        ]">
-
-                            <!-- Icono Izquierdo Base -->
-                            <div class="w-9 h-9 rounded-xl flex-shrink-0 flex items-center justify-center transition-colors"
-                                :class="step.iconBgClass">
-                                <i :class="[step.icon, 'text-sm']"></i>
+                        <div
+                            v-for="(item, index) in cotizacion.historial"
+                            :key="index"
+                            class="p-3.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50/40 dark:bg-surface-800/30 text-xs"
+                        >
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <span class="font-bold text-surface-900 dark:text-surface-0">
+                                    {{ item.user?.name || 'Usuario' }}
+                                </span>
+                                <span class="text-[11px] text-surface-500 font-mono">
+                                    {{ formatDateTime(item.created_at) }}
+                                </span>
                             </div>
-
-                            <!-- Contenido Central -->
-                            <div class="flex-grow min-w-0 text-left">
-                                <div class="flex items-center gap-1.5 !m-0 !p-0">
-                                    <p class="font-bold text-surface-900 dark:text-surface-0 text-xs !m-0 !p-0 truncate leading-tight">
-                                        {{ step.title }}
-                                    </p>
-                                    <span v-if="step.canView" @click="step.onView()"
-                                        class="text-[10px] text-surface-400 dark:text-surface-500 hover:text-primary cursor-pointer whitespace-nowrap font-medium">
-                                        ▶ ver
-                                    </span>
-                                </div>
-
-                                <p v-if="step.line1"
-                                    class="text-[11px] text-surface-700 dark:text-surface-300 font-medium !m-0 !p-0 truncate leading-tight mt-1">
-                                    {{ step.line1 }}
-                                </p>
-                                <p v-if="step.line2"
-                                    class="text-[10px] text-surface-500 dark:text-surface-400 !m-0 !p-0 truncate leading-tight mt-0.5">
-                                    {{ step.line2 }}
-                                </p>
-                            </div>
-
-                            <!-- Icono Derecho -->
-                            <div class="flex-shrink-0 flex justify-center items-center w-6">
-                                <!-- Checkmark cuadrado verde -->
-                                <div v-if="step.status === 'completed'"
-                                    class="w-5 h-5 rounded bg-[#22c55e] text-white flex items-center justify-center text-[10px] font-black shadow-sm">
-                                    <i class="pi pi-check"></i>
-                                </div>
-                                <!-- Reloj de arena animado -->
-                                <i v-else-if="step.status === 'current'"
-                                    class="pi pi-hourglass text-amber-500 text-sm animate-pulse"></i>
-                                <!-- Círculo vacío -->
-                                <div v-else
-                                    class="w-3.5 h-3.5 rounded-full border-2 border-surface-300 dark:border-surface-600">
-                                </div>
-                            </div>
+                            <p class="text-surface-600 dark:text-surface-300 m-0 italic">
+                                "{{ item.motivo }}"
+                            </p>
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <!-- COLUMNA DERECHA: Flujo de Aprobación Institucional (Componente Modular) -->
+            <div class="lg:col-span-3">
+                <DetalleFlujoAprobacion :approvalCards="approvalCards" />
             </div>
         </div>
 
         <!-- Sidebar Drawer Detalles -->
-        <Drawer v-model:visible="drawerVisible" position="right" style="width: 20vw"
+        <Drawer v-model:visible="drawerVisible" position="right" style="width: 24rem"
             class="p-0 border-l border-surface-200 dark:border-surface-800"
-            :pt="{ header: { class: 'bg-[#06352c] dark:bg-surface-950 text-white border-b border-white/10 dark:border-surface-800' }, closeButton: { class: 'text-white hover:bg-white/10', style: 'right: 1.5rem; position: absolute;' } }">
+            :pt="{ header: { class: 'bg-surface-900 text-surface-0 border-b border-surface-800' }, closeButton: { class: 'text-surface-400 hover:text-surface-0 hover:bg-surface-800', style: 'right: 1.5rem; position: absolute;' } }">
             <template #header>
                 <div class="flex items-center gap-3">
-                    <div
-                        class="bg-primary-700/50 dark:bg-primary-500/20 p-2.5 rounded-full flex items-center justify-center">
-                        <i class="pi pi-user text-primary-100 dark:text-primary-400 text-xl"></i>
+                    <div class="bg-primary/20 text-primary-300 p-2 rounded-lg flex items-center justify-center">
+                        <i class="pi pi-file text-lg"></i>
                     </div>
                     <div>
-                        <h2 class="text-base font-bold m-0 leading-tight text-white dark:text-surface-0">Cotización
-                            Comercial</h2>
-                        <span class="text-xs opacity-90 truncate text-primary-100 dark:text-surface-400 font-medium">{{
-                            getInstitucionNombre() }} • {{
-                                cotizacion.codigo }}</span>
+                        <h2 class="text-sm font-bold m-0 leading-tight text-surface-0">Expediente Institucional</h2>
+                        <span class="text-xs text-surface-400 font-medium">
+                            {{ cotizacion.codigo }}
+                        </span>
                     </div>
                 </div>
             </template>
@@ -563,30 +528,30 @@
         <template #header>
             <div class="flex flex-col w-full">
                 <div
-                    class="flex items-center justify-between w-full bg-[#06352c] text-white p-3 pl-5 border-b border-[#0d4a3e]">
+                    class="flex items-center justify-between w-full bg-surface-900 text-surface-0 p-3.5 pl-5 border-b border-surface-800">
                     <div class="flex items-center gap-2.5">
-                        <div class="border-2 border-white/30 p-1.5 rounded-lg flex items-center justify-center">
-                            <i class="pi pi-pencil text-base text-white"></i>
+                        <div class="border border-surface-700 p-1.5 rounded-lg flex items-center justify-center bg-surface-800">
+                            <i class="pi pi-pencil text-base text-primary"></i>
                         </div>
                         <div class="flex flex-col">
                             <span class="font-bold text-sm leading-none">GESTIONAR COTIZACIÓN</span>
-                            <span class="text-xs text-white/60 uppercase tracking-widest mt-0.5">
+                            <span class="text-xs text-surface-400 uppercase tracking-widest mt-0.5">
                                 {{ formEdit.codigo || cotizacion?.codigo || 'COT-000' }} •
-                                <span class="text-white font-bold">{{ getEstadoLabel(cotizacion?.paso) }}</span>
+                                <span class="text-surface-0 font-bold">{{ getEstadoLabel(cotizacion?.paso) }}</span>
                             </span>
                         </div>
                     </div>
                     <div class="flex items-center gap-2">
                         <Button icon="pi pi-times" text rounded @click="cerrarModalEdicion"
-                            class="!text-white hover:bg-white/10 w-8 h-8" />
+                            class="!text-surface-400 hover:!text-surface-0 hover:bg-surface-800 w-8 h-8" />
                     </div>
                 </div>
                 <!-- Banner Alerta -->
                 <div
-                    class="px-5 py-2.5 bg-orange-50 dark:bg-orange-900/20 border-b border-orange-200 dark:border-orange-800/30">
-                    <div class="flex items-start gap-2 text-orange-700 dark:text-orange-300">
+                    class="px-5 py-2.5 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800/40">
+                    <div class="flex items-start gap-2 text-amber-800 dark:text-amber-300">
                         <i class="pi pi-exclamation-triangle mt-0.5 text-sm flex-shrink-0"></i>
-                        <div class="text-sm font-medium">
+                        <div class="text-xs font-medium">
                             <strong>Solo editable en estado "En gestión".</strong> Los cambios se aplican al guardar.
                             Una vez confirmada, deberás crear una nueva versión.
                         </div>
@@ -600,9 +565,9 @@
 
             <!-- SECCIÓN 1: DATOS DEL EVENTO -->
             <div>
-                <div class="flex items-center gap-2 mb-4 pl-3 border-l-4 border-[#06352c] dark:border-primary-400 py-1">
-                    <i class="pi pi-calendar text-[#06352c] dark:text-primary-400 text-base"></i>
-                    <span class="font-bold text-base text-[#06352c] dark:text-primary-400">Datos del Evento</span>
+                <div class="flex items-center gap-2 mb-4 pl-3 border-l-4 border-primary py-1">
+                    <i class="pi pi-calendar text-primary text-base"></i>
+                    <span class="font-bold text-base text-primary">Datos del Evento</span>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="flex flex-col gap-2">
@@ -629,9 +594,9 @@
 
             <!-- SECCIÓN 2: ESPACIOS — Configura días por espacio -->
             <div>
-                <div class="flex items-center gap-2 mb-4 pl-3 border-l-4 border-[#06352c] dark:border-primary-400 py-1">
-                    <i class="pi pi-building text-[#06352c] dark:text-primary-400 text-base"></i>
-                    <span class="font-bold text-base text-[#06352c] dark:text-primary-400">Espacios — Configura días por
+                <div class="flex items-center gap-2 mb-4 pl-3 border-l-4 border-primary py-1">
+                    <i class="pi pi-building text-primary text-base"></i>
+                    <span class="font-bold text-base text-primary">Espacios — Configura días por
                         espacio</span>
                 </div>
 
@@ -740,9 +705,9 @@
 
             <!-- SECCIÓN 3: SERVICIOS ADICIONALES -->
             <div>
-                <div class="flex items-center gap-2 mb-4 pl-3 border-l-4 border-[#06352c] dark:border-primary-400 py-1">
-                    <i class="pi pi-briefcase text-[#06352c] dark:text-primary-400 text-base"></i>
-                    <span class="font-bold text-base text-[#06352c] dark:text-primary-400">Servicios Adicionales</span>
+                <div class="flex items-center gap-2 mb-4 pl-3 border-l-4 border-primary py-1">
+                    <i class="pi pi-briefcase text-primary text-base"></i>
+                    <span class="font-bold text-base text-primary">Servicios Adicionales</span>
                 </div>
 
                 <!-- Cabecera tabular -->
@@ -812,7 +777,7 @@
                     <!-- Total -->
                     <div class="col-span-3 text-right pr-2">
                         <template v-if="isServicioInEdit(sv.id)">
-                            <span class="font-black text-sm text-[#06352c] dark:text-primary-300">
+                            <span class="font-black text-sm text-primary dark:text-primary-400">
                                 Bs {{ formatCurrency(calcularServicioEditSubtotal(sv)) }}
                             </span>
                         </template>
@@ -829,20 +794,20 @@
                     <span class="text-xs text-surface-500 dark:text-surface-400 font-medium">Subtotal servicios: Bs {{
                         formatCurrency(calcularTotalServiciosEdit) }}</span>
                 </div>
-                <div class="bg-[#06352c] text-white rounded-xl px-5 py-4 flex justify-between items-center shadow-lg">
+                <div class="bg-surface-900 text-surface-0 rounded-xl px-5 py-4 flex justify-between items-center shadow-md border border-surface-800">
                     <div>
-                        <span class="text-sm font-bold text-white uppercase tracking-wider">TOTAL ACTUALIZADO</span>
-                        <div class="text-xs text-white/60 mt-0.5">Incluye espacios y servicios</div>
+                        <span class="text-sm font-bold text-surface-0 uppercase tracking-wider">TOTAL ACTUALIZADO</span>
+                        <div class="text-xs text-surface-400 mt-0.5">Incluye espacios y servicios</div>
                     </div>
-                    <span class="text-2xl font-black text-white">Bs {{ formatCurrency(calcularTotalEdit) }}</span>
+                    <span class="text-2xl font-black text-surface-0">Bs {{ formatCurrency(calcularTotalEdit) }}</span>
                 </div>
             </div>
 
             <!-- SECCIÓN 5: MOTIVO DEL CAMBIO -->
             <div>
-                <div class="flex items-center gap-2 mb-4 pl-3 border-l-4 border-[#06352c] dark:border-primary-400 py-1">
-                    <i class="pi pi-pencil text-[#06352c] dark:text-primary-400 text-base"></i>
-                    <span class="font-bold text-base text-[#06352c] dark:text-primary-400">Motivo del Cambio <span
+                <div class="flex items-center gap-2 mb-4 pl-3 border-l-4 border-primary py-1">
+                    <i class="pi pi-pencil text-primary text-base"></i>
+                    <span class="font-bold text-base text-primary">Motivo del Cambio <span
                             class="text-red-500">*</span></span>
                 </div>
                 <div
@@ -860,8 +825,8 @@
 
             <!-- SECCIÓN 6: BOTÓN DE ACCIÓN PRINCIPAL -->
             <div class="pt-4 border-t border-surface-200 dark:border-surface-700">
-                <Button label="Guardar versión actualizada" icon="pi pi-save"
-                    class="w-full !bg-[#06352c] dark:!bg-primary-600 !border-none !py-4 !text-base !font-bold shadow-xl hover:!bg-[#0a4a3e] dark:hover:!bg-primary-700 transition-all text-white"
+                <Button label="Guardar versión actualizada" icon="pi pi-save" severity="primary"
+                    class="w-full !py-3.5 !text-base font-bold shadow-md"
                     @click="guardarVersionEditada" :loading="savingEdit" :disabled="savingEdit" />
             </div>
 
@@ -876,25 +841,24 @@
         <template #default>
             <!-- Header Modal PDF -->
             <div
-                class="bg-[#06352c] dark:bg-surface-900 text-white px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 border-b border-white/10 dark:border-surface-700">
+                class="bg-surface-900 text-surface-0 px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 border-b border-surface-800">
                 <div class="flex items-center gap-3">
-                    <div class="bg-yellow-400 p-1.5 rounded-lg flex items-center justify-center shadow-lg">
-                        <i class="pi pi-file-pdf text-xl text-[#06352c]"></i>
+                    <div class="bg-primary/20 text-primary-300 p-2 rounded-lg flex items-center justify-center">
+                        <i class="pi pi-file-pdf text-xl"></i>
                     </div>
                     <div class="flex flex-col">
-                        <span class="font-bold text-lg leading-none">Vista Previa del Documento</span>
-                        <span class="text-[10px] text-white/60 uppercase tracking-widest mt-1">Reimpresión
-                            Oficial</span>
+                        <span class="font-bold text-base leading-none">Vista Previa del Documento</span>
+                        <span class="text-xs text-surface-400 uppercase tracking-widest mt-1">Reimpresión Oficial</span>
                     </div>
                 </div>
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2">
                     <Button label="Imprimir / PDF" icon="pi pi-print" severity="secondary" @click="printPdfPreview"
-                        class="!bg-white dark:!bg-surface-800 !text-[#06352c] dark:!text-primary-400 !border-none !py-2 !px-5 !font-bold shadow-lg hover:!bg-surface-100 dark:hover:!bg-surface-700 transition-all font-bold" />
-                    <Button label="Guardar PDF" icon="pi pi-save" severity="success" @click="downloadPdfPreview"
-                        class="!py-2 !px-5 !font-bold shadow-lg hover:scale-105 active:scale-95 transition-all" />
-                    <div class="w-px h-8 bg-white/20 mx-1"></div>
+                        class="!text-xs font-bold" />
+                    <Button label="Guardar PDF" icon="pi pi-download" severity="primary" @click="downloadPdfPreview"
+                        class="!text-xs font-bold" />
+                    <div class="w-px h-6 bg-surface-700 mx-1"></div>
                     <Button icon="pi pi-times" text rounded @click="showPdfPreview = false"
-                        class="!text-white hover:bg-white/10 w-10 h-10" />
+                        class="!text-surface-400 hover:!text-surface-0 w-8 h-8" />
                 </div>
             </div>
 
@@ -910,10 +874,10 @@
                     </div>
                 </div>
                 <!-- Footer Tip -->
-                <div class="p-3 bg-[#f8fafc] dark:bg-surface-900 border-t border-surface text-center">
+                <div class="p-3 bg-surface-50 dark:bg-surface-900 border-t border-surface-200 dark:border-surface-800 text-center">
                     <span class="text-xs text-surface-600 dark:text-surface-400 flex items-center justify-center gap-2">
                         <i class="pi pi-info-circle text-primary"></i>
-                        <span>Usa la opción <strong class="text-[#06352c] dark:text-primary">Imprimir / PDF</strong>
+                        <span>Usa la opción <strong class="text-primary">Imprimir / PDF</strong>
                             para obtener una copia perfecta.</span>
                     </span>
                 </div>
@@ -923,363 +887,345 @@
 
     <!-- Modal de Confirmación de Reserva / Registro de Anticipo -->
     <Dialog v-model:visible="showModalReserva" modal :showHeader="false"
-        class="!p-0 !border-none !overflow-hidden max-w-[800px]" :style="{ width: '95vw' }"
-        :contentStyle="{ padding: '0' }">
+        class="!p-0 !border-0 !rounded-2xl !overflow-hidden shadow-2xl max-w-[920px]"
+        :style="{ width: '95vw', maxHeight: '90vh' }"
+        :contentStyle="{ padding: '0', display: 'flex', flexDirection: 'column', height: '100%', maxHeight: '90vh', overflow: 'hidden' }">
 
         <template #default>
-            <!-- Header Modal -->
-            <div class="flex flex-col w-full">
-                <div
-                    class="flex items-center justify-between w-full bg-[#06352c] text-white p-3 pl-5 border-b border-[#0d4a3e]">
-                    <div class="flex items-center gap-2.5">
-                        <div class="border-2 border-white/30 p-1.5 rounded-lg flex items-center justify-center">
-                            <i class="pi pi-check-square text-base text-white"></i>
+            <div class="flex flex-col h-full max-h-[90vh] bg-surface-0 dark:bg-surface-950 overflow-hidden">
+                <!-- TOP HEADER: Premium Executive Institutional Bar -->
+                <div class="shrink-0 bg-surface-900 dark:bg-surface-950 text-surface-0 px-6 py-4 flex items-center justify-between border-b border-surface-800">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-surface-800 border border-surface-700 flex items-center justify-center text-primary shadow-inner shrink-0">
+                            <i class="pi pi-check-circle text-2xl text-emerald-400"></i>
                         </div>
                         <div class="flex flex-col">
-                            <span class="font-bold text-sm leading-none uppercase tracking-wide text-white">CONFIRMACIÓN
-                                DE RESERVA / REGISTRAR ANTICIPO</span>
-                            <span class="text-[0.65rem] text-white/80 uppercase tracking-widest mt-0.5 font-bold">
-                                {{ getInstitucionNombre() }} • PASO 1+2 EN UNO
+                            <div class="flex items-center gap-2.5">
+                                <span class="font-bold text-base sm:text-lg leading-tight text-white uppercase tracking-wider">
+                                    Confirmación de Reserva &bull; Registro de Anticipo
+                                </span>
+                                <span class="px-2 py-0.5 rounded text-xs font-bold bg-primary/20 text-emerald-300 border border-primary/30 font-mono">
+                                    {{ cotizacion.codigo }}
+                                </span>
+                            </div>
+                            <span class="text-xs text-surface-400 mt-1 flex flex-wrap items-center gap-2 font-medium">
+                                <span class="text-surface-200 font-semibold">{{ getInstitucionNombre() }}</span>
+                                <span>&bull;</span>
+                                <span>{{ cotizacion.evento?.descripcion }}</span>
+                                <span>&bull;</span>
+                                <span class="text-surface-300 font-semibold">{{ getEspaciosList() }} ({{ totalDias }} días)</span>
                             </span>
                         </div>
                     </div>
                     <Button icon="pi pi-times" text rounded @click="showModalReserva = false"
-                        class="!text-white hover:bg-white/10 w-9 h-9" />
+                        class="!text-surface-400 hover:!text-white hover:bg-surface-800 w-9 h-9 transition-colors shrink-0" />
                 </div>
-            </div>
 
-            <div class="p-6 space-y-5 bg-surface-0 dark:bg-surface-900 overflow-y-auto max-h-[85vh]"
-                style="font-family: var(--font-family) !important;">
+                <!-- SCROLLABLE BODY (Only one clean scrollbar!) -->
+                <div class="flex-1 min-h-0 overflow-y-auto p-6 space-y-6 bg-surface-0 dark:bg-surface-950">
 
-                <div class="flex flex-col gap-1 mb-2">
-                    <h2 class="text-xl font-black text-surface-900 dark:text-surface-0 m-0 leading-tight">{{
-                        getInstitucionNombre() }}</h2>
-                    <p class="text-xs text-surface-500 dark:text-surface-400 m-0 font-medium italic">
-                        {{ cotizacion.evento?.descripcion }} &bull; {{ getEspaciosList() }} &bull; {{ totalDias }} días
-                    </p>
-                </div>
-                <div
-                    class="bg-[#0b3d33] dark:bg-surface-800 rounded-2xl p-5 shadow-xl border border-white/10 dark:border-surface-700">
-                    <h3 class="uppercase tracking-widest mb-4 mt-0 text-center"
-                        style="color: #ffffff !important; font-size: 14px !important; font-weight: 900 !important; opacity: 1 !important; text-shadow: 0 2px 4px rgba(0,0,0,0.5) !important; font-family: var(--font-family) !important;">
-                        RESUMEN FINANCIERO AUTOMÁTICO
-                    </h3>
+                    <!-- RESUMEN FINANCIERO AUTOMÁTICO (Premium Dark Executive Card) -->
+                    <div class="bg-surface-900 text-surface-0 rounded-2xl p-5 border border-surface-800 shadow-xl relative overflow-hidden">
+                        <div class="absolute -right-16 -top-16 w-56 h-56 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                        <div class="absolute -left-16 -bottom-16 w-56 h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
 
-                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        <!-- Total -->
-                        <div class="bg-white/5 border border-white/10 p-3.5 rounded-xl text-center">
-                            <span class="text-[9px] text-white/40 uppercase font-black tracking-tighter">Total
-                                Cotización</span>
-                            <div class="text-lg font-black text-white mt-1">Bs {{ formatCurrency(subtotalReserva) }}
+                        <div class="flex items-center justify-between mb-4 pb-3 border-b border-surface-800 relative z-10">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                                    <i class="pi pi-calculator text-sm"></i>
+                                </div>
+                                <h3 class="uppercase tracking-wider m-0 text-xs font-bold text-surface-100">
+                                    Resumen Financiero Oficial &bull; Art. 39 - 41
+                                </h3>
                             </div>
-                        </div>
-                        <!-- Anticipo -->
-                        <div
-                            class="bg-orange-500/10 border border-orange-500/30 p-4 rounded-xl text-center relative overflow-hidden">
-                            <div class="absolute -right-2 -top-2 bg-orange-500/20 w-8 h-8 rounded-full blur-xl"></div>
-                            <span class="text-[9px] text-orange-400 uppercase font-black tracking-tighter">Anticipo Mín.
-                                20%</span>
-                            <div class="text-lg font-black text-orange-500 mt-1">Bs {{ formatCurrency(anticipoReserva)
-                            }}</div>
-                            <span class="text-[8px] text-orange-400/60 block mt-1">Rango: 20% a 100%</span>
-                        </div>
-                        <!-- Saldo -->
-                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
-                            <span class="text-[9px] text-white/40 uppercase font-black tracking-tighter">Saldo ({{
-                                porcentajeSaldoReserva }}%)</span>
-                            <div class="text-lg font-black text-white mt-1">Bs {{ formatCurrency(saldoReserva) }}</div>
-                            <span class="text-[8px] text-white/30 block mt-1">Hasta: {{ formatDateShort(fechaLimitePago)
-                            }}</span>
-                        </div>
-                        <!-- Garantía -->
-                        <div class="bg-white/5 border border-white/10 p-4 rounded-xl text-center">
-                            <span class="text-[9px] text-white/40 uppercase font-black tracking-tighter">Garantía
-                                20%</span>
-                            <div class="text-lg font-black text-white mt-1">Bs {{ formatCurrency(garantiaReserva) }}
-                            </div>
-                            <span class="text-[8px] text-white/30 block mt-1">Hasta: {{ formatDateShort(fechaLimitePago)
-                            }}</span>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
-                        <div
-                            class="flex items-center gap-2 bg-orange-500/5 px-3 py-1.5 rounded-lg border border-orange-500/10">
-                            <i class="pi pi-calendar-clock text-orange-400 text-xs"></i>
-                            <span class="text-[10px] text-white/70">
-                                <strong class="text-orange-400">Fecha límite pago saldo:</strong> {{
-                                    formatDateShort(fechaLimitePago) }}
-                                <span class="text-white/40 ml-1">(10 días antes del evento)</span>
+                            <span class="text-xs text-surface-400 font-medium">
+                                Liquidación automática según arancel
                             </span>
                         </div>
-                        <div class="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-lg border border-white/10">
-                            <i class="pi pi-shield text-white/40 text-xs"></i>
-                            <span class="text-[10px] text-white/70">
-                                <strong class="text-white/90">Fecha límite garantía:</strong> {{
-                                    formatDateShort(fechaLimitePago) }}
+
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 relative z-10">
+                            <!-- Total Cotización -->
+                            <div class="bg-white/5 border border-white/10 rounded-xl p-3.5 flex flex-col justify-between text-center">
+                                <span class="text-xs text-surface-400 uppercase font-bold tracking-tight">Total Cotización</span>
+                                <div class="text-lg sm:text-xl font-black text-white mt-1">
+                                    Bs {{ formatCurrency(subtotalReserva) }}
+                                </div>
+                                <span class="text-xs text-surface-400 mt-1">Subtotal liquidado</span>
+                            </div>
+
+                            <!-- Anticipo Mínimo 20% (Destacado) -->
+                            <div class="bg-emerald-500/15 border-2 border-emerald-400/40 rounded-xl p-3.5 flex flex-col justify-between text-center relative overflow-hidden">
+                                <span class="text-xs text-emerald-300 uppercase font-black tracking-tight">Anticipo Mín. 20%</span>
+                                <div class="text-xl sm:text-2xl font-black text-emerald-400 mt-0.5">
+                                    Bs {{ formatCurrency(anticipoReserva) }}
+                                </div>
+                                <span class="text-xs text-emerald-200/80 mt-1 font-medium">Rango: 20% a 100%</span>
+                            </div>
+
+                            <!-- Saldo Pendiente -->
+                            <div class="bg-white/5 border border-white/10 rounded-xl p-3.5 flex flex-col justify-between text-center">
+                                <span class="text-xs text-surface-400 uppercase font-bold tracking-tight">Saldo ({{ porcentajeSaldoReserva }}%)</span>
+                                <div class="text-lg sm:text-xl font-black text-white mt-1">
+                                    Bs {{ formatCurrency(saldoReserva) }}
+                                </div>
+                                <span class="text-xs text-surface-400 mt-1">Hasta: {{ formatDateShort(fechaLimitePago) }}</span>
+                            </div>
+
+                            <!-- Garantía 20% -->
+                            <div class="bg-white/5 border border-white/10 rounded-xl p-3.5 flex flex-col justify-between text-center">
+                                <span class="text-xs text-surface-400 uppercase font-bold tracking-tight">Garantía 20%</span>
+                                <div class="text-lg sm:text-xl font-black text-white mt-1">
+                                    Bs {{ formatCurrency(garantiaReserva) }}
+                                </div>
+                                <span class="text-xs text-surface-400 mt-1">Fondo rotativo</span>
+                            </div>
+                        </div>
+
+                        <!-- Fechas normativas de cumplimiento -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4 pt-3 border-t border-surface-800 relative z-10 text-xs">
+                            <div class="flex items-center gap-2 bg-white/5 px-3 py-2 rounded-lg border border-white/10 text-surface-300">
+                                <i class="pi pi-calendar-clock text-amber-400 text-xs"></i>
+                                <span>
+                                    <strong class="text-white">Límite pago saldo:</strong> {{ formatDateShort(fechaLimitePago) }}
+                                    <span class="text-surface-400 ml-1">(10 días antes del evento)</span>
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-2 bg-white/5 px-3 py-2 rounded-lg border border-white/10 text-surface-300">
+                                <i class="pi pi-shield text-surface-400 text-xs"></i>
+                                <span>
+                                    <strong class="text-white">Límite garantía:</strong> {{ formatDateShort(fechaLimitePago) }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SECCIÓN 1: RESPALDO DE ACEPTACIÓN -->
+                    <div class="border border-surface-200 dark:border-surface-800 rounded-xl p-5 bg-surface-50/50 dark:bg-surface-900/40 shadow-xs space-y-4">
+                        <div class="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-800">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                                    1
+                                </div>
+                                <div>
+                                    <h4 class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0 leading-tight">
+                                        Respaldo de Aceptación del Cliente
+                                    </h4>
+                                    <span class="text-xs text-surface-500 font-medium">Carta formal, correo electrónico o CITE institucional</span>
+                                </div>
+                            </div>
+                            <span class="text-xs text-surface-500 font-medium hidden sm:inline">Paso Obligatorio</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="flex flex-col gap-1.5">
+                                <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">
+                                    Tipo de Respaldo <span class="text-red-500">*</span>
+                                </label>
+                                <Select v-model="formReserva.tipo_respaldo_id" :options="tiposRespaldo"
+                                    optionLabel="descripcion" optionValue="id" placeholder="Selecciona el tipo..."
+                                    class="w-full" :class="{ 'p-invalid': submittedReserva && !formReserva.tipo_respaldo_id }" />
+                            </div>
+                            <div class="flex flex-col gap-1.5">
+                                <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">
+                                    Archivo del Respaldo <span class="text-red-500">*</span>
+                                </label>
+                                <div @click="$refs.fileRespaldo.click()"
+                                    class="flex items-center justify-between h-[42px] px-3.5 border rounded-xl bg-surface-0 dark:bg-surface-800/80 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors cursor-pointer"
+                                    :class="formReserva.archivo_respaldo ? 'border-primary text-primary' : 'border-surface-300 dark:border-surface-700 text-surface-600 dark:text-surface-400'">
+                                    <div class="flex items-center gap-2 truncate">
+                                        <i class="pi" :class="formReserva.archivo_respaldo ? 'pi-check-circle text-emerald-600' : 'pi-paperclip'"></i>
+                                        <span class="text-xs font-semibold truncate">
+                                            {{ formReserva.archivo_respaldo ? formReserva.archivo_respaldo.name : 'Adjuntar nota, carta o correo (PDF, JPG)' }}
+                                        </span>
+                                    </div>
+                                    <Button label="Examinar" size="small" text class="!py-0 !px-2 !text-xs !font-bold shrink-0" />
+                                </div>
+                                <input type="file" ref="fileRespaldo" @change="onFileSelect($event, 'archivo_respaldo')" class="hidden" accept=".pdf,.jpg,.jpeg,.png" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SECCIÓN 2: BOUCHER DEL DEPÓSITO -->
+                    <div class="border border-surface-200 dark:border-surface-800 rounded-xl p-5 bg-surface-50/50 dark:bg-surface-900/40 shadow-xs space-y-4">
+                        <div class="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-800">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                                    2
+                                </div>
+                                <div>
+                                    <h4 class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0 leading-tight">
+                                        Registro de Anticipo y Boucher de Depósito
+                                    </h4>
+                                    <span class="text-xs text-surface-500 font-medium">Mínimo 20% (Bs {{ formatCurrency(anticipoReserva) }}) hasta 100% (Bs {{ formatCurrency(subtotalReserva) }})</span>
+                                </div>
+                            </div>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700">
+                                Cta. Cte. Fiscal N° 10000041434220
                             </span>
                         </div>
-                    </div>
-                </div>
 
-                <!-- SECCIÓN 1: RESPALDO DE ACEPTACIÓN -->
-                <div class="space-y-4">
-                    <div
-                        class="flex items-center gap-2 pl-3 border-l-4 border-[#06352c] dark:border-primary-400 py-0.5">
-                        <i class="pi pi-file text-[#06352c] dark:text-primary-400"
-                            style="font-size: 11px !important;"></i>
-                        <h4 class="m-0"
-                            style="font-size: 12px !important; font-weight: 800 !important; color: #06352c !important; font-family: var(--font-family) !important;">
-                            <span class="dark:text-primary-400">1. Respaldo de aceptación del cliente</span>
-                        </h4>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="flex flex-col gap-2">
-                            <label
-                                class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest">Tipo
-                                de Respaldo <span class="text-red-500">*</span></label>
-                            <Select v-model="formReserva.tipo_respaldo_id" :options="tiposRespaldo"
-                                optionLabel="descripcion" optionValue="id" placeholder="Selecciona el tipo..."
-                                class="w-full"
-                                :class="{ 'p-invalid': submittedReserva && !formReserva.tipo_respaldo_id }" />
-                        </div>
-                        <div class="flex flex-col gap-2">
-                            <label
-                                class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest">Archivo
-                                del respaldo <span class="text-red-500">*</span></label>
-                            <div @click="$refs.fileRespaldo.click()"
-                                class="flex items-center justify-center border-2 border-dashed rounded-xl p-3 bg-primary/5 hover:bg-primary/10 transition-all cursor-pointer"
-                                :class="formReserva.archivo_respaldo ? 'border-primary dark:border-primary-400' : 'border-primary/20 dark:border-primary-800/30'">
-                                <div class="flex items-center gap-2">
-                                    <i class="pi"
-                                        :class="formReserva.archivo_respaldo ? 'pi-check text-green-500' : 'pi-file-export text-primary dark:text-primary-400'"></i>
-                                    <span class="text-sm font-bold truncate max-w-[150px]"
-                                        :class="formReserva.archivo_respaldo ? 'text-green-600 dark:text-green-400' : 'text-primary dark:text-primary-400'">
-                                        {{ formReserva.archivo_respaldo ? formReserva.archivo_respaldo.name :
-                                            'Seleccionar archivo' }}
-                                    </span>
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                            <!-- Upload Boucher -->
+                            <div class="md:col-span-4 flex flex-col gap-1.5">
+                                <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">
+                                    Imagen del Boucher <span class="text-red-500">*</span>
+                                </label>
+                                <div v-if="boucherPreviewUrl"
+                                    class="relative rounded-xl overflow-hidden border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-800 shadow-xs h-[160px] flex items-center justify-center">
+                                    <Image :src="boucherPreviewUrl" preview class="w-full h-full object-cover" imageClass="w-full h-full object-cover" />
+                                    <div class="absolute bottom-0 inset-x-0 bg-surface-900/80 p-2 flex items-center justify-between backdrop-blur-xs text-white">
+                                        <span class="text-xs font-medium truncate px-1">{{ formReserva.archivo_boucher?.name }}</span>
+                                        <Button icon="pi pi-refresh" text size="small" class="!p-1 !text-white hover:!text-primary" @click="$refs.fileBoucher.click()" />
+                                    </div>
                                 </div>
-                            </div>
-                            <input type="file" ref="fileRespaldo" @change="onFileSelect($event, 'archivo_respaldo')"
-                                class="hidden" accept=".pdf,.jpg,.jpeg,.png" />
-                        </div>
-                    </div>
-                </div>
-
-                <!-- SECCIÓN 2: BOUCHER DEL DEPÓSITO -->
-                <div class="space-y-4 pt-4 border-t border-surface-100 dark:border-surface-800">
-                    <div
-                        class="flex items-center gap-2 pl-3 border-l-4 border-[#06352c] dark:border-primary-400 py-0.5">
-                        <i class="pi pi-wallet text-[#06352c] dark:text-primary-400"
-                            style="font-size: 11px !important;"></i>
-                        <h4 class="m-0"
-                            style="font-size: 12px !important; font-weight: 800 !important; color: #06352c !important; font-family: var(--font-family) !important;">
-                            <span class="dark:text-primary-400">2. Boucher del depósito — mínimo 20% (Bs {{
-                                formatCurrency(anticipoReserva) }}) hasta 100% (Bs {{ formatCurrency(subtotalReserva) }})</span>
-                        </h4>
-                    </div>
-                    <span class="text-surface-400 dark:text-surface-500 text-[10px] font-bold block -mt-3 pl-10">(Cta.
-                        Corriente Fiscal Nro. 10000041434220)</span>
-
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                        <!-- Upload Boucher -->
-                        <div class="lg:col-span-12 xl:col-span-4 h-full">
-                            <label
-                                class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest block mb-2">Imagen
-                                del boucher <span class="text-red-500">*</span></label>
-
-                            <div v-if="boucherPreviewUrl"
-                                class="relative group rounded-2xl overflow-hidden border-2 border-green-500/30 bg-surface-50 dark:bg-surface-800 shadow-lg">
-                                <Image :src="boucherPreviewUrl" preview class="w-full h-[180px] object-cover"
-                                    imageClass="w-full h-full object-cover rounded-2xl" />
-                                <div
-                                    class="absolute bottom-0 inset-x-0 bg-black/60 p-2 flex items-center justify-between backdrop-blur-sm">
-                                    <span class="text-[9px] text-white font-bold truncate px-2">{{
-                                        formReserva.archivo_boucher?.name }}</span>
-                                    <Button icon="pi pi-refresh" text size="small" class="!p-1 !text-white"
-                                        @click="$refs.fileBoucher.click()" />
+                                <div v-else @click="$refs.fileBoucher.click()"
+                                    class="rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-700 hover:border-primary/50 flex flex-col items-center justify-center gap-2 cursor-pointer transition-all h-[160px] bg-surface-0 dark:bg-surface-800/40 hover:bg-primary/5 p-4 text-center">
+                                    <div class="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                                        <i class="pi pi-cloud-upload text-xl"></i>
+                                    </div>
+                                    <span class="text-xs font-bold text-surface-800 dark:text-surface-200">Subir imagen boucher</span>
+                                    <span class="text-xs text-surface-500 dark:text-surface-400">JPG o PNG del depósito bancario</span>
                                 </div>
+                                <input type="file" ref="fileBoucher" @change="onFileSelect($event, 'archivo_boucher')" class="hidden" accept=".jpg,.jpeg,.png" />
                             </div>
 
-                            <div v-else @click="$refs.fileBoucher.click()"
-                                class="rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 group cursor-pointer transition-all h-[135px] relative overflow-hidden border-red-300 dark:border-red-900/30 bg-red-50 dark:bg-red-900/10 hover:bg-red-100 dark:hover:bg-red-900/20">
-                                <i
-                                    class="pi pi-images text-2xl group-hover:scale-110 transition-transform text-red-500 dark:text-red-400"></i>
-                                <span class="text-[10px] font-black uppercase text-red-600 dark:text-red-300">Adjuntar
-                                    boucher (JPG, PNG)</span>
-                                <p
-                                    class="text-[9px] text-center px-4 leading-tight font-medium text-red-500 dark:text-red-400/60">
-                                    Click para subir o arrastrar archivo</p>
-                            </div>
-                            <input type="file" ref="fileBoucher" @change="onFileSelect($event, 'archivo_boucher')"
-                                class="hidden" accept=".jpg,.jpeg,.png" />
-                        </div>
-
-                        <!-- Data Fields -->
-                        <div class="lg:col-span-12 xl:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div class="flex flex-col gap-2">
-                                <label
-                                    class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest">Nº
-                                    Comprobante <span class="text-red-500">*</span></label>
-                                <InputText v-model="formReserva.nro_comprobante" placeholder="Ej: 203768"
-                                    class="w-full" />
-                            </div>
-                            <div class="flex flex-col gap-2">
-                                <label
-                                    class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest">Banco
-                                    / Institución <span class="text-red-500">*</span></label>
-                                <Select v-model="formReserva.banco_id" :options="bancos" optionLabel="nombre"
-                                    optionValue="id" placeholder="Selecciona banco..." class="w-full"
-                                    :class="{ 'p-invalid': submittedReserva && !formReserva.banco_id }" />
-                            </div>
-                            <div class="flex flex-col gap-2">
-                                <label
-                                    class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest">Fecha
-                                    de depósito <span class="text-red-500">*</span></label>
-                                <DatePicker v-model="formReserva.fecha_deposito" fluid iconDisplay="input" showIcon
-                                    placeholder="dd/mm/aaaa" />
-                            </div>
-                            <div class="flex flex-col gap-1.5 px-4 py-3 bg-surface-50 dark:bg-surface-800 rounded-xl border border-surface-200 dark:border-surface-700 transition-opacity"
-                                :class="{ 'opacity-50 pointer-events-none': !isSeccion2Complete }">
-                                <div class="flex items-center justify-between">
-                                    <label
-                                        class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest">
-                                        Monto del boucher (Bs) <span class="text-red-500">*</span>
-                                        <i v-if="!isSeccion2Complete" class="pi pi-lock ml-1 text-[8px] opacity-70"></i>
+                            <!-- Campos del depósito -->
+                            <div class="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="flex flex-col gap-1.5">
+                                    <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">
+                                        Nº Comprobante <span class="text-red-500">*</span>
                                     </label>
-                                    <span
-                                        class="text-[11px] font-black px-2 py-0.5 rounded-full"
-                                        :class="[
-                                            porcentajePagadoReserva >= 20 && porcentajePagadoReserva <= 100
-                                                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-                                                : 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                                        ]">
-                                        Pagando: {{ porcentajePagadoReserva }}%
-                                    </span>
+                                    <InputText v-model="formReserva.nro_comprobante" placeholder="Ej: 203768" class="w-full" />
                                 </div>
-                                <div class="flex items-stretch border border-surface-300 dark:border-surface-700 rounded-xl overflow-hidden shadow-sm bg-white dark:bg-surface-800 transition-all"
-                                    :class="[
-                                        !isSeccion2Complete ? 'opacity-50 pointer-events-none' : 'focus-within:ring-2 focus-within:ring-primary/20',
-                                        verificacionEstado === 'success' ? 'border-green-500 shadow-[0_0_10px_rgba(34,197,94,0.1)]' : '',
-                                        verificacionEstado === 'error' ? 'border-red-500 shadow-[0_0_10px_rgba(239,68,68,0.1)]' : ''
-                                    ]">
-                                    <InputNumber v-model="formReserva.monto_deposito" class="flex-1" :unstyled="true"
-                                        inputClass="w-full px-4 py-3 border-none font-bold text-lg text-primary dark:text-primary-400 focus:outline-none bg-transparent"
-                                        mode="decimal" :minFractionDigits="2" :maxFractionDigits="2"
-                                        :placeholder="isSeccion2Complete ? '0.00' : 'Adjunta el boucher primero'"
-                                        :disabled="!isSeccion2Complete"
-                                        @update:modelValue="verificarMonto" />
-                                    <button
-                                        class="bg-[#0b3d33] dark:bg-primary-600 text-white px-6 uppercase font-black text-[10px] tracking-widest hover:bg-[#0a4a3e] dark:hover:bg-primary-700 transition-colors disabled:opacity-50 border-l border-white/10"
-                                        :disabled="!isSeccion2Complete" @click="verificarMonto">
-                                        Verificar
-                                    </button>
+                                <div class="flex flex-col gap-1.5">
+                                    <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">
+                                        Banco / Institución <span class="text-red-500">*</span>
+                                    </label>
+                                    <Select v-model="formReserva.banco_id" :options="bancos" optionLabel="nombre" optionValue="id"
+                                        placeholder="Selecciona banco..." class="w-full" :class="{ 'p-invalid': submittedReserva && !formReserva.banco_id }" />
                                 </div>
-                                <div class="flex flex-col gap-1 mt-1">
-                                    <span v-if="verificacionMensaje"
-                                        class="text-[10px] font-black uppercase tracking-tight"
-                                        :class="verificacionEstado === 'success' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'">
+                                <div class="flex flex-col gap-1.5">
+                                    <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">
+                                        Fecha de Depósito <span class="text-red-500">*</span>
+                                    </label>
+                                    <DatePicker v-model="formReserva.fecha_deposito" fluid iconDisplay="input" showIcon placeholder="dd/mm/aaaa" />
+                                </div>
+                                <div class="flex flex-col gap-1.5">
+                                    <div class="flex items-center justify-between">
+                                        <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">
+                                            Monto Depositado (Bs) <span class="text-red-500">*</span>
+                                        </label>
+                                        <span class="text-xs font-bold px-2 py-0.5 rounded-full"
+                                            :class="porcentajePagadoReserva >= 20 && porcentajePagadoReserva <= 100 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-surface-200 text-surface-700'">
+                                            {{ porcentajePagadoReserva }}% cubierto
+                                        </span>
+                                    </div>
+                                    <div class="flex items-stretch rounded-xl overflow-hidden border border-surface-300 dark:border-surface-700 focus-within:ring-2 focus-within:ring-primary/20 bg-surface-0 dark:bg-surface-900 transition-all">
+                                        <span class="bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 px-3.5 flex items-center text-xs font-bold select-none border-r border-surface-300 dark:border-surface-700">
+                                            Bs
+                                        </span>
+                                        <InputNumber v-model="formReserva.monto_deposito" class="flex-1 !border-none" :unstyled="true"
+                                            inputClass="w-full px-3 py-2 border-none font-bold text-base text-surface-900 dark:text-surface-0 focus:outline-none bg-transparent"
+                                            mode="decimal" :minFractionDigits="2" :maxFractionDigits="2" placeholder="0.00"
+                                            @update:modelValue="verificarMonto" />
+                                        <Button label="Verificar" size="small" severity="secondary" class="!rounded-none !border-0 !border-l !border-surface-300 !text-xs !font-bold !px-3"
+                                            @click="verificarMonto" />
+                                    </div>
+                                    <span v-if="verificacionMensaje" class="text-xs font-bold"
+                                        :class="verificacionEstado === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'">
                                         {{ verificacionMensaje }}
                                     </span>
-                                    <span
-                                        class="text-[10px] text-surface-600 dark:text-surface-400 font-bold italic">Rango
-                                        permitido: Mín. 20% (Bs {{ formatCurrency(anticipoReserva) }}) — Máx. 100% (Bs {{ formatCurrency(subtotalReserva) }})</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SECCIÓN 3: REUNIÓN OPERATIVA -->
+                    <div class="border border-surface-200 dark:border-surface-800 rounded-xl p-5 bg-surface-50/50 dark:bg-surface-900/40 shadow-xs space-y-4">
+                        <div class="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-800">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                                    3
+                                </div>
+                                <div>
+                                    <h4 class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0 leading-tight">
+                                        Programación de Reunión Operativa (Art. 41)
+                                    </h4>
+                                    <span class="text-xs text-surface-500 font-medium">Coordinación de montaje, técnica y logística</span>
+                                </div>
+                            </div>
+                            <span class="text-xs font-bold text-red-500 uppercase tracking-wider flex items-center gap-1">
+                                <i class="pi pi-exclamation-circle text-xs"></i> Obligatorio
+                            </span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="flex flex-col gap-1.5">
+                                <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Fecha <span class="text-red-500">*</span></label>
+                                <DatePicker v-model="formReserva.reunion_fecha" fluid showIcon placeholder="dd/mm/aaaa" />
+                            </div>
+                            <div class="flex flex-col gap-1.5">
+                                <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Hora <span class="text-red-500">*</span></label>
+                                <InputMask v-model="formReserva.reunion_hora" mask="99:99" placeholder="00:00" class="w-full" />
+                            </div>
+                            <div class="flex flex-col gap-1.5">
+                                <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Modalidad <span class="text-red-500">*</span></label>
+                                <Select v-model="formReserva.modalidad_id" :options="modalidades"
+                                    optionLabel="descripcion" optionValue="id" placeholder="Seleccionar modalidad..." class="w-full"
+                                    :class="{ 'p-invalid': submittedReserva && !formReserva.modalidad_id }" />
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col gap-1.5">
+                            <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Observaciones de Coordinación</label>
+                            <Textarea v-model="formReserva.observaciones_reunion" rows="2"
+                                placeholder="Aspectos técnicos y logísticos a coordinar..." class="w-full text-sm" />
+                        </div>
+
+                        <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 p-3 rounded-xl flex items-center gap-3 text-xs text-amber-900 dark:text-amber-200 font-medium">
+                            <i class="pi pi-info-circle text-amber-600 text-lg shrink-0"></i>
+                            <span>Al confirmar la reserva se enviará una notificación automática con el acta preliminar al Encargado de Montaje y Desmontaje.</span>
+                        </div>
+                    </div>
+
+                    <!-- COMPROMISOS PENDIENTES SUMMARY -->
+                    <div class="border border-surface-200 dark:border-surface-800 rounded-xl p-4 bg-surface-50/50 dark:bg-surface-900/40 shadow-xs">
+                        <h5 class="m-0 uppercase tracking-wider flex items-center gap-2 mb-3 text-xs font-bold text-surface-800 dark:text-surface-200">
+                            <i class="pi pi-briefcase text-xs text-primary"></i>
+                            <span>Compromisos normativos que asume el cliente tras la confirmación:</span>
+                        </h5>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-surface-700 dark:text-surface-300">
+                            <div class="flex items-start gap-3 bg-surface-0 dark:bg-surface-900 p-3 rounded-xl border border-surface-200 dark:border-surface-700">
+                                <i class="pi pi-calendar-check text-emerald-600 mt-0.5 text-base shrink-0"></i>
+                                <div>
+                                    <span class="font-bold text-surface-900 dark:text-surface-100 block">Pago de saldo ({{ porcentajeSaldoReserva }}%): Bs {{ formatCurrency(saldoReserva) }}</span>
+                                    <span class="text-surface-500 text-[11px] block mt-1">Límite: {{ formatDateShort(fechaLimitePago) }} &bull; Cta. Cte. Fiscal N° 10000041434220</span>
+                                </div>
+                            </div>
+                            <div class="flex items-start gap-3 bg-surface-0 dark:bg-surface-900 p-3 rounded-xl border border-surface-200 dark:border-surface-700">
+                                <i class="pi pi-shield text-emerald-600 mt-0.5 text-base shrink-0"></i>
+                                <div>
+                                    <span class="font-bold text-surface-900 dark:text-surface-100 block">Pago de garantía 20%: Bs {{ formatCurrency(garantiaReserva) }}</span>
+                                    <span class="text-surface-500 text-[11px] block mt-1">Límite: {{ formatDateShort(fechaLimitePago) }} &bull; Cta. Fondo Rotativo N° 10000041433685</span>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- SECCIÓN 3: REUNIÓN OPERATIVA -->
-                <div class="space-y-4 pt-4 border-t border-surface-100 dark:border-surface-800">
-                    <div
-                        class="flex items-center gap-2 pl-3 border-l-4 border-[#06352c] dark:border-primary-400 py-0.5">
-                        <i class="pi pi-calendar-plus text-[#06352c] dark:text-primary-400"
-                            style="font-size: 11px !important;"></i>
-                        <h4 class="m-0"
-                            style="font-size: 12px !important; font-weight: 800 !important; color: #06352c !important; font-family: var(--font-family) !important;">
-                            <span class="dark:text-primary-400">3. Programar Reunión Operativa (Art. 41)</span>
-                        </h4>
-                        <span
-                            class="text-red-500 text-[10px] font-black uppercase tracking-tighter ml-auto">Obligatorio</span>
+                <!-- MODAL FOOTER: Fixed at bottom with summary and actions -->
+                <div class="shrink-0 px-6 py-4 border-t border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-900 flex items-center justify-between">
+                    <div class="text-xs text-surface-600 dark:text-surface-400 font-medium">
+                        Anticipo a registrar: <strong class="text-surface-900 dark:text-surface-0 font-bold">Bs {{ formatCurrency(formReserva.monto_deposito || anticipoReserva) }}</strong>
                     </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div class="flex flex-col gap-2">
-                            <label
-                                class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest text-[#06352c] dark:text-primary-400">Fecha</label>
-                            <DatePicker v-model="formReserva.reunion_fecha" fluid showIcon placeholder="dd/mm/aaaa" />
-                        </div>
-                        <div class="flex flex-col gap-2">
-                            <label
-                                class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest text-[#06352c] dark:text-primary-400">Hora</label>
-                            <InputMask v-model="formReserva.reunion_hora" mask="99:99" placeholder="00:00"
-                                class="w-full" />
-                        </div>
-                        <div class="flex flex-col gap-2">
-                            <label
-                                class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest text-[#06352c] dark:text-primary-400">Modalidad</label>
-                            <Select v-model="formReserva.modalidad_id" :options="modalidades"
-                                optionLabel="descripcion" optionValue="id" placeholder="Seleccionar modalidad..." class="w-full"
-                                :class="{ 'p-invalid': submittedReserva && !formReserva.modalidad_id }" />
-                        </div>
-                    </div>
-
-                    <div class="flex flex-col gap-2">
-                        <label
-                            class="text-xs font-bold text-surface-500 dark:text-surface-400 uppercase tracking-widest text-[#06352c] dark:text-primary-400">Observaciones</label>
-                        <Textarea v-model="formReserva.observaciones_reunion" rows="2"
-                            placeholder="Aspectos a coordinar..." class="w-full text-sm" />
-                    </div>
-
-                    <div
-                        class="bg-orange-50 dark:bg-orange-900/10 border border-orange-200 dark:border-orange-800/30 p-4 rounded-lg flex items-center gap-3">
-                        <i class="pi pi-info-circle text-orange-600 dark:text-orange-400 text-xl"></i>
-                        <span class="text-sm text-orange-800 dark:text-orange-200 font-bold">Al guardar se enviará
-                            alerta automática al Encargado de Montaje y Desmontaje.</span>
+                    <div class="flex items-center gap-3">
+                        <Button label="Cancelar" icon="pi pi-times" severity="secondary" text
+                            @click="showModalReserva = false" class="!font-bold text-xs" />
+                        <Button label="Confirmar Reserva — Cerrar Venta" icon="pi pi-check-circle" severity="primary"
+                            class="!py-2.5 !px-5 font-bold shadow-sm rounded-xl text-xs"
+                            @click="confirmarReserva" :loading="savingReserva" />
                     </div>
                 </div>
-
-                <!-- COMPROMISOS PENDIENTES SUMMARY -->
-                <div
-                    class="bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 p-5 rounded-2xl shadow-inner mb-4">
-                    <h5 class="m-0 uppercase tracking-widest flex items-center gap-2 mb-3"
-                        style="font-size: 13px !important; font-weight: 900 !important; color: #06352c !important; font-family: var(--font-family) !important;">
-                        <i class="pi pi-briefcase text-sm dark:text-primary-400"></i> <span
-                            class="dark:text-primary-400">Compromisos pendientes del cliente:</span>
-                    </h5>
-                    <ul class="m-0 p-0 pl-5 space-y-3 text-xs font-bold text-surface-700 dark:text-surface-300">
-                        <li class="flex items-start gap-2">
-                            <span class="text-primary dark:text-primary-400 mt-0.5">•</span>
-                            <div class="flex flex-col">
-                                <span class="leading-tight">Pago de saldo ({{ porcentajeSaldoReserva }}%): <span
-                                        class="text-primary dark:text-primary-400 font-black">Bs {{
-                                            formatCurrency(saldoReserva) }}</span></span>
-                                <span class="text-[10px] text-surface-400 dark:text-surface-500 font-medium">Límite: {{
-                                    formatDateShort(fechaLimitePago) }} • Cta Corriente Fiscal Nro 10000041454220</span>
-                            </div>
-                        </li>
-                        <li class="flex items-start gap-2">
-                            <span class="text-primary dark:text-primary-400 mt-0.5">•</span>
-                            <div class="flex flex-col">
-                                <span class="leading-tight">Pago de garantía 20%: <span
-                                        class="text-primary dark:text-primary-400 font-black">Bs {{
-                                            formatCurrency(garantiaReserva) }}</span></span>
-                                <span class="text-[10px] text-surface-400 dark:text-surface-500 font-medium">Límite: {{
-                                    formatDateShort(fechaLimitePago) }} • Cta Fondo Rotativo Nro 10000041433685</span>
-                            </div>
-                        </li>
-                    </ul>
-                </div>
-
-            </div>
-
-            <!-- Acciones Footer -->
-            <div class="p-6 pt-0 border-t border-surface-200 dark:border-surface-800 pt-6">
-                <Button label="Confirmar Reserva — Cerrar Venta" icon="pi pi-check-circle"
-                    class="w-full !bg-[#06352c] dark:!bg-primary-600 !border-none !py-4 !text-base !font-bold shadow-xl hover:!bg-[#0a4a3e] dark:hover:!bg-primary-700 transition-all rounded-xl text-white"
-                    @click="confirmarReserva" :loading="savingReserva" />
             </div>
         </template>
     </Dialog>
@@ -1289,25 +1235,25 @@
         class="!p-0 !border-none !overflow-hidden max-w-[1200px]" :style="{ width: '92vw' }"
         :contentStyle="{ padding: '0' }">
         <template #default>
-            <!-- Header Modal con diseño Institucional Púrpura Premium -->
-            <div class="bg-gradient-to-r from-[#2e0854] via-[#4a148c] to-[#6b21a8] text-white px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 border-b border-white/10 shadow-lg">
+            <!-- Header Modal Institucional -->
+            <div class="bg-surface-900 text-surface-0 px-6 py-4 flex flex-col md:flex-row justify-between items-center gap-4 border-b border-surface-800 shadow-md">
                 <div class="flex items-center gap-3.5">
-                    <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white shadow-inner">
-                        <i class="pi pi-file-pdf text-xl text-amber-300"></i>
+                    <div class="w-10 h-10 rounded-xl bg-surface-800 border border-surface-700 flex items-center justify-center text-primary shadow-inner">
+                        <i class="pi pi-file-pdf text-xl"></i>
                     </div>
                     <div class="flex flex-col">
                         <div class="flex items-center gap-2">
-                            <span class="font-black text-base sm:text-lg leading-tight text-white uppercase tracking-wider">
+                            <span class="font-bold text-base sm:text-lg leading-tight text-surface-0 uppercase tracking-wider">
                                 Ficha de Reserva Oficial (Art. 40)
                             </span>
-                            <span class="hidden sm:inline-flex items-center text-[10px] font-black uppercase tracking-widest bg-amber-400 text-purple-950 px-2 py-0.5 rounded-full shadow-sm">
+                            <span class="hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider bg-primary/20 text-primary border border-primary/30 px-2 py-0.5 rounded-md">
                                 {{ cotizacion.reserva?.codigo || 'Confirmación' }}
                             </span>
                         </div>
-                        <span class="text-xs text-purple-200 uppercase tracking-wider mt-0.5 font-semibold flex items-center gap-1.5">
+                        <span class="text-xs text-surface-400 uppercase tracking-wider mt-0.5 font-medium flex items-center gap-1.5">
                             <span>EXPEDIENTE: {{ cotizacion.codigo }}</span>
-                            <span class="text-purple-300/60">&bull;</span>
-                            <span class="text-white font-bold">{{ getInstitucionNombre() }}</span>
+                            <span>&bull;</span>
+                            <span class="text-surface-200 font-semibold">{{ getInstitucionNombre() }}</span>
                         </span>
                     </div>
                 </div>
@@ -1315,13 +1261,13 @@
                 <div class="flex items-center gap-3">
                     <Button label="Imprimir Ficha" icon="pi pi-print" severity="secondary" @click="printFichaPdf"
                         :disabled="loadingFichaPdf || !fichaPdfUrl"
-                        class="!bg-white dark:!bg-surface-800 !text-[#4a148c] dark:!text-primary-300 !border-none !py-2 !px-4 !font-bold shadow-md hover:!bg-surface-100 transition-all text-xs" />
-                    <Button label="Descargar PDF" icon="pi pi-download" severity="warn" @click="downloadFichaPdf"
+                        class="!py-2 !px-4 !font-bold shadow-sm text-xs" />
+                    <Button label="Descargar PDF" icon="pi pi-download" severity="primary" @click="downloadFichaPdf"
                         :disabled="loadingFichaPdf || !fichaPdfUrl"
-                        class="!py-2 !px-4 !font-bold shadow-md hover:scale-105 active:scale-95 transition-all text-xs" />
-                    <div class="w-px h-7 bg-white/20 mx-1"></div>
+                        class="!py-2 !px-4 !font-bold shadow-sm text-xs" />
+                    <div class="w-px h-7 bg-surface-700 mx-1"></div>
                     <Button icon="pi pi-times" text rounded @click="showModalFichaReserva = false"
-                        class="!text-white hover:bg-white/20 w-9 h-9 transition-colors" />
+                        class="!text-surface-300 hover:!text-surface-0 hover:bg-surface-800 w-9 h-9 transition-colors" />
                 </div>
             </div>
 
@@ -1331,7 +1277,7 @@
                     <iframe v-if="fichaPdfUrl" id="iframe-ficha-reserva" :src="fichaPdfUrl"
                         class="w-full max-w-[1000px] h-full border-none shadow-2xl bg-white rounded-sm"></iframe>
                     <div v-else class="flex-1 flex flex-col items-center justify-center gap-4 py-20">
-                        <i class="pi pi-spin pi-spinner text-5xl text-purple-600"></i>
+                        <i class="pi pi-spin pi-spinner text-5xl text-primary"></i>
                         <p class="text-surface-600 dark:text-surface-400 font-medium text-base">
                             Generando Ficha de Reserva oficial en PDF...
                         </p>
@@ -1349,15 +1295,15 @@
 
     <!-- Modal Acta Reunión Operativa (Art. 41) -->
     <Dialog v-model:visible="showModalActaReunion" modal :style="{ width: '50vw', maxWidth: '700px' }"
-        :pt="{ header: { class: 'bg-[#581c87] text-white' }, closeButton: { class: 'text-white hover:bg-white/10' } }">
+        :pt="{ header: { class: 'bg-surface-900 text-surface-0 border-b border-surface-800' }, closeButton: { class: 'text-surface-0 hover:bg-surface-800' } }">
         <template #header>
             <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-white">
+                <div class="w-9 h-9 rounded-full bg-surface-800 flex items-center justify-center text-primary">
                     <i class="pi pi-calendar text-lg"></i>
                 </div>
                 <div>
-                    <h3 class="m-0 text-base font-bold text-white leading-tight">Reunión Operativa (Art. 41)</h3>
-                    <p class="m-0 text-xs text-white/80 leading-none mt-1">Coordinación Técnica y Logística</p>
+                    <h3 class="m-0 text-base font-bold text-surface-0 leading-tight">Reunión Operativa (Art. 41)</h3>
+                    <p class="m-0 text-xs text-surface-400 leading-none mt-1">Coordinación Técnica y Logística</p>
                 </div>
             </div>
         </template>
@@ -1402,11 +1348,11 @@
                         <i class="pi pi-check-circle"></i> Registrada
                     </span>
                 </div>
-                <p v-if="reunionData.acta.resumen_acuerdos" class="text-xs text-surface-600 dark:text-surface-300 mb-4 bg-white dark:bg-surface-900 p-3 rounded border">
+                <p v-if="reunionData.acta.resumen_acuerdos" class="text-xs text-surface-600 dark:text-surface-300 mb-4 bg-white dark:bg-surface-900 p-3 rounded border border-surface-200 dark:border-surface-700">
                     {{ reunionData.acta.resumen_acuerdos }}
                 </p>
                 <a :href="getStorageUrl(reunionData.acta.archivo_path)" target="_blank"
-                    class="bg-[#06352c] text-white hover:bg-[#0a4a3e] py-2 px-4 rounded-lg font-bold text-xs inline-flex items-center gap-2">
+                    class="bg-surface-900 text-surface-0 hover:bg-surface-800 dark:bg-primary-600 dark:hover:bg-primary-700 py-2 px-4 rounded-lg font-bold text-xs inline-flex items-center gap-2 transition-colors">
                     <i class="pi pi-download"></i>
                     <span>Descargar Acta Adjunta</span>
                 </a>
@@ -1417,7 +1363,7 @@
                 <div>
                     <label class="block text-xs font-bold text-surface-500 uppercase mb-2">Archivo del Acta (PDF, JPG, PNG)</label>
                     <input type="file" @change="onActaFileSelect" accept=".pdf,.jpg,.jpeg,.png"
-                        class="w-full text-xs text-surface-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100 cursor-pointer" />
+                        class="w-full text-xs text-surface-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer" />
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-surface-500 uppercase mb-2">Resumen de Acuerdos Técnicos</label>
@@ -1482,6 +1428,10 @@ import espacioServices from '@/services/espacio.services';
 import servicioServices from '@/services/servicio.services';
 import tarifaServices from '@/services/tarifa.services';
 import SeccionDocumentosPaso1 from '@/components/cotizacion/SeccionDocumentosPaso1.vue';
+import DetalleFlujoAprobacion from '@/components/cotizacion/DetalleFlujoAprobacion.vue';
+import DetalleHistorialCrm from '@/components/cotizacion/DetalleHistorialCrm.vue';
+import crmServices from '@/services/crm.services';
+import { obtenerEstadoPaso } from '@/utils/cotizacionProcesos';
 import ModalDocumentosBase from '@/components/cotizacion/ModalDocumentosBase.vue';
 import ModalRespuestaArrendamiento from '@/components/cotizacion/ModalRespuestaArrendamiento.vue';
 import ModalSubirDocumentoFirmado from '@/components/cotizacion/ModalSubirDocumentoFirmado.vue';
@@ -1493,6 +1443,44 @@ const toast = useToast();
 const loading = ref(true);
 const cotizacion = ref(null);
 const drawerVisible = ref(false);
+
+const savingCrm = ref(false);
+const selectedReunion = ref(null);
+
+const abrirModalActaDesdeHistorial = (reunion) => {
+    selectedReunion.value = reunion || null;
+    showModalActaReunion.value = true;
+};
+
+const guardarGestionCrm = async (gestion) => {
+    try {
+        savingCrm.value = true;
+        const res = await crmServices.guardar(cotizacion.value.id, {
+            tipo_crm_id: gestion.tipo_crm_id,
+            fecha: gestion.fecha,
+            descripcion: gestion.descripcion,
+            resultado: gestion.resultado
+        });
+        if (!cotizacion.value.crms) cotizacion.value.crms = [];
+        cotizacion.value.crms.unshift(res.data);
+        toast.add({
+            severity: 'success',
+            summary: 'Gestión Registrada',
+            detail: 'Se registró la interacción comercial en la base de datos con éxito.',
+            life: 3000
+        });
+    } catch (e) {
+        console.error('Error al guardar gestión CRM:', e);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'No se pudo guardar la gestión comercial en el servidor.',
+            life: 4000
+        });
+    } finally {
+        savingCrm.value = false;
+    }
+};
 
 // ============================================================================
 // DATOS AUXILIARES PARA EL MODAL DE EDICIÓN
@@ -1744,6 +1732,7 @@ const confirmarReserva = async () => {
 
         // 6. Refrescar expediente completo
         await fetchCotizacion();
+        window.dispatchEvent(new CustomEvent('cfchm:refrescar-notificaciones'));
 
         toast.add({ severity: 'success', summary: '¡Reserva Confirmada!', detail: `Respaldo, pago del ${porcentajePagadoReserva.value}% y reunión operativa registrados con éxito. Expediente avanzado al Paso 2.`, life: 4000 });
         showModalReserva.value = false;
@@ -1874,6 +1863,21 @@ onMounted(async () => {
     }
 });
 
+// Watcher reactivo cuando se navega de una cotización a otra desde las notificaciones
+watch(
+    () => route.params.id,
+    async (newId, oldId) => {
+        if (newId && newId !== oldId) {
+            loading.value = true;
+            try {
+                await fetchCotizacion();
+            } finally {
+                loading.value = false;
+            }
+        }
+    }
+);
+
 // PASOS
 const stepsBase = [
     { id: 1, label: 'En gestión', short: 'En gestión', desc: 'Cotización y CRM', icon: 'pi pi-user' },
@@ -1993,7 +1997,7 @@ const getStorageUrl = (path) => {
 
 const primerPago = computed(() => cotizacion.value?.pagos?.[0] || null);
 const primerRespaldo = computed(() => cotizacion.value?.respaldos?.[0] || null);
-const reunionData = computed(() => cotizacion.value?.reuniones?.[0] || null);
+const reunionData = computed(() => selectedReunion.value || cotizacion.value?.reuniones?.[0] || null);
 
 const isImageFile = (path) => {
     if (!path) return false;

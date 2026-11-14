@@ -11,6 +11,12 @@ export default {
     perfil: () => {
         return Api().get('/v1/auth/profile');
     },
+    actualizarPerfil: (datos) => {
+        return Api().put('/v1/auth/profile', datos);
+    },
+    actualizarPassword: (datos) => {
+        return Api().put('/v1/auth/password', datos);
+    },
     salir: () => {
         return Api().post('/v1/auth/logout');
     }

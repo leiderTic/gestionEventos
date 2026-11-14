@@ -103,14 +103,34 @@
                             cliente.</p>
                     </div>
 
-                    <!-- Plazo de confirmación / pago -->
+                    <!-- Plazo de confirmación / pago: input compacto y descripción dinámica -->
                     <div>
-                        <label
-                            class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-tight mb-1.5">
-                            Plazo de Formalización <span class="text-red-500">*</span>
-                        </label>
-                        <InputText v-model="form.plazo" fluid placeholder="tres (3) días hábiles" />
-                        <p class="text-[11px] text-muted-color mt-1">Tiempo otorgado para confirmar y depositar.</p>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label
+                                class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-tight">
+                                Plazo de Formalización <span class="text-red-500">*</span>
+                            </label>
+                            <span class="text-[11px] text-muted-color">Días hábiles</span>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <InputText
+                                v-model.number="plazoDias"
+                                type="number"
+                                min="1"
+                                max="60"
+                                placeholder="0"
+                                class="w-20 shrink-0 text-center font-bold text-sm"
+                            />
+                            <div class="flex-1 min-w-0 border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/70 rounded-lg px-3 py-2 flex items-center min-h-[38px] text-xs">
+                                <span v-if="plazoDias && plazoDias > 0" class="truncate font-semibold text-surface-800 dark:text-surface-200">
+                                    Redacción: <strong class="text-primary font-bold">"{{ plazoTexto }}"</strong>
+                                </span>
+                                <span v-else class="text-surface-400 italic">
+                                    Ingrese los días hábiles a otorgar
+                                </span>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-muted-color mt-1">Tiempo otorgado para confirmar y depositar el anticipo.</p>
                     </div>
 
                     <!-- Teléfono -->
@@ -335,11 +355,42 @@ const cargandoPreview = ref(false);
 const guardando = ref(false);
 const seccionEventoColapsada = ref(true);
 
+const plazoDias = ref(null);
+
+function numeroALetras(num) {
+    const unidades = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez',
+        'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve'];
+    const decenas = ['', '', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+
+    const n = Math.floor(num);
+    if (n <= 0) return 'cero';
+    if (n < 20) return unidades[n];
+    if (n === 20) return 'veinte';
+    if (n === 21) return 'veintiún';
+    if (n < 30) return 'veinti' + unidades[n - 20];
+    if (n < 100) {
+        const dec = Math.floor(n / 10);
+        const uni = n % 10;
+        if (uni === 0) return decenas[dec];
+        if (uni === 1) return `${decenas[dec]} y un`;
+        return `${decenas[dec]} y ${unidades[uni]}`;
+    }
+    return String(n);
+}
+
+const plazoTexto = computed(() => {
+    if (!plazoDias.value || plazoDias.value <= 0) return '';
+    const dias = Number(plazoDias.value);
+    const palabra = numeroALetras(dias);
+    const sufijo = dias === 1 ? 'día hábil' : 'días hábiles';
+    return `${palabra} (${dias}) ${sufijo}`;
+});
+
 const form = reactive({
     fecha: new Date(),
     cite: '',
     del: null,
-    plazo: 'tres (3) días hábiles',
+    plazo: '',
     telefono: '77240445',
     correo_electronico: 'heidy.burgoa@economiayfinanzas.gob.bo',
     hoja_ruta: '',
@@ -380,7 +431,14 @@ const cargarDatosFormulario = async () => {
         form.fecha = data.fecha ? new Date(data.fecha + 'T12:00:00') : new Date();
         form.cite = data.cite || '';
         form.del = data.del ? new Date(data.del + 'T12:00:00') : null;
-        form.plazo = data.plazo || 'tres (3) días hábiles';
+        form.plazo = '';
+        if (props.docEmitido && props.docEmitido.plazo) {
+            const matchPlazo = String(props.docEmitido.plazo).match(/\((\d+)\)/) || String(props.docEmitido.plazo).match(/\b(\d+)\b/);
+            plazoDias.value = matchPlazo ? parseInt(matchPlazo[1], 10) : null;
+        } else {
+            // Inicia limpio/vacío para que el usuario ingrese conscientemente el plazo
+            plazoDias.value = null;
+        }
         form.telefono = data.telefono || '77240445';
         form.correo_electronico = data.correo_electronico || 'heidy.burgoa@economiayfinanzas.gob.bo';
         form.hoja_ruta = data.hoja_ruta || '';
@@ -424,7 +482,7 @@ const prepararPayload = () => {
         fecha: formatLocalDate(form.fecha),
         cite: form.cite ? String(form.cite).trim() : '',
         del: form.del ? formatLocalDate(form.del) : null,
-        plazo: form.plazo ? String(form.plazo).trim() : 'tres (3) días hábiles',
+        plazo: plazoTexto.value,
         telefono: form.telefono,
         correo_electronico: form.correo_electronico,
         hoja_ruta: form.hoja_ruta,
@@ -443,6 +501,15 @@ const generarVistaPrevia = async () => {
             severity: 'warn',
             summary: 'CITE requerido',
             detail: 'Por favor ingrese el número correlativo de CITE para generar la vista previa.',
+            life: 4000
+        });
+        return;
+    }
+    if (!plazoDias.value) {
+        toast.add({
+            severity: 'warn',
+            summary: 'Plazo requerido',
+            detail: 'Debe ingresar el número de días para el plazo de formalización.',
             life: 4000
         });
         return;

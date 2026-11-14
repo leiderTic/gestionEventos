@@ -236,5 +236,28 @@ Al pulsar el botón **"Confirmar Reserva / Registrar Anticipo"**, el modal ejecu
   * `ModalEspacioForm.vue`: Ventana dedicada a crear o editar los datos del espacio. Al registrar un espacio nuevo, abre automáticamente la ventana de costos para completar su configuración.
   * `ModalEspacioTarifas.vue`: Ventana dedicada exclusivamente a asignar o modificar los precios diarios en Temporada Baja y Temporada Alta por cada Tipo de Evento.
 
+---
+
+## 12. Estándar de Maquetado y Diseño Frontend (PrimeVue Aura + Tailwind)
+
+> **Skill de Proyecto:** Definida formalmente en `.agents/skills/maquetado-vistas-cfchm/SKILL.md`.
+
+* **Calibración Tipográfica:**
+  * La raíz del frontend tiene `html { font-size: 14px; }`.
+  * `text-sm` (~13px) y `text-base` (~14px) son los tamaños estándar de lectura para textos principales, ítems y tablas.
+  * `text-xs` (10.5px) se reserva para labels y badges, SIEMPRE con peso `font-semibold` o `font-bold` y contraste visible (`text-surface-600` / `dark:text-surface-400`).
+  * **Prohibido:** No usar `text-[9px]`, `text-[10px]` o `text-[11px]` en la interfaz.
+  * **Cero `font-mono` en identificadores institucionales:** Códigos de expedientes (`COT-LT-005/2026`) y CITEs usan la fuente sans-serif corporativa (`text-xs font-bold tracking-wide`).
+* **Tokens de Color Semánticos:**
+  * **Prohibido:** NUNCA usar valores hexadecimales inline (`#06352c`, `#581c87`, `#4a148c`, etc.).
+  * Usar exclusivamente tokens del tema: `bg-surface-0..900`, `text-surface-0..900`, `text-primary`, `bg-primary`, `border-surface-200..800`, `severity="primary"|"secondary"`.
+* **Arquitectura Modular (Alta Cohesión, Bajo Acoplamiento):**
+  * Descomponer vistas complejas en subcomponentes limpios en `frontend/src/components/<modulo>/`.
+* **Patrón de Pantallas de Detalle:**
+  * Encabezado institucional con código, nombre de cliente/institución, titular/contacto y Tag oficial de estado.
+  * Barra superior de acciones ejecutivas con botones en tamaño estándar.
+  * Cuadrícula Bento de metadatos (4 métricas clave).
+  * Desglose contable tabular y total institucional.
+
 
 

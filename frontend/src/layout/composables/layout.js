@@ -1,11 +1,25 @@
-import { computed, reactive } from 'vue';
+import { computed, reactive } from "vue";
+
+// Cargar preferencia guardada en localStorage si existe (estilo YouTube/GitHub)
+const isClient = typeof window !== "undefined";
+const savedDarkTheme = isClient ? localStorage.getItem("cfchm_dark_theme") === "true" : false;
+
+// Aplicar inmediatamente la clase al HTML para evitar parpadeo blanco (FOUC)
+if (isClient && savedDarkTheme) {
+    document.documentElement.classList.add("app-dark");
+}
+
+const savedPrimary = isClient ? (localStorage.getItem("cfchm_primary_color") || "emerald") : "emerald";
+const savedSurface = isClient ? localStorage.getItem("cfchm_surface_color") : null;
+const savedPreset = isClient ? (localStorage.getItem("cfchm_preset") || "Aura") : "Aura";
+const savedMenuMode = isClient ? (localStorage.getItem("cfchm_menu_mode") || "static") : "static";
 
 const layoutConfig = reactive({
-    preset: 'Aura',
-    primary: 'emerald',
-    surface: null,
-    darkTheme: false,
-    menuMode: 'static'
+    preset: savedPreset,
+    primary: savedPrimary,
+    surface: savedSurface,
+    darkTheme: savedDarkTheme,
+    menuMode: savedMenuMode
 });
 
 const layoutState = reactive({
@@ -23,25 +37,29 @@ export function useLayout() {
     const toggleDarkMode = () => {
         if (!document.startViewTransition) {
             executeDarkModeToggle();
-
             return;
         }
 
-        document.startViewTransition(() => executeDarkModeToggle(event));
+        document.startViewTransition(() => executeDarkModeToggle());
     };
 
     const executeDarkModeToggle = () => {
         layoutConfig.darkTheme = !layoutConfig.darkTheme;
-        document.documentElement.classList.toggle('app-dark');
+        document.documentElement.classList.toggle("app-dark");
+        try {
+            localStorage.setItem("cfchm_dark_theme", layoutConfig.darkTheme ? "true" : "false");
+        } catch (e) {
+            console.error("Error al guardar darkTheme en localStorage:", e);
+        }
     };
 
     const toggleMenu = () => {
         if (isDesktop()) {
-            if (layoutConfig.menuMode === 'static') {
+            if (layoutConfig.menuMode === "static") {
                 layoutState.staticMenuInactive = !layoutState.staticMenuInactive;
             }
 
-            if (layoutConfig.menuMode === 'overlay') {
+            if (layoutConfig.menuMode === "overlay") {
                 layoutState.overlayMenuActive = !layoutState.overlayMenuActive;
             }
         } else {
@@ -58,7 +76,11 @@ export function useLayout() {
     };
 
     const changeMenuMode = (event) => {
-        layoutConfig.menuMode = event.value;
+        const val = event.value || event;
+        layoutConfig.menuMode = val;
+        try {
+            localStorage.setItem("cfchm_menu_mode", val);
+        } catch (e) {}
         layoutState.staticMenuInactive = false;
         layoutState.mobileMenuActive = false;
         layoutState.sidebarExpanded = false;

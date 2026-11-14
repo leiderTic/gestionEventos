@@ -138,16 +138,19 @@ class ReservaController extends Controller
                 return $t->espacio ? $t->espacio->nombre : null;
             })->filter()->unique()->values()->implode(', ');
 
-            // Pagos y montos
+            // Pagos y montos dinámicos (anticipo del 20% al 100%)
             $montoTotal = (float) $cotModel->monto_total;
-            $anticipo20 = round($montoTotal * 0.20, 2);
-            $saldo80 = round($montoTotal * 0.80, 2);
+            $primerPago = $cotModel->pagos->first();
+            $montoAnticipoPagado = $primerPago ? (float) $primerPago->monto_pagado : round($montoTotal * 0.20, 2);
+            $porcentajeAnticipo = $montoTotal > 0 ? round(($montoAnticipoPagado / $montoTotal) * 100) : 20;
+            $saldoMonto = max(0, round($montoTotal - $montoAnticipoPagado, 2));
+            $porcentajeSaldo = max(0, 100 - $porcentajeAnticipo);
             $garantia20 = round($montoTotal * 0.20, 2);
 
             // Primer pago registrado (anticipo)
-            $primerPago = $cotModel->pagos->first();
             $anticipoEstado = $primerPago ? 'Pagado' : 'Pendiente';
             $anticipoComprobante = $primerPago ? ($primerPago->nro_comprobante ?? '-') : '-';
+            $saldoEstado = $saldoMonto <= 0.01 ? 'Cancelado' : 'Pendiente';
 
             // Fecha emisión de la reserva
             $fechaReservaCarbon = Carbon::parse($reserva->fecha_reserva);
@@ -174,10 +177,13 @@ class ReservaController extends Controller
                 'tipo_evento' => $cotModel->evento ? $cotModel->evento->descripcion : 'Evento Corporativo',
                 'fechas_evento' => $fechasEvento,
                 'espacios' => $espaciosNombres ?: 'Espacios según cotización',
-                'anticipo_monto' => $anticipo20,
+                'anticipo_monto' => $montoAnticipoPagado,
+                'anticipo_porcentaje' => $porcentajeAnticipo,
                 'anticipo_estado' => $anticipoEstado,
                 'anticipo_comprobante' => $anticipoComprobante,
-                'saldo_monto' => $saldo80,
+                'saldo_monto' => $saldoMonto,
+                'saldo_porcentaje' => $porcentajeSaldo,
+                'saldo_estado' => $saldoEstado,
                 'garantia_monto' => $garantia20,
                 'total_cotizacion' => $montoTotal,
                 'jefe_ucfchm' => $reserva->jefe_ucfchm ?? 'Sergio N. Rivera Céspedes',

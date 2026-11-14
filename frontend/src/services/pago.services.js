@@ -1,17 +1,25 @@
-import { Api } from './ApiService';
+import { Api } from "./ApiService";
 
 export default {
-    registrarPago: (cotizacionId, formData) => {
-        return Api().post(`cotizaciones/${cotizacionId}/registrar-pago`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
+    registrarPago: async (cotizacionId, formData) => {
+        const res = await Api().post(`cotizaciones/${cotizacionId}/registrar-pago`, formData, {
+            headers: { "Content-Type": "multipart/form-data" }
         });
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("cfchm:refrescar-notificaciones"));
+        }
+        return res;
     },
     
     listarPendientes: () => {
-        return Api().get('administrativo/pagos-pendientes');
+        return Api().get("administrativo/pagos-pendientes");
     },
     
-    verificar: (pagoId, datos) => {
-        return Api().put(`pagos/${pagoId}/verificar`, datos);
+    verificar: async (pagoId, datos) => {
+        const res = await Api().put(`pagos/${pagoId}/verificar`, datos);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("cfchm:refrescar-notificaciones"));
+        }
+        return res;
     }
 };

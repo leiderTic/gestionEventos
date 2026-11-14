@@ -2,14 +2,14 @@
     <div class="card p-0 overflow-hidden">
         <Toast />
         <!-- Componente Stepper de PrimeVue para manejar los 4 pasos definidos -->
-        <Stepper v-model:value="activeStep" class="basis-[40rem]">
+        <Stepper v-model:value="activeStep" class="w-full">
 
-            <!-- Lista de Pestañas (Header del Wizard) -->
+            <!-- Lista de Pestañas (Header del Wizard con navegación protegida) -->
             <StepList class="bg-surface-0 dark:bg-surface-900 border-b border-surface">
-                <Step :value="1">Datos del Evento</Step>
-                <Step :value="2">Espacios</Step>
-                <Step :value="3">Servicios</Step>
-                <Step :value="4">Resumen</Step>
+                <Step :value="1">1. Datos del Evento</Step>
+                <Step :value="2" :disabled="!isStep1Valid">2. Espacios</Step>
+                <Step :value="3" :disabled="!isStep1Valid || !isStep2Valid">3. Servicios (Opcional)</Step>
+                <Step :value="4" :disabled="!isStep1Valid || !isStep2Valid">4. Resumen</Step>
             </StepList>
 
             <!-- Contenedor general de todos los Paneles (Vistas de cada paso) -->
@@ -18,368 +18,600 @@
                 <!-- ============================================== -->
                 <!-- PASO 1: DATOS DEL EVENTO                       -->
                 <!-- ============================================== -->
+                                <!-- ============================================== -->
+                <!-- PASO 1: DATOS DEL EVENTO                       -->
+                <!-- ============================================== -->
                 <StepPanel :value="1" v-slot="{ activateCallback }">
                     <div class="flex flex-col gap-6">
-                        <div class="grid grid-cols-12 gap-6 lg:gap-8">
 
-                            <!-- COLUMNA IZQUIERDA: Cliente / Institución y Documentos Base -->
-                            <div class="col-span-12 lg:col-span-7 flex flex-col gap-6 lg:border-r border-surface-200 dark:border-surface-800 lg:pr-8">
-
-                                <!-- BLOQUE 1: Cliente / Institución -->
-                                <div class="flex flex-col gap-2">
-                                    <div class="flex items-center justify-between">
-                                        <label class="text-sm font-bold text-surface-900 dark:text-surface-0">
-                                            Cliente o Institución Solicitante <span class="text-red-500">*</span>
-                                        </label>
-                                        <span class="text-xs text-surface-500">
-                                            Persona natural o entidad jurídica
-                                        </span>
-                                    </div>
-
-                                    <div class="flex gap-2 items-start w-full">
-                                        <Select
-                                            v-model="cotizacion.entidad_id"
-                                            :options="entidades"
-                                            optionValue="id"
-                                            filter
-                                            placeholder="Buscar por nombre, razón social o NIT/CI..."
-                                            class="flex-1"
-                                            @change="onEntidadChange"
-                                        >
-                                            <template #value="slotProps">
-                                                <div v-if="slotProps.value" class="flex items-center gap-2 font-medium">
-                                                    <i
-                                                        :class="selectedEntidad?.tipo === 'institucion' ? 'pi pi-building' : 'pi pi-user'"
-                                                        class="text-surface-500 text-xs"
-                                                    ></i>
-                                                    <span class="truncate">{{ selectedEntidad?.nombre }}</span>
-                                                </div>
-                                                <span v-else>{{ slotProps.placeholder }}</span>
-                                            </template>
-                                            <template #option="slotProps">
-                                                <div class="flex items-center justify-between gap-3 w-full">
-                                                    <span class="font-medium text-surface-900 dark:text-surface-0 text-sm">
-                                                        {{ slotProps.option.nombre }}
-                                                    </span>
-                                                    <span class="text-xs text-surface-500 font-mono">
-                                                        {{ slotProps.option.nit || 'S/N' }} · {{ slotProps.option.tipo === 'institucion' ? 'Institución' : 'Persona' }}
-                                                    </span>
-                                                </div>
-                                            </template>
-                                        </Select>
-                                        <Button
-                                            label="Registrar cliente"
-                                            icon="pi pi-plus"
-                                            severity="secondary"
-                                            outlined
-                                            @click="openModalNuevaEntidad"
-                                        />
-                                    </div>
-
-                                    <!-- Ficha compacta del cliente seleccionado -->
-                                    <div
-                                        v-if="selectedEntidad"
-                                        class="mt-1 border border-surface-200 dark:border-surface-700 rounded-lg p-3.5 bg-surface-50 dark:bg-surface-800/50 flex items-start justify-between gap-3"
-                                    >
-                                        <div class="flex flex-col gap-1 min-w-0">
-                                            <div class="flex items-center gap-2">
-                                                <span class="font-bold text-sm text-surface-900 dark:text-surface-0">
-                                                    {{ selectedEntidad.nombre }}
-                                                </span>
-                                                <span class="text-xs px-2 py-0.5 rounded bg-surface-200 dark:bg-surface-700 text-surface-700 dark:text-surface-200 font-medium">
-                                                    {{ selectedEntidad.tipo === 'institucion' ? 'Institución' : 'Persona Natural' }}
-                                                </span>
-                                                <span
-                                                    v-if="selectedEntidad.isNew"
-                                                    class="text-[11px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded"
-                                                >
-                                                    Nuevo
-                                                </span>
-                                            </div>
-                                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-surface-600 dark:text-surface-400">
-                                                <span><strong>CI/NIT:</strong> {{ selectedEntidad.nit || 'No registrado' }}</span>
-                                                <span v-if="selectedEntidad.tipo === 'cliente' && selectedEntidad.telefono">
-                                                    <strong>Tel:</strong> {{ selectedEntidad.telefono }}
-                                                </span>
-                                                <span v-if="selectedEntidad.tipo === 'cliente' && selectedEntidad.email">
-                                                    <strong>Correo:</strong> {{ selectedEntidad.email }}
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <Button
-                                            icon="pi pi-times"
-                                            text
-                                            rounded
-                                            size="small"
-                                            severity="secondary"
-                                            aria-label="Cambiar cliente"
-                                            @click="deseleccionarEntidad"
-                                        />
-                                    </div>
-                                </div>
-
-                                <!-- BLOQUE 2: Persona de Contacto (Solo cuando es Institución) -->
-                                <div v-if="selectedEntidad?.tipo === 'institucion'" class="flex flex-col gap-2">
-                                    <div class="flex items-center justify-between">
-                                        <label class="text-sm font-bold text-surface-900 dark:text-surface-0">
-                                            Representante / Persona de Contacto <span class="text-red-500">*</span>
-                                        </label>
-                                        <span class="text-xs text-surface-500">
-                                            Vinculado a {{ selectedEntidad.nombre }}
-                                        </span>
-                                    </div>
-
-                                    <div class="flex gap-2 items-start w-full">
-                                        <Select
-                                            v-model="cotizacion.contacto_id"
-                                            :options="personasOptions"
-                                            optionValue="id"
-                                            filter
-                                            placeholder="Seleccionar persona de contacto..."
-                                            class="flex-1"
-                                            :disabled="!personasOptions.length"
-                                        >
-                                            <template #value="slotProps">
-                                                <div v-if="slotProps.value" class="flex items-center gap-2 font-medium">
-                                                    <i class="pi pi-user text-surface-500 text-xs"></i>
-                                                    <span class="truncate">
-                                                        {{ personasOptions.find(e => e.id === slotProps.value)?.nombre }}
-                                                    </span>
-                                                </div>
-                                                <span v-else-if="!personasOptions.length">Sin contactos registrados en esta institución</span>
-                                                <span v-else>{{ slotProps.placeholder }}</span>
-                                            </template>
-                                            <template #option="slotProps">
-                                                <div class="flex items-center justify-between gap-3 w-full">
-                                                    <span class="font-medium text-surface-900 dark:text-surface-0 text-sm">
-                                                        {{ slotProps.option.nombre }}
-                                                    </span>
-                                                    <span class="text-xs text-surface-500 font-mono">
-                                                        {{ slotProps.option.nit || 'S/N' }}
-                                                    </span>
-                                                </div>
-                                            </template>
-                                        </Select>
-                                        <Button
-                                            label="Agregar contacto"
-                                            icon="pi pi-plus"
-                                            severity="secondary"
-                                            outlined
-                                            @click="openModalNuevoContacto"
-                                        />
-                                    </div>
-
-                                    <!-- Ficha compacta del contacto -->
-                                    <div
-                                        v-if="selectedContacto"
-                                        class="mt-1 border border-surface-200 dark:border-surface-700 rounded-lg p-3.5 bg-surface-50 dark:bg-surface-800/50 flex items-start justify-between gap-3"
-                                    >
-                                        <div class="flex flex-col gap-1 min-w-0">
-                                            <span class="font-bold text-sm text-surface-900 dark:text-surface-0">
-                                                {{ selectedContacto.nombre }}
-                                            </span>
-                                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-surface-600 dark:text-surface-400">
-                                                <span><strong>CI:</strong> {{ selectedContacto.nit || '—' }}</span>
-                                                <span><strong>Tel:</strong> {{ selectedContacto.telefono || '—' }}</span>
-                                                <span><strong>Correo:</strong> {{ selectedContacto.email || '—' }}</span>
-                                            </div>
-                                        </div>
-
-                                        <Button
-                                            icon="pi pi-times"
-                                            text
-                                            rounded
-                                            size="small"
-                                            severity="secondary"
-                                            aria-label="Quitar contacto"
-                                            @click="deseleccionarContacto"
-                                        />
-                                    </div>
-                                </div>
-
-                                <!-- BLOQUE 3: Documentos Base del Expediente (Filas horizontales formales) -->
-                                <div class="pt-4 border-t border-surface-200 dark:border-surface-800 flex flex-col gap-3">
-                                    <div>
-                                        <span class="text-sm font-bold text-surface-900 dark:text-surface-0 block">
-                                            Documentos Base de Apertura (PDF)
-                                        </span>
-                                        <span class="text-xs text-surface-500">
-                                            Respaldos físicos digitalizados presentados por el cliente (máx. 10 MB por archivo).
-                                        </span>
-                                    </div>
-
-                                    <div class="divide-y divide-surface-200 dark:divide-surface-700 border border-surface-200 dark:border-surface-700 rounded-lg bg-white dark:bg-surface-900">
-                                        <!-- Fila 1: Solicitud de Arrendamiento -->
-                                        <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                            <div class="flex items-start gap-3 min-w-0">
-                                                <i class="pi pi-file-pdf text-lg mt-0.5" :class="archivoSolicitud ? 'text-red-600' : 'text-surface-400'"></i>
-                                                <div class="min-w-0">
-                                                    <div class="text-sm font-semibold text-surface-900 dark:text-surface-0">
-                                                        1. Solicitud de Arrendamiento
-                                                    </div>
-                                                    <div v-if="archivoSolicitud" class="text-xs text-emerald-700 dark:text-emerald-400 font-medium truncate">
-                                                        {{ archivoSolicitud.name }} ({{ formatFileSize(archivoSolicitud.size) }})
-                                                    </div>
-                                                    <div v-else class="text-xs text-surface-500">
-                                                        Formulario de requerimiento de fechas, ambientes y servicios
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div class="flex items-center gap-2 shrink-0">
-                                                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-300 dark:border-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 text-xs font-semibold text-surface-700 dark:text-surface-200 transition-colors">
-                                                    <i class="pi pi-upload text-xs"></i>
-                                                    <span>{{ archivoSolicitud ? 'Cambiar PDF' : 'Adjuntar PDF' }}</span>
-                                                    <input type="file" accept="application/pdf,.pdf" class="hidden" @change="onSolicitudSelected" />
-                                                </label>
-                                                <Button
-                                                    v-if="archivoSolicitud"
-                                                    icon="pi pi-trash"
-                                                    text
-                                                    rounded
-                                                    severity="danger"
-                                                    size="small"
-                                                    @click="removeSolicitud"
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <!-- Fila 2: Verificación de Habilitación -->
-                                        <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                            <div class="flex items-start gap-3 min-w-0">
-                                                <i class="pi pi-file-pdf text-lg mt-0.5" :class="archivoHabilitacion ? 'text-red-600' : 'text-surface-400'"></i>
-                                                <div class="min-w-0">
-                                                    <div class="text-sm font-semibold text-surface-900 dark:text-surface-0">
-                                                        2. Verificación de Habilitación
-                                                    </div>
-                                                    <div v-if="archivoHabilitacion" class="text-xs text-emerald-700 dark:text-emerald-400 font-medium truncate">
-                                                        {{ archivoHabilitacion.name }} ({{ formatFileSize(archivoHabilitacion.size) }})
-                                                    </div>
-                                                    <div v-else class="text-xs text-surface-500">
-                                                        Certificación administrativa de cliente habilitado
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div class="flex items-center gap-2 shrink-0">
-                                                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-300 dark:border-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 text-xs font-semibold text-surface-700 dark:text-surface-200 transition-colors">
-                                                    <i class="pi pi-upload text-xs"></i>
-                                                    <span>{{ archivoHabilitacion ? 'Cambiar PDF' : 'Adjuntar PDF' }}</span>
-                                                    <input type="file" accept="application/pdf,.pdf" class="hidden" @change="onHabilitacionSelected" />
-                                                </label>
-                                                <Button
-                                                    v-if="archivoHabilitacion"
-                                                    icon="pi pi-trash"
-                                                    text
-                                                    rounded
-                                                    severity="danger"
-                                                    size="small"
-                                                    @click="removeHabilitacion"
-                                                />
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                        <!-- CABECERA INSTITUCIONAL DEL PASO 1 -->
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-surface-200 dark:border-surface-800">
+                            <div>
+                                <h2 class="text-base font-bold text-surface-900 dark:text-surface-0 m-0">
+                                    Apertura de Trámite y Datos del Evento
+                                </h2>
+                                <p class="text-xs text-surface-500 m-0 mt-0.5">
+                                    Complete los datos de la entidad solicitante, cronograma y documentos base para iniciar la cotización.
+                                </p>
                             </div>
-
-                            <!-- COLUMNA DERECHA: Parámetros del Evento -->
-                            <div class="col-span-12 lg:col-span-5 flex flex-col gap-4">
-                                <div class="text-sm font-bold text-surface-900 dark:text-surface-0">
-                                    Datos y Fechas del Evento
-                                </div>
-
-                                <div class="flex flex-col gap-1.5">
-                                    <label for="tipo_evento" class="text-xs font-semibold text-surface-700 dark:text-surface-300">
-                                        Categoría de Evento <span class="text-red-500">*</span>
-                                    </label>
-                                    <Select
-                                        id="tipo_evento"
-                                        v-model="cotizacion.tipo_evento"
-                                        :options="tiposEvento"
-                                        optionLabel="descripcion"
-                                        optionValue="id"
-                                        placeholder="Seleccione la categoría..."
-                                        class="w-full"
-                                        @change="onTipoEventoChange"
-                                    />
-                                </div>
-
-                                <!-- Fechas Inicio y Fin lado a lado -->
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                    <div class="flex flex-col gap-1.5">
-                                        <label for="fecha_inicio" class="text-xs font-semibold text-surface-700 dark:text-surface-300">
-                                            Fecha de Inicio <span class="text-red-500">*</span>
-                                        </label>
-                                        <DatePicker
-                                            id="fecha_inicio"
-                                            v-model="cotizacion.fecha_inicio"
-                                            showIcon
-                                            fluid
-                                            placeholder="dd/mm/aaaa"
-                                        />
-                                    </div>
-
-                                    <div class="flex flex-col gap-1.5">
-                                        <label for="fecha_fin" class="text-xs font-semibold text-surface-700 dark:text-surface-300">
-                                            Fecha de Conclusión
-                                        </label>
-                                        <DatePicker
-                                            id="fecha_fin"
-                                            v-model="cotizacion.fecha_fin"
-                                            showIcon
-                                            fluid
-                                            placeholder="dd/mm/aaaa"
-                                            :minDate="cotizacion.fecha_inicio"
-                                        />
-                                    </div>
-                                </div>
-
-                                <!-- Resumen compacto de días por temporada -->
-                                <div
-                                    v-if="conteoTemporadas.total > 0"
-                                    class="p-3.5 rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 flex items-center justify-between text-xs"
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="text-xs font-semibold px-2.5 py-1 rounded-full border transition-colors inline-flex items-center gap-1.5"
+                                    :class="isStep1Valid 
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-800' 
+                                        : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800'"
                                 >
-                                    <span class="font-semibold text-surface-700 dark:text-surface-200">
-                                        Duración total: {{ conteoTemporadas.total }} día(s)
-                                    </span>
-                                    <div class="flex items-center gap-3 text-surface-600 dark:text-surface-300">
-                                        <span>Baja: <strong>{{ conteoTemporadas.baja.count }}d</strong></span>
-                                        <span>·</span>
-                                        <span>Alta: <strong>{{ conteoTemporadas.alta.count }}d</strong></span>
-                                    </div>
-                                </div>
-
-                                <div class="flex flex-col gap-1.5">
-                                    <label for="descripcion" class="text-xs font-semibold text-surface-700 dark:text-surface-300">
-                                        Nombre o Descripción del Evento <span class="text-red-500">*</span>
-                                    </label>
-                                    <Textarea
-                                        id="descripcion"
-                                        v-model="cotizacion.descripcion"
-                                        rows="4"
-                                        autoResize
-                                        placeholder="Ej. Feria Internacional del Libro de La Paz 2026..."
-                                        class="w-full"
-                                    />
-                                </div>
+                                    <i :class="isStep1Valid ? 'pi pi-check-circle' : 'pi pi-clock'" />
+                                    <span>{{ isStep1Valid ? 'Paso 1 completado' : 'Faltan datos obligatorios' }}</span>
+                                </span>
                             </div>
                         </div>
 
-                        <!-- Pie de navegación -->
-                        <div class="flex pt-4 justify-end border-t border-surface-200 dark:border-surface-800">
+                        <!-- DISTRIBUCIÓN EN 2 COLUMNAS (50% / 50%) CON PANELES ESTRUCTURADOS -->
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+
+                            <!-- COLUMNA IZQUIERDA: CLIENTE / INSTITUCIÓN Y DOCUMENTOS BASE -->
+                            <div class="flex flex-col rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/20 p-5 sm:p-6 gap-5 justify-between">
+                                <div class="flex flex-col gap-5">
+                                    <!-- Cabecera de la columna izquierda -->
+                                    <div class="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-700">
+                                        <div class="flex items-center gap-2.5">
+                                            <div class="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                                                <i class="pi pi-building text-sm" />
+                                            </div>
+                                            <div>
+                                                <h3 class="text-sm font-bold text-surface-900 dark:text-surface-0 m-0">
+                                                    Entidad Solicitante y Documentación
+                                                </h3>
+                                                <p class="text-xs text-surface-500 m-0">
+                                                    Persona natural o jurídica requirente del servicio
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span class="text-xs text-red-500 font-semibold">* Requerido</span>
+                                    </div>
+
+                                    <!-- BLOQUE 1: Cliente / Institución -->
+                                    <div class="flex flex-col gap-2">
+                                        <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider">
+                                            Cliente o Institución Solicitante <span class="text-red-500">*</span>
+                                        </label>
+
+                                        <div class="flex gap-2 items-center w-full">
+                                            <Select
+                                                v-model="cotizacion.entidad_id"
+                                                :options="entidades"
+                                                optionValue="id"
+                                                filter
+                                                placeholder="Buscar por nombre, razón social o NIT/CI..."
+                                                class="flex-1 text-xs"
+                                                @change="onEntidadChange"
+                                            >
+                                                <template #value="slotProps">
+                                                    <div v-if="slotProps.value" class="flex items-center gap-2 font-medium">
+                                                        <i
+                                                            :class="selectedEntidad?.tipo === 'institucion' ? 'pi pi-building' : 'pi pi-user'"
+                                                            class="text-surface-500 text-xs"
+                                                        />
+                                                        <span class="truncate">{{ selectedEntidad?.nombre }}</span>
+                                                    </div>
+                                                    <span v-else>{{ slotProps.placeholder }}</span>
+                                                </template>
+                                                <template #option="slotProps">
+                                                    <div class="flex items-center justify-between gap-3 w-full">
+                                                        <span class="font-medium text-surface-900 dark:text-surface-0 text-xs">
+                                                            {{ slotProps.option.nombre }}
+                                                        </span>
+                                                        <span class="text-xs text-surface-500 font-mono">
+                                                            {{ slotProps.option.nit || 'S/N' }} · {{ slotProps.option.tipo === 'institucion' ? 'Institución' : 'Persona' }}
+                                                        </span>
+                                                    </div>
+                                                </template>
+                                            </Select>
+                                            <Button
+                                                label="Registrar cliente"
+                                                icon="pi pi-plus"
+                                                severity="secondary"
+                                                outlined
+                                                class="shrink-0 text-xs font-semibold"
+                                                @click="openModalNuevaEntidad"
+                                            />
+                                        </div>
+
+                                        <!-- Tarjeta Visual del Cliente / Institución Seleccionada -->
+                                        <div
+                                            v-if="selectedEntidad"
+                                            class="border border-surface-200 dark:border-surface-700 shadow-sm rounded-xl p-4 bg-white dark:bg-surface-900 relative mt-1 transition-all"
+                                        >
+                                            <!-- Botón de acción Cerrar en top-right -->
+                                            <div class="absolute top-3 right-3 flex items-center">
+                                                <Button
+                                                    icon="pi pi-times"
+                                                    text
+                                                    rounded
+                                                    class="w-7 h-7 !p-0 text-surface-400 hover:text-surface-800 dark:hover:text-surface-200"
+                                                    title="Cambiar cliente"
+                                                    aria-label="Cambiar cliente"
+                                                    @click="deseleccionarEntidad"
+                                                />
+                                            </div>
+
+                                            <!-- Información Principal con Avatar -->
+                                            <div class="flex items-center gap-3.5 mb-3.5 pr-8">
+                                                <Avatar
+                                                    :icon="selectedEntidad.tipo === 'institucion' ? 'pi pi-building' : 'pi pi-user'"
+                                                    size="large"
+                                                    shape="circle"
+                                                    class="bg-primary/10 text-primary border border-primary/20 shrink-0"
+                                                />
+                                                <div class="flex flex-col min-w-0">
+                                                    <div class="flex items-center gap-2 flex-wrap">
+                                                        <span class="font-bold text-sm text-surface-900 dark:text-surface-0 leading-tight truncate">
+                                                            {{ selectedEntidad.nombre }}
+                                                        </span>
+                                                        <Tag
+                                                            :value="selectedEntidad.tipo === 'institucion' ? 'Institución' : 'Persona Natural'"
+                                                            :severity="selectedEntidad.tipo === 'institucion' ? 'info' : 'secondary'"
+                                                            class="text-xs px-2 py-0"
+                                                        />
+                                                        <Tag
+                                                            v-if="selectedEntidad.isNew"
+                                                            value="En borrador"
+                                                            severity="warn"
+                                                            class="text-xs px-2 py-0"
+                                                        />
+                                                    </div>
+                                                    <span class="text-xs text-primary font-medium flex items-center gap-1 mt-1">
+                                                        <i class="pi pi-id-card text-xs" />
+                                                        CI/NIT: {{ selectedEntidad.nit || 'Sin registro' }}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <!-- Pills de Teléfono y Email -->
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-surface-600 dark:text-surface-300 border-t border-surface-100 dark:border-surface-800 pt-3">
+                                                <div class="flex items-center gap-2 font-medium bg-surface-100 dark:bg-surface-800/80 p-2.5 rounded-lg min-w-0">
+                                                    <i class="pi pi-phone text-primary text-xs shrink-0" />
+                                                    <span class="truncate">{{ selectedEntidad.telefono || 'Sin teléfono registrado' }}</span>
+                                                </div>
+                                                <div class="flex items-center gap-2 font-medium bg-surface-100 dark:bg-surface-800/80 p-2.5 rounded-lg min-w-0">
+                                                    <i class="pi pi-envelope text-primary text-xs shrink-0" />
+                                                    <span class="truncate">{{ selectedEntidad.email || 'Sin correo registrado' }}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Placeholder si no hay cliente seleccionado -->
+                                        <div
+                                            v-else
+                                            class="p-4 border border-dashed border-surface-300 dark:border-surface-700 rounded-xl bg-white/70 dark:bg-surface-900/60 text-center flex flex-col items-center justify-center gap-1.5"
+                                        >
+                                            <i class="pi pi-id-card text-2xl text-surface-400" />
+                                            <span class="text-xs text-surface-500 font-medium">
+                                                Seleccione un cliente registrado o cree uno nuevo para continuar.
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <!-- BLOQUE 2: Persona de Contacto (si es Institución) -->
+                                    <div
+                                        v-if="selectedEntidad?.tipo === 'institucion'"
+                                        class="flex flex-col gap-2 pt-3 border-t border-surface-200 dark:border-surface-700"
+                                    >
+                                        <div class="flex items-center justify-between">
+                                            <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider">
+                                                Persona de Contacto <span class="text-red-500">*</span>
+                                            </label>
+                                            <span class="text-xs text-surface-500">
+                                                Representante institucional
+                                            </span>
+                                        </div>
+
+                                        <div class="flex gap-2 items-center w-full">
+                                            <Select
+                                                v-model="cotizacion.contacto_id"
+                                                :options="personasOptions"
+                                                optionValue="id"
+                                                optionLabel="nombre"
+                                                filter
+                                                placeholder="Seleccione persona de contacto..."
+                                                class="flex-1 text-xs"
+                                                :disabled="!personasOptions.length"
+                                            >
+                                                <template #value="slotProps">
+                                                    <div v-if="slotProps.value" class="flex items-center gap-2 font-medium">
+                                                        <i class="pi pi-user text-surface-500 text-xs" />
+                                                        <span class="truncate">
+                                                            {{ personasOptions.find(e => e.id === slotProps.value)?.nombre }}
+                                                        </span>
+                                                    </div>
+                                                    <span v-else-if="!personasOptions.length">Sin contactos registrados en esta institución</span>
+                                                    <span v-else>{{ slotProps.placeholder }}</span>
+                                                </template>
+                                                <template #option="slotProps">
+                                                    <div class="flex items-center justify-between gap-3 w-full">
+                                                        <span class="font-medium text-surface-900 dark:text-surface-0 text-xs">
+                                                            {{ slotProps.option.nombre }}
+                                                        </span>
+                                                        <span class="text-xs text-surface-500 font-mono">
+                                                            {{ slotProps.option.nit || 'S/N' }}
+                                                        </span>
+                                                    </div>
+                                                </template>
+                                            </Select>
+                                            <Button
+                                                label="Agregar contacto"
+                                                icon="pi pi-plus"
+                                                severity="secondary"
+                                                outlined
+                                                class="shrink-0 text-xs font-semibold"
+                                                @click="openModalNuevoContacto"
+                                            />
+                                        </div>
+
+                                        <!-- Tarjeta Visual del Contacto Seleccionado -->
+                                        <div
+                                            v-if="selectedContacto"
+                                            class="border border-surface-200 dark:border-surface-700 shadow-sm rounded-xl p-4 bg-white dark:bg-surface-900 relative mt-1 transition-all"
+                                        >
+                                            <!-- Botón de acción Cerrar en top-right -->
+                                            <div class="absolute top-3 right-3 flex items-center">
+                                                <Button
+                                                    icon="pi pi-times"
+                                                    text
+                                                    rounded
+                                                    class="w-7 h-7 !p-0 text-surface-400 hover:text-surface-800 dark:hover:text-surface-200"
+                                                    title="Quitar contacto"
+                                                    aria-label="Quitar contacto"
+                                                    @click="deseleccionarContacto"
+                                                />
+                                            </div>
+
+                                            <!-- Información Principal con Avatar -->
+                                            <div class="flex items-center gap-3.5 mb-3.5 pr-8">
+                                                <Avatar
+                                                    icon="pi pi-user"
+                                                    size="large"
+                                                    shape="circle"
+                                                    class="bg-primary/10 text-primary border border-primary/20 shrink-0"
+                                                />
+                                                <div class="flex flex-col min-w-0">
+                                                    <div class="flex items-center gap-2 flex-wrap">
+                                                        <span class="font-bold text-sm text-surface-900 dark:text-surface-0 leading-tight truncate">
+                                                            {{ selectedContacto.nombre }}
+                                                        </span>
+                                                        <Tag
+                                                            value="Representante"
+                                                            severity="secondary"
+                                                            class="text-xs px-2 py-0"
+                                                        />
+                                                        <Tag
+                                                            v-if="selectedContacto.isNew"
+                                                            value="En borrador"
+                                                            severity="warn"
+                                                            class="text-xs px-2 py-0"
+                                                        />
+                                                    </div>
+                                                    <span class="text-xs text-primary font-medium flex items-center gap-1 mt-1">
+                                                        <i class="pi pi-id-card text-xs" />
+                                                        CI: {{ selectedContacto.nit || 'Sin CI' }}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <!-- Pills de Teléfono y Email del Contacto -->
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-surface-600 dark:text-surface-300 border-t border-surface-100 dark:border-surface-800 pt-3">
+                                                <div class="flex items-center gap-2 font-medium bg-surface-100 dark:bg-surface-800/80 p-2.5 rounded-lg min-w-0">
+                                                    <i class="pi pi-phone text-primary text-xs shrink-0" />
+                                                    <span class="truncate">{{ selectedContacto.telefono || 'Sin teléfono' }}</span>
+                                                </div>
+                                                <div class="flex items-center gap-2 font-medium bg-surface-100 dark:bg-surface-800/80 p-2.5 rounded-lg min-w-0">
+                                                    <i class="pi pi-envelope text-primary text-xs shrink-0" />
+                                                    <span class="truncate">{{ selectedContacto.email || 'Sin correo' }}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- BLOQUE 3: Documentos Base del Expediente (Obligatorios) -->
+                                    <div class="pt-4 border-t border-surface-200 dark:border-surface-700 flex flex-col gap-3">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div>
+                                                <span class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider block">
+                                                    Documentos Base de Apertura (PDF) <span class="text-red-500">* Obligatorio</span>
+                                                </span>
+                                                <span class="text-xs text-surface-500">
+                                                    Ambos documentos son indispensables para iniciar el trámite formal (máx. 10 MB por archivo).
+                                                </span>
+                                            </div>
+                                            <Tag
+                                                :value="archivoSolicitud && archivoHabilitacion ? 'Completos (2/2)' : 'Pendientes'"
+                                                :severity="archivoSolicitud && archivoHabilitacion ? 'success' : 'danger'"
+                                                class="text-xs px-2 py-0.5 shrink-0"
+                                            />
+                                        </div>
+
+                                        <div class="divide-y divide-surface-200 dark:divide-surface-700 border border-surface-200 dark:border-surface-700 rounded-xl bg-white dark:bg-surface-900 shadow-sm overflow-hidden">
+                                            <!-- Fila 1: Solicitud de Arrendamiento -->
+                                            <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                <div class="flex items-start gap-3 min-w-0">
+                                                    <i class="pi pi-file-pdf text-xl mt-0.5" :class="archivoSolicitud ? 'text-red-600' : 'text-surface-400'" />
+                                                    <div class="min-w-0">
+                                                        <div class="text-xs font-bold text-surface-900 dark:text-surface-0">
+                                                            1. Solicitud de Arrendamiento <span class="text-red-500">*</span>
+                                                        </div>
+                                                        <div v-if="archivoSolicitud" class="text-xs text-emerald-700 dark:text-emerald-400 font-medium truncate">
+                                                            {{ archivoSolicitud.name }} ({{ formatFileSize(archivoSolicitud.size) }})
+                                                        </div>
+                                                        <div v-else class="text-xs text-surface-500">
+                                                            Formulario de requerimiento de fechas, ambientes y servicios
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="flex items-center gap-2 shrink-0">
+                                                    <!-- Botón Ver PDF en Modal antes de registrar -->
+                                                    <Button
+                                                        v-if="archivoSolicitud"
+                                                        label="Ver"
+                                                        icon="pi pi-eye"
+                                                        severity="secondary"
+                                                        outlined
+                                                        class="!py-1.5 !px-3 text-xs font-semibold"
+                                                        title="Visualizar Solicitud de Arrendamiento en modal"
+                                                        @click="verDocumentoLocal('solicitud')"
+                                                    />
+
+                                                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-300 dark:border-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 text-xs font-semibold text-surface-700 dark:text-surface-200 transition-colors">
+                                                        <i class="pi pi-upload text-xs" />
+                                                        <span>{{ archivoSolicitud ? 'Cambiar PDF' : 'Adjuntar PDF' }}</span>
+                                                        <input type="file" accept="application/pdf,.pdf" class="hidden" @change="onSolicitudSelected" />
+                                                    </label>
+                                                    <Button
+                                                        v-if="archivoSolicitud"
+                                                        icon="pi pi-trash"
+                                                        text
+                                                        rounded
+                                                        severity="danger"
+                                                        size="small"
+                                                        @click="removeSolicitud"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <!-- Fila 2: Verificación de Habilitación -->
+                                            <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                                <div class="flex items-start gap-3 min-w-0">
+                                                    <i class="pi pi-file-pdf text-xl mt-0.5" :class="archivoHabilitacion ? 'text-red-600' : 'text-surface-400'" />
+                                                    <div class="min-w-0">
+                                                        <div class="text-xs font-bold text-surface-900 dark:text-surface-0">
+                                                            2. Verificación de Habilitación <span class="text-red-500">*</span>
+                                                        </div>
+                                                        <div v-if="archivoHabilitacion" class="text-xs text-emerald-700 dark:text-emerald-400 font-medium truncate">
+                                                            {{ archivoHabilitacion.name }} ({{ formatFileSize(archivoHabilitacion.size) }})
+                                                        </div>
+                                                        <div v-else class="text-xs text-surface-500">
+                                                            Certificación administrativa de cliente habilitado
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="flex items-center gap-2 shrink-0">
+                                                    <!-- Botón Ver PDF en Modal antes de registrar -->
+                                                    <Button
+                                                        v-if="archivoHabilitacion"
+                                                        label="Ver"
+                                                        icon="pi pi-eye"
+                                                        severity="secondary"
+                                                        outlined
+                                                        class="!py-1.5 !px-3 text-xs font-semibold"
+                                                        title="Visualizar Verificación de Habilitación en modal"
+                                                        @click="verDocumentoLocal('habilitacion')"
+                                                    />
+
+                                                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-300 dark:border-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 text-xs font-semibold text-surface-700 dark:text-surface-200 transition-colors">
+                                                        <i class="pi pi-upload text-xs" />
+                                                        <span>{{ archivoHabilitacion ? 'Cambiar PDF' : 'Adjuntar PDF' }}</span>
+                                                        <input type="file" accept="application/pdf,.pdf" class="hidden" @change="onHabilitacionSelected" />
+                                                    </label>
+                                                    <Button
+                                                        v-if="archivoHabilitacion"
+                                                        icon="pi pi-trash"
+                                                        text
+                                                        rounded
+                                                        severity="danger"
+                                                        size="small"
+                                                        @click="removeHabilitacion"
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Nota institucional sutil al pie de la columna izquierda -->
+                                <div class="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900/50 flex items-start gap-2.5 text-xs text-blue-900 dark:text-blue-300 mt-2">
+                                    <i class="pi pi-info-circle text-blue-600 dark:text-blue-400 text-sm mt-0.5 shrink-0" />
+                                    <span>
+                                        La documentación adjuntada respalda la apertura formal del trámite de cotización en el sistema del CFCHM.
+                                    </span>
+                                </div>
+                            </div>
+
+                            <!-- COLUMNA DERECHA: PARÁMETROS DEL EVENTO, CRONOGRAMA Y DESCRIPCIÓN -->
+                            <div class="flex flex-col rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/20 p-5 sm:p-6 gap-5 justify-between">
+                                <div class="flex flex-col gap-5">
+                                    <!-- Cabecera de la columna derecha -->
+                                    <div class="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-700">
+                                        <div class="flex items-center gap-2.5">
+                                            <div class="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                                                <i class="pi pi-calendar text-sm" />
+                                            </div>
+                                            <div>
+                                                <h3 class="text-sm font-bold text-surface-900 dark:text-surface-0 m-0">
+                                                    Datos y Fechas del Evento
+                                                </h3>
+                                                <p class="text-xs text-surface-500 m-0">
+                                                    Cronograma y descripción del evento a cotizar
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <span class="text-xs text-red-500 font-semibold">* Requerido</span>
+                                    </div>
+
+                                    <!-- Categoría de Evento -->
+                                    <div class="flex flex-col gap-1.5">
+                                        <label for="tipo_evento" class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider">
+                                            Categoría de Evento <span class="text-red-500">*</span>
+                                        </label>
+                                        <Select
+                                            id="tipo_evento"
+                                            v-model="cotizacion.tipo_evento"
+                                            :options="tiposEvento"
+                                            optionLabel="descripcion"
+                                            optionValue="id"
+                                            placeholder="Seleccione la categoría de evento..."
+                                            class="w-full text-xs"
+                                            @change="onTipoEventoChange"
+                                        />
+                                    </div>
+
+                                    <!-- Fechas Inicio y Fin lado a lado -->
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <div class="flex flex-col gap-1.5">
+                                            <label for="fecha_inicio" class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider">
+                                                Fecha de Inicio <span class="text-red-500">*</span>
+                                            </label>
+                                            <DatePicker
+                                                id="fecha_inicio"
+                                                v-model="cotizacion.fecha_inicio"
+                                                showIcon
+                                                fluid
+                                                placeholder="dd/mm/aaaa"
+                                            />
+                                        </div>
+
+                                        <div class="flex flex-col gap-1.5">
+                                            <label for="fecha_fin" class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider">
+                                                Fecha de Conclusión
+                                            </label>
+                                            <DatePicker
+                                                id="fecha_fin"
+                                                v-model="cotizacion.fecha_fin"
+                                                showIcon
+                                                fluid
+                                                placeholder="dd/mm/aaaa"
+                                                :minDate="cotizacion.fecha_inicio"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <!-- Resumen de días por temporada -->
+                                    <div class="p-4 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 shadow-sm">
+                                        <div class="flex items-center justify-between pb-2 border-b border-surface-100 dark:border-surface-800 text-xs">
+                                            <span class="font-bold text-surface-700 dark:text-surface-200">
+                                                Cálculo de Duración y Temporada
+                                            </span>
+                                            <Tag
+                                                v-if="conteoTemporadas.total > 0"
+                                                :value="`Duración: ${conteoTemporadas.total} día(s)`"
+                                                severity="info"
+                                                class="text-xs"
+                                            />
+                                            <span v-else class="text-surface-400 text-xs">Fechas no definidas</span>
+                                        </div>
+
+                                        <div v-if="conteoTemporadas.total > 0" class="grid grid-cols-2 gap-3 pt-3 text-xs">
+                                            <div class="flex items-center gap-2.5 p-2 rounded-lg bg-surface-50 dark:bg-surface-800">
+                                                <div class="w-3 h-3 rounded-full bg-emerald-500 shrink-0" />
+                                                <div>
+                                                    <span class="text-surface-500 block text-[11px]">Temporada Baja</span>
+                                                    <strong class="text-surface-900 dark:text-surface-0 font-bold text-xs">{{ conteoTemporadas.baja.count }} día(s)</strong>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-2.5 p-2 rounded-lg bg-surface-50 dark:bg-surface-800">
+                                                <div class="w-3 h-3 rounded-full bg-amber-500 shrink-0" />
+                                                <div>
+                                                    <span class="text-surface-500 block text-[11px]">Temporada Alta</span>
+                                                    <strong class="text-surface-900 dark:text-surface-0 font-bold text-xs">{{ conteoTemporadas.alta.count }} día(s)</strong>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div v-else class="pt-2 text-xs text-surface-400 text-center">
+                                            Seleccione la fecha de inicio para calcular el cronograma según el calendario tarifario.
+                                        </div>
+                                    </div>
+
+                                    <!-- Nombre o Descripción del Evento -->
+                                    <div class="flex flex-col gap-1.5 flex-1">
+                                        <label for="descripcion" class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider">
+                                            Nombre o Descripción del Evento <span class="text-red-500">*</span>
+                                        </label>
+                                        <Textarea
+                                            id="descripcion"
+                                            v-model="cotizacion.descripcion"
+                                            rows="5"
+                                            autoResize
+                                            placeholder="Ej. Feria Internacional del Libro de La Paz 2026, requerimientos técnicos preliminares y montaje..."
+                                            class="w-full text-xs"
+                                        />
+                                    </div>
+                                </div>
+
+                                <!-- Resumen o aclaración operativa al pie de la columna derecha -->
+                                <div class="p-3 rounded-xl bg-surface-100/70 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 flex items-center justify-between text-xs text-surface-600 dark:text-surface-400 mt-2">
+                                    <span class="flex items-center gap-1.5">
+                                        <i class="pi pi-shield text-primary text-xs" />
+                                        La selección de espacios y tarifas se habilitará en el siguiente paso.
+                                    </span>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- BARRA INFERIOR DE ACCIÓN -->
+                        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-surface-200 dark:border-surface-800">
+                            <!-- Indicador de requisitos completos con documentos obligatorios -->
+                            <div class="flex flex-wrap items-center gap-3 text-xs">
+                                <span class="font-semibold text-surface-500 uppercase tracking-wider">Validación:</span>
+                                <span class="inline-flex items-center gap-1" :class="cotizacion.entidad_id ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-surface-400'">
+                                    <i :class="cotizacion.entidad_id ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
+                                    Cliente
+                                </span>
+                                <span v-if="selectedEntidad?.tipo === 'institucion'" class="inline-flex items-center gap-1" :class="cotizacion.contacto_id ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-surface-400'">
+                                    <i :class="cotizacion.contacto_id ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
+                                    Contacto
+                                </span>
+                                <span class="inline-flex items-center gap-1" :class="cotizacion.tipo_evento ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-surface-400'">
+                                    <i :class="cotizacion.tipo_evento ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
+                                    Categoría
+                                </span>
+                                <span class="inline-flex items-center gap-1" :class="cotizacion.fecha_inicio ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-surface-400'">
+                                    <i :class="cotizacion.fecha_inicio ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
+                                    Fechas
+                                </span>
+                                <span class="inline-flex items-center gap-1" :class="archivoSolicitud ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-surface-400'">
+                                    <i :class="archivoSolicitud ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
+                                    1. Solicitud PDF *
+                                </span>
+                                <span class="inline-flex items-center gap-1" :class="archivoHabilitacion ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-surface-400'">
+                                    <i :class="archivoHabilitacion ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
+                                    2. Habilitación PDF *
+                                </span>
+                            </div>
+
                             <Button
                                 label="Continuar a Espacios"
                                 icon="pi pi-arrow-right"
                                 iconPos="right"
+                                severity="primary"
                                 :disabled="!isStep1Valid"
                                 @click="activateCallback(2)"
                             />
                         </div>
+
                     </div>
                 </StepPanel>
-
-                <!-- ============================================== -->
                 <!-- PASO 2: ESPACIOS (Reservado para siguiente fase) -->
                 <!-- ============================================== -->
                 <StepPanel :value="2" v-slot="{ activateCallback }">
@@ -556,22 +788,24 @@
                                 </div>
                             </div>
 
-                            <div class="flex gap-2 w-full sm:w-auto justify-between sm:justify-end">
-                                <Button label="Volver" severity="secondary" @click="activateCallback(1)" />
-                                <Button label="Servicios" icon="pi pi-arrow-right" iconPos="right" severity="primary"
+                            <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                                <Button label="Volver a Datos del Evento" icon="pi pi-arrow-left" severity="secondary" outlined @click="activateCallback(1)" />
+                                <Button label="Continuar a Servicios" icon="pi pi-arrow-right" iconPos="right" severity="primary"
+                                    :disabled="!isStep2Valid"
                                     @click="activateCallback(3)" />
                             </div>
                         </div>
 
-                        <div class="flex pt-4" v-if="cotizacion.espacios.length === 0">
-                            <Button label="Volver" severity="secondary" icon="pi pi-arrow-left"
+                        <div class="flex pt-4 items-center justify-between" v-if="cotizacion.espacios.length === 0">
+                            <Button label="Volver a Datos del Evento" severity="secondary" icon="pi pi-arrow-left" outlined
                                 @click="activateCallback(1)" />
-                            <Button label="Omitir Espacios" severity="secondary" text @click="activateCallback(3)"
-                                class="ml-auto" />
+                            <span class="text-xs text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1.5">
+                                <i class="pi pi-exclamation-circle" />
+                                Debe seleccionar al menos un espacio para continuar
+                            </span>
                         </div>
                     </div>
                 </StepPanel>
-
                 <!-- ============================================== -->
                 <!-- PASOS 3 Y 4: SERVICIOS Y RESUMEN               -->
                 <!-- ============================================== -->
@@ -688,22 +922,26 @@
                                 </div>
                             </div>
                             <div class="flex gap-2">
-                                <Button label="Volver" severity="secondary" text class="!text-surface-400"
+                                <Button label="Volver a Espacios" icon="pi pi-arrow-left" severity="secondary" outlined
                                     @click="activateCallback(2)" />
-                                <Button label="Ver Resumen" severity="primary" class="!px-6 !py-3 !font-bold"
+                                <Button label="Continuar a Resumen" icon="pi pi-arrow-right" iconPos="right" severity="primary" class="!font-bold"
                                     @click="activateCallback(4)" />
                             </div>
                         </div>
 
-                        <!-- Navegación básica si no hay nada seleccionado -->
-                        <div class="flex pt-4 justify-between" v-if="cotizacion.servicios.length === 0">
-                            <Button label="Volver" severity="secondary" icon="pi pi-arrow-left"
+                        <!-- Navegación si no hay servicios seleccionados (Paso Opcional) -->
+                        <div class="flex pt-4 items-center justify-between" v-if="cotizacion.servicios.length === 0">
+                            <Button label="Volver a Espacios" severity="secondary" icon="pi pi-arrow-left" outlined
                                 @click="activateCallback(2)" />
-                            <Button label="Siguiente" variant="text" @click="activateCallback(4)" />
+                            <div class="flex items-center gap-3">
+                                <span class="text-xs text-surface-500">
+                                    Paso opcional: puede continuar sin contratar servicios adicionales
+                                </span>
+                                <Button label="Continuar a Resumen" icon="pi pi-arrow-right" iconPos="right" severity="primary" @click="activateCallback(4)" />
+                            </div>
                         </div>
                     </div>
                 </StepPanel>
-
                 <StepPanel :value="4" v-slot="{ activateCallback }">
                     <div
                         class="flex flex-col bg-white dark:bg-surface-900 rounded-3xl shadow-2xl overflow-hidden border border-surface-200 dark:border-surface-800">
@@ -1104,6 +1342,14 @@
                 </div>
             </div>
         </transition>
+        <!-- MODAL VISOR PDF PARA DOCUMENTOS LOCALES (PASO 1) -->
+        <ModalVisorPdf
+            v-model:visible="visorPdfVisible"
+            :titulo="visorPdfTitulo"
+            :subtitulo="visorPdfSubtitulo"
+            :url="visorPdfUrl"
+        />
+
     </div>
 </template>
 <script setup>
@@ -1121,6 +1367,7 @@ import espacioServices from '@/services/espacio.services';
 import bloqueServices from '@/services/bloque.services';
 import tipoEspacioServices from '@/services/tipoespacio.services';
 import servicioServices from '@/services/servicio.services';
+import ModalVisorPdf from '@/components/cotizacion/ModalVisorPdf.vue';
 
 const { countryCodes, defaultCode, buildWhatsAppUrl } = useCountryCodes();
 
@@ -1273,6 +1520,35 @@ const cotizacion = ref({
 const archivoSolicitud = ref(null);
 const archivoHabilitacion = ref(null);
 
+// Visor Modal PDF para documentos locales Paso 1 antes de registrar
+const visorPdfVisible = ref(false);
+const visorPdfUrl = ref('');
+const visorPdfTitulo = ref('');
+const visorPdfSubtitulo = ref('');
+
+const verDocumentoLocal = (tipo) => {
+    let file = null;
+    let titulo = '';
+    if (tipo === 'solicitud') {
+        file = archivoSolicitud.value;
+        titulo = '1. Solicitud de Arrendamiento';
+    } else if (tipo === 'habilitacion') {
+        file = archivoHabilitacion.value;
+        titulo = '2. Verificación de Habilitación';
+    }
+
+    if (!file) return;
+
+    if (visorPdfUrl.value) {
+        URL.revokeObjectURL(visorPdfUrl.value);
+    }
+
+    visorPdfUrl.value = URL.createObjectURL(file) + '#toolbar=1&navpanes=0';
+    visorPdfTitulo.value = titulo;
+    visorPdfSubtitulo.value = `${file.name} (${formatFileSize(file.size)})`;
+    visorPdfVisible.value = true;
+};
+
 const onSolicitudSelected = (event) => {
     const file = event.target.files?.[0];
     if (file) {
@@ -1350,12 +1626,58 @@ const selectedEntidad = computed(() => entidades.value.find(e => e.id === cotiza
 const selectedContacto = computed(() => entidades.value.find(e => e.id === cotizacion.value.contacto_id));
 
 // Valida si el Paso 1 (Datos del Evento) está listo para avanzar.
-// Se requiere cliente, contacto, tipo de evento y fecha de inicio.
+// Se requiere obligatoriamente: cliente, contacto, tipo de evento, fecha de inicio y AMBOS documentos base.
 const isStep1Valid = computed(() => {
-    return cotizacion.value.entidad_id &&
+    return Boolean(
+        cotizacion.value.entidad_id &&
         cotizacion.value.contacto_id &&
         cotizacion.value.tipo_evento &&
-        cotizacion.value.fecha_inicio;
+        cotizacion.value.fecha_inicio &&
+        archivoSolicitud.value &&
+        archivoHabilitacion.value
+    );
+});
+
+// Valida si el Paso 2 (Espacios) tiene al menos un espacio seleccionado.
+const isStep2Valid = computed(() => {
+    return Array.isArray(cotizacion.value.espacios) && cotizacion.value.espacios.length > 0;
+});
+
+// El Paso 3 (Servicios) es opcional según normativa institucional.
+const isStep3Valid = computed(() => true);
+
+// Guardia de navegación en el Stepper: solo permite avanzar a pasos validados,
+// pero permite regresar libremente a pasos ya completados.
+watch(activeStep, (newStep, oldStep) => {
+    if (newStep === 2 && !isStep1Valid.value) {
+        activeStep.value = 1;
+        toast.add({
+            severity: 'warn',
+            summary: 'Paso 1 incompleto',
+            detail: 'Debe completar los datos del evento y adjuntar obligatoriamente la Solicitud de Arrendamiento y Verificación de Habilitación.',
+            life: 4500
+        });
+        return;
+    }
+    if ((newStep === 3 || newStep === 4) && (!isStep1Valid.value || !isStep2Valid.value)) {
+        if (!isStep1Valid.value) {
+            activeStep.value = 1;
+            toast.add({
+                severity: 'warn',
+                summary: 'Paso 1 requerido',
+                detail: 'Primero complete los datos del evento y adjunte los documentos base de apertura.',
+                life: 4500
+            });
+        } else {
+            activeStep.value = 2;
+            toast.add({
+                severity: 'warn',
+                summary: 'Espacios requeridos',
+                detail: 'Debe seleccionar al menos un espacio en el Paso 2 antes de continuar.',
+                life: 4500
+            });
+        }
+    }
 });
 
 // Calcula cuántos días caen en temporada alta y baja según las fechas seleccionadas

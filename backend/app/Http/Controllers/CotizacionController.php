@@ -205,6 +205,10 @@ class CotizacionController extends Controller
             'pagos.banco',
             'respaldos.tipoRespaldo',
             'reuniones.modalidad',
+            'reuniones.acta',
+            'reuniones.user',
+            'crms.tipoCrm',
+            'crms.user',
             'reserva.user',
             'documentos'
         ])->visiblePara(Auth::user())->find($id);
