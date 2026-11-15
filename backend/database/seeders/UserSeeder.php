@@ -18,9 +18,11 @@ class UserSeeder extends Seeder
         $C = RolePermissionSeeder::COMERCIAL;
         $U = RolePermissionSeeder::UAF;
         $L = RolePermissionSeeder::LEGAL;
+        $J = RolePermissionSeeder::JEFE;
 
         $users = [
             ["name" => "Administrador Sistema", "username" => "admin", "password" => "Admin2026!", "roles" => [$A]],
+            ["name" => "Jefe UCFCHM",           "username" => "jefe",  "password" => "Jefe2026!",  "roles" => [$J]],
             ["name" => "Leider Ticlla",         "password" => "LT2026!", "roles" => [$A]],
             ["name" => "Justo Colquehuanca",    "password" => "JC2026!", "roles" => [$C]],
             ["name" => "Patricia Castillo",     "password" => "PC2026!", "roles" => [$C]],

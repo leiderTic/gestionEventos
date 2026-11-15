@@ -45,7 +45,7 @@
 <p class="text-justify" style="margin-bottom: 3px;">De mi consideración:</p>
 
 <p class="text-justify" style="margin-bottom: 3px;">
-    Agradeciendo la consideración del Campo Ferial Chuquiago Marka para la realización de su evento, expresamos nuestra disposición para atender sus consultas y requerimientos, brindando la orientación y coordinación necesarias para la adecuada organización y desarrollo de la actividad.
+    {{ $parrafo_agradecimiento ?? 'Agradeciendo la consideración del Campo Ferial Chuquiago Marka para la realización de su evento, expresamos nuestra disposición para atender sus consultas y requerimientos, brindando la orientación y coordinación necesarias para la adecuada organización y desarrollo de la actividad.' }}
 </p>
 
 <p class="text-justify" style="margin-bottom: 3px;">
@@ -143,7 +143,7 @@
 </div>
 
 <p class="text-justify" style="margin-bottom: 5px;">
-    Por otra parte, se hace conocer que la organización deberá desarrollar su evento de acuerdo a las disposiciones establecidas en el Reglamento Operativo del Campo Ferial Chuquiago Marka, particularmente a las previsiones contenidas en el Título II – Eventos y Participación, Capítulo VII – Régimen Técnico Operativo, así como en el Título IV – Régimen Sancionatorio, Reparación del Daño y Gestión de Cobranza, en lo que resulte aplicable.
+    {{ $normativa_reglamento ?? 'Por otra parte, se hace conocer que la organización deberá desarrollar su evento de acuerdo a las disposiciones establecidas en el Reglamento Operativo del Campo Ferial Chuquiago Marka, particularmente a las previsiones contenidas en el Título II – Eventos y Participación, Capítulo VII – Régimen Técnico Operativo, así como en el Título IV – Régimen Sancionatorio, Reparación del Daño y Gestión de Cobranza, en lo que resulte aplicable.' }}
 </p>
 
 <p class="text-justify" style="margin-bottom: 3px;">
@@ -156,7 +156,7 @@
 </div>
 
 <p class="text-justify" style="margin-bottom: 6px;">
-    Sin otro particular, reitero a usted las seguridades de mi consideración y estima.
+    {{ $despedida ?? 'Sin otro particular, reitero a usted las seguridades de mi consideración y estima.' }}
 </p>
 
 <p style="margin-bottom: 25px;">Atentamente,</p>

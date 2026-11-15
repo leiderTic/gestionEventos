@@ -203,10 +203,20 @@ async function guardar() {
                     class="w-full"
                     :invalid="!!errors.bloque_id"
                 >
+                    <template #value="slotProps">
+                        <div v-if="slotProps.value" class="flex items-center gap-2">
+                            <span
+                                class="w-3 h-3 rounded-[3px] border border-black/10 dark:border-white/10 inline-block shrink-0 shadow-xs"
+                                :style="{ backgroundColor: bloques.find(b => b.id === slotProps.value)?.color || '#64748b' }"
+                            ></span>
+                            <span>{{ bloques.find(b => b.id === slotProps.value)?.descripcion }}</span>
+                        </div>
+                        <span v-else>{{ slotProps.placeholder }}</span>
+                    </template>
                     <template #option="slotProps">
                         <div class="flex items-center gap-2">
                             <span
-                                class="w-2.5 h-2.5 rounded-full inline-block"
+                                class="w-3 h-3 rounded-[3px] border border-black/10 dark:border-white/10 inline-block shrink-0 shadow-xs"
                                 :style="{ backgroundColor: slotProps.option.color || '#64748b' }"
                             ></span>
                             <span>{{ slotProps.option.descripcion }}</span>

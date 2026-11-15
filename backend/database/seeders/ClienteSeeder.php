@@ -42,5 +42,16 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591' // Contactos celulares
             ]);
         }
+
+        // 3. Crear Clientes Particulares / Personas Naturales sin institución
+        $particulares = [
+            ['nombre' => 'Dra. María Elena Condori', 'ci_nit' => '4892019 LP', 'correo' => 'mcondori@gmail.com', 'telefono' => '71548920', 'tipo_cliente_id' => $tipoContacto->id, 'cliente_id' => null, 'telefono_codigo' => '591'],
+            ['nombre' => 'Ing. Carlos Mendoza Rojas', 'ci_nit' => '3928172 SC', 'correo' => 'cmendoza@hotmail.com', 'telefono' => '72193821', 'tipo_cliente_id' => $tipoContacto->id, 'cliente_id' => null, 'telefono_codigo' => '591'],
+            ['nombre' => 'Lic. Patricia Flores Quispe', 'ci_nit' => '5182930 CB', 'correo' => 'pflores@yahoo.es', 'telefono' => '70639201', 'tipo_cliente_id' => $tipoContacto->id, 'cliente_id' => null, 'telefono_codigo' => '591'],
+            ['nombre' => 'Arq. Rodrigo Arce Velasco', 'ci_nit' => '6291039 LP', 'correo' => 'rarce.arquitectura@gmail.com', 'telefono' => '73029182', 'tipo_cliente_id' => $tipoContacto->id, 'cliente_id' => null, 'telefono_codigo' => '591'],
+        ];
+        foreach ($particulares as $p) {
+            Cliente::firstOrCreate(['ci_nit' => $p['ci_nit']], $p);
+        }
     }
 }

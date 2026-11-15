@@ -8,7 +8,15 @@ import Cotizacion from '@/views/admin/cotizacion/Cotizacion.vue';
 import CotizacionDetalle from '@/views/admin/cotizacion/CotizacionDetalle.vue';
 import UsuarioList from '@/views/admin/usuarios/UsuarioList.vue';
 import EspacioList from '@/views/admin/espacios/EspacioList.vue';
+import ServicioList from '@/views/admin/servicios/ServicioList.vue';
+import PlantillaDocumentoList from '@/views/admin/plantillas/PlantillaDocumentoList.vue';
+import CalendarioEspacios from '@/views/admin/espacios/CalendarioEspacios.vue';
+import BandejaUaf from '@/views/admin/financiera/BandejaUaf.vue';
+import BandejaLegal from '@/views/admin/juridica/BandejaLegal.vue';
 import UsuarioPerfil from '@/views/admin/perfil/UsuarioPerfil.vue';
+import ClienteList from '@/views/admin/clientes/ClienteList.vue';
+import InstitucionList from '@/views/admin/clientes/InstitucionList.vue';
+import BitacoraList from '@/views/admin/bitacora/BitacoraList.vue';
 import { useAuthStore } from '@/stores/auth';
 
 const routes = [
@@ -67,9 +75,56 @@ const routes = [
                 component: CotizacionDetalle
             },
             {
+                path: 'clientes',
+                name: 'clientes',
+                component: ClienteList
+            },
+            {
+                path: 'instituciones',
+                name: 'instituciones',
+                component: InstitucionList
+            },
+            {
+                path: 'financiera',
+                name: 'bandejaUaf',
+                component: BandejaUaf,
+                meta: {
+                    permission: ['uaf.ver_con_boucher', 'uaf.subir_c21_factura']
+                }
+            },
+            {
+                path: 'legal',
+                name: 'bandejaLegal',
+                component: BandejaLegal,
+                meta: {
+                    permission: ['legal.ver_pagadas', 'legal.revisar', 'contratos.gestionar']
+                }
+            },
+            {
                 path: 'espacios',
                 name: 'espacios',
                 component: EspacioList,
+                meta: {
+                    permission: 'catalogos.gestionar'
+                }
+            },
+            {
+                path: 'calendario',
+                name: 'calendarioEspacios',
+                component: CalendarioEspacios
+            },
+            {
+                path: 'servicios',
+                name: 'servicios',
+                component: ServicioList,
+                meta: {
+                    permission: 'catalogos.gestionar'
+                }
+            },
+            {
+                path: 'plantillas-documentos',
+                name: 'plantillasDocumentos',
+                component: PlantillaDocumentoList,
                 meta: {
                     permission: 'catalogos.gestionar'
                 }
@@ -85,6 +140,14 @@ const routes = [
             {
                 path: 'roles',
                 redirect: { name: 'usuarios' }
+            },
+            {
+                path: 'bitacora',
+                name: 'bitacora',
+                component: BitacoraList,
+                meta: {
+                    permission: 'usuarios.gestionar'
+                }
             },
             {
                 path: 'perfil',

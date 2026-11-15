@@ -184,6 +184,7 @@ class DocumentoCotizacionController extends Controller
     {
         $plantilla = PlantillaDocumento::where('codigo', $codigoTipo)->first();
         $params = $plantilla ? ($plantilla->parametros_default ?? []) : [];
+        $estatico = $plantilla ? ($plantilla->contenido_estatico ?? []) : [];
         $prefijoCite = $plantilla ? $plantilla->prefijo_cite : 'MEFP/UCPP/ UCFCM/NE N°';
 
         Carbon::setLocale('es');
@@ -275,6 +276,8 @@ class DocumentoCotizacionController extends Controller
             'hoja_ruta' => $request->input('hoja_ruta'),
             'moscas' => $request->input('moscas'),
             'qr_base64' => $qrBase64,
+            'contenido_estatico' => $estatico,
+            ...$estatico,
         ];
     }
 

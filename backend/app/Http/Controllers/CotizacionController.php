@@ -14,6 +14,8 @@ use App\Models\Evento;
 use App\Models\Cliente;
 use App\Models\Servicio;
 use App\Models\Tarifa;
+use App\Models\CotizacionServicio;
+use App\Models\CotizacionTarifa;
 use App\Models\CotizacionHistorial;
 
 class CotizacionController extends Controller
@@ -23,12 +25,18 @@ class CotizacionController extends Controller
         $user = Auth::user();
         $scope = $request->query('scope');
 
-        $query = Cotizacion::with(['user', 'evento', 'clientes', 'servicios', 'tarifas.evento', 'tarifas.espacio']);
+        $query = Cotizacion::with(['user', 'evento', 'clientes', 'servicios', 'tarifas.evento', 'tarifas.espacio', 'pagos.banco', 'reserva']);
 
         if ($scope === 'propias') {
             $query->propias($user);
         } elseif ($scope === 'bandeja') {
             $query->bandejaInstitucional($user);
+        } elseif ($scope === 'uaf') {
+            // Específico para UAF: cotizaciones desde paso 2 (con depósitos/vouchers/pagos)
+            $query->where('cotizaciones.paso', '>=', 2);
+        } elseif ($scope === 'legal') {
+            // Específico para Legal: cotizaciones desde paso 6 (aprobadas para contrato e informe)
+            $query->where('cotizaciones.paso', '>=', 6);
         } else {
             $query->visiblePara($user);
         }
@@ -48,7 +56,7 @@ class CotizacionController extends Controller
             }
         }
 
-        $request->validate([
+        $validationRules = [
             'descripcion' => 'required|string|max:255',
             'fecha_ini' => 'required|date',
             'fecha_fin' => 'required|date|after_or_equal:fecha_ini',
@@ -76,7 +84,6 @@ class CotizacionController extends Controller
                 }
             ],
             'clientes' => 'nullable|array',
-            'clientes.*.id' => 'required|exists:clientes,id',
             'servicios' => 'nullable|array',
             'servicios.*.id' => 'required|exists:servicios,id',
             'servicios.*.cantidad' => 'required|numeric|min:0',
@@ -86,12 +93,71 @@ class CotizacionController extends Controller
             'tarifas.*.id' => 'required|exists:tarifas,id',
             'tarifas.*.dias' => 'required|numeric|min:0',
             'tarifas.*.precio_aplicado' => 'required|numeric|min:0',
-        ], [
+        ];
+
+        $mensajesValidacion = [
             'solicitud_arrendamiento.extensions' => 'El archivo de Solicitud de Arrendamiento debe ser de formato PDF (.pdf).',
             'solicitud_arrendamiento.max' => 'La Solicitud de Arrendamiento no puede superar los 10 MB.',
             'verificacion_habilitacion.extensions' => 'El archivo de Verificación de Habilitación debe ser de formato PDF (.pdf).',
-            'verificacion_habilitacion.max' => 'La Verificación de Habilitación no puede superar los 10 MB.',
-        ]);
+        ];
+
+        if ($request->has('clientes') && is_array($request->clientes)) {
+            foreach ($request->clientes as $idx => $cli) {
+                $isNew = !empty($cli['is_new']) || (isset($cli['id']) && str_starts_with((string)$cli['id'], 'temp_'));
+                if ($isNew) {
+                    $validationRules["clientes.{$idx}.nombre"] = 'required|string|max:255';
+                    $validationRules["clientes.{$idx}.correo"] = 'nullable|email|max:255|unique:clientes,correo';
+                    $validationRules["clientes.{$idx}.email"] = 'nullable|email|max:255|unique:clientes,correo';
+                    $mensajesValidacion["clientes.{$idx}.correo.unique"] = "El correo electrónico ya ha sido registrado por otro cliente o institución.";
+                    $mensajesValidacion["clientes.{$idx}.email.unique"] = "El correo electrónico ya ha sido registrado por otro cliente o institución.";
+                    $mensajesValidacion["clientes.{$idx}.nombre.required"] = "El nombre o razón social del cliente es obligatorio.";
+                } else {
+                    $validationRules["clientes.{$idx}.id"] = 'required|exists:clientes,id';
+                }
+            }
+        }
+
+        $request->validate($validationRules, $mensajesValidacion);
+
+        // Validar disponibilidad de espacios en la ventana [fecha_ini - 1d, fecha_fin + 1d]
+        if (!empty($request->tarifas)) {
+            $tarifaIds = collect($request->tarifas)->pluck('id')->filter()->all();
+            $espacioIds = Tarifa::whereIn('id', $tarifaIds)->pluck('espacio_id')->unique()->all();
+
+            $ventanaIni = Carbon::parse($request->fecha_ini)->subDay()->toDateString();
+            $ventanaFin = Carbon::parse($request->fecha_fin)->addDay()->toDateString();
+
+            $colisiones = DB::table('cotizacion_tarifa as ct')
+                ->join('tarifas as t', 'ct.tarifa_id', '=', 't.id')
+                ->join('espacios as e', 't.espacio_id', '=', 'e.id')
+                ->join('cotizaciones as c', 'ct.cotizacion_id', '=', 'c.id')
+                ->leftJoin('reservas as r', 'r.cotizacion_id', '=', 'c.id')
+                ->leftJoin('cotizacion_pago as cp', 'cp.cotizacion_id', '=', 'c.id')
+                ->leftJoin('pagos as p', 'cp.pago_id', '=', 'p.id')
+                ->whereNull('c.deleted_at')
+                ->where('c.vencido', false)
+                ->whereIn('t.espacio_id', $espacioIds)
+                ->where(function ($q) {
+                    $q->where('r.estado', 'confirmada')
+                      ->orWhere('p.estado', 'verificado')
+                      ->orWhere('c.paso', '>=', 2);
+                })
+                ->where(function ($q) use ($ventanaIni, $ventanaFin) {
+                    $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
+                      ->whereRaw("(c.fecha_fin + INTERVAL '1 day')::date >= ?", [$ventanaIni]);
+                })
+                ->select(['e.nombre as espacio_nombre', 'c.codigo as cotizacion_codigo'])
+                ->distinct()
+                ->get();
+
+            if ($colisiones->isNotEmpty()) {
+                $nombres = $colisiones->pluck('espacio_nombre')->unique()->implode(', ');
+                $cods = $colisiones->pluck('cotizacion_codigo')->unique()->implode(', ');
+                return response()->json([
+                    'message' => "El/Los espacio(s) [{$nombres}] se encuentra(n) ocupado(s) en las fechas solicitadas (considerando montaje y desmontaje) por el evento confirmado [{$cods}]."
+                ], 422);
+            }
+        }
 
         return DB::transaction(function () use ($request) {
             $userId = Auth::id() ?? 1;
@@ -121,7 +187,57 @@ class CotizacionController extends Controller
                 }
             } while ($existe);
 
-            $cotizacion = Cotizacion::create([
+            // 3. Precalcular totales de servicios y tarifas antes de insertar la cotización
+            $montoServicios = 0;
+            $syncServicios = [];
+            if ($request->has('servicios') && is_array($request->servicios)) {
+                foreach ($request->servicios as $servicio) {
+                    $montoServicios += (float)($servicio['cantidad'] ?? 1) * (float)($servicio['dias'] ?? 1) * (float)($servicio['precio_aplicado'] ?? 0);
+                    $syncServicios[$servicio['id']] = [
+                        'cantidad' => $servicio['cantidad'],
+                        'dias' => $servicio['dias'],
+                        'precio_aplicado' => $servicio['precio_aplicado'],
+                        'estado' => true
+                    ];
+                }
+            }
+
+            $montoTarifas = 0;
+            $syncTarifas = [];
+            if ($request->has('tarifas') && is_array($request->tarifas)) {
+                foreach ($request->tarifas as $tarifa) {
+                    $montoTarifas += (float)($tarifa['dias'] ?? 1) * (float)($tarifa['precio_aplicado'] ?? 0);
+                    $syncTarifas[$tarifa['id']] = [
+                        'dias' => $tarifa['dias'],
+                        'precio_aplicado' => $tarifa['precio_aplicado'],
+                        'estado' => true
+                    ];
+                }
+            }
+
+            $montoTotal = $montoTarifas + $montoServicios;
+
+            // 4. Reservar el ID de la secuencia para almacenar los documentos en su carpeta definitiva
+            $nextId = DB::selectOne("SELECT nextval('cotizaciones_id_seq') AS id")->id;
+
+            $solicitudPath = null;
+            if ($request->hasFile('solicitud_arrendamiento')) {
+                $ext = strtolower($request->file('solicitud_arrendamiento')->getClientOriginalExtension() ?: 'pdf');
+                $filename = \Illuminate\Support\Str::random(40) . '.' . $ext;
+                $solicitudPath = $request->file('solicitud_arrendamiento')
+                    ->storeAs("expedientes/{$nextId}/documentos", $filename, 'public');
+            }
+
+            $habilitacionPath = null;
+            if ($request->hasFile('verificacion_habilitacion')) {
+                $ext = strtolower($request->file('verificacion_habilitacion')->getClientOriginalExtension() ?: 'pdf');
+                $filename = \Illuminate\Support\Str::random(40) . '.' . $ext;
+                $habilitacionPath = $request->file('verificacion_habilitacion')
+                    ->storeAs("expedientes/{$nextId}/documentos", $filename, 'public');
+            }
+
+            // 5. Creación completa en UN ÚNICO INSERT atómico con todos los datos y montos consolidados
+            $cotizacion = new Cotizacion([
                 'codigo' => $codigo,
                 'correlativo' => $siguienteCorrelativo,
                 'descripcion' => $request->descripcion,
@@ -130,64 +246,66 @@ class CotizacionController extends Controller
                 'paso' => 1,
                 'user_id' => $userId,
                 'evento_id' => $request->evento_id,
+                'monto_tarifas' => $montoTarifas,
+                'monto_servicios' => $montoServicios,
+                'monto_total' => $montoTotal,
+                'solicitud_arrendamiento_path' => $solicitudPath,
+                'verificacion_habilitacion_path' => $habilitacionPath,
             ]);
+            $cotizacion->id = $nextId;
+            $cotizacion->save();
 
-            $updates = [];
-            if ($request->hasFile('solicitud_arrendamiento')) {
-                $ext = strtolower($request->file('solicitud_arrendamiento')->getClientOriginalExtension() ?: 'pdf');
-                $filename = \Illuminate\Support\Str::random(40) . '.' . $ext;
-                $updates['solicitud_arrendamiento_path'] = $request->file('solicitud_arrendamiento')
-                    ->storeAs("expedientes/{$cotizacion->id}/documentos", $filename, 'public');
-            }
-
-            if ($request->hasFile('verificacion_habilitacion')) {
-                $ext = strtolower($request->file('verificacion_habilitacion')->getClientOriginalExtension() ?: 'pdf');
-                $filename = \Illuminate\Support\Str::random(40) . '.' . $ext;
-                $updates['verificacion_habilitacion_path'] = $request->file('verificacion_habilitacion')
-                    ->storeAs("expedientes/{$cotizacion->id}/documentos", $filename, 'public');
-            }
-
-            if (!empty($updates)) {
-                $cotizacion->update($updates);
-            }
-
+            // 6. Sincronizar clientes
             if ($request->has('clientes')) {
                 $syncData = [];
+                $nuevaInstitucionId = null;
+
                 foreach ($request->clientes as $cliente) {
-                    if (isset($cliente['id']) && $cliente['id']) {
+                    $isNew = !empty($cliente['is_new']) || (isset($cliente['id']) && str_starts_with((string)$cliente['id'], 'temp_'));
+                    if ($isNew) {
+                        $tipoId = ($cliente['tipo'] ?? '') === 'institucion' ? 1 : 2;
+                        $correo = !empty($cliente['email']) ? strtolower(trim($cliente['email'])) : (!empty($cliente['correo']) ? strtolower(trim($cliente['correo'])) : null);
+                        
+                        $padreId = $cliente['cliente_id'] ?? null;
+                        if ($tipoId === 2 && !$padreId && $nuevaInstitucionId) {
+                            $padreId = $nuevaInstitucionId;
+                        }
+
+                        $nuevoCli = Cliente::create([
+                            'nombre' => trim($cliente['nombre']),
+                            'ci_nit' => $cliente['nit'] ?? ($cliente['ci_nit'] ?? null),
+                            'correo' => $correo,
+                            'telefono' => $cliente['telefono'] ?? null,
+                            'telefono_codigo' => $cliente['telefono_codigo'] ?? '591',
+                            'telefono_fijo' => $cliente['telefono_fijo'] ?? null,
+                            'tipo_cliente_id' => $tipoId,
+                            'cliente_id' => $padreId
+                        ]);
+
+                        if ($tipoId === 1) {
+                            $nuevaInstitucionId = $nuevoCli->id;
+                        }
+
+                        $syncData[$nuevoCli->id] = ['estado' => true];
+                    } elseif (isset($cliente['id']) && $cliente['id']) {
                         $syncData[$cliente['id']] = ['estado' => true];
                     }
                 }
                 $cotizacion->clientes()->sync($syncData);
             }
 
-            if ($request->has('servicios')) {
-                $syncData = [];
-                foreach ($request->servicios as $servicio) {
-                    $syncData[$servicio['id']] = [
-                        'cantidad' => $servicio['cantidad'],
-                        'dias' => $servicio['dias'],
-                        'precio_aplicado' => $servicio['precio_aplicado'],
-                        'estado' => true
-                    ];
-                }
-                $cotizacion->servicios()->sync($syncData);
+            // 7. Sincronizar servicios y tarifas sin disparar eventos redundantes que generen UPDATEs intermedios
+            if (!empty($syncServicios)) {
+                CotizacionServicio::withoutEvents(function () use ($cotizacion, $syncServicios) {
+                    $cotizacion->servicios()->sync($syncServicios);
+                });
             }
 
-            if ($request->has('tarifas')) {
-                $syncData = [];
-                foreach ($request->tarifas as $tarifa) {
-                    $syncData[$tarifa['id']] = [
-                        'dias' => $tarifa['dias'],
-                        'precio_aplicado' => $tarifa['precio_aplicado'],
-                        'estado' => true
-                    ];
-                }
-                $cotizacion->tarifas()->sync($syncData);
+            if (!empty($syncTarifas)) {
+                CotizacionTarifa::withoutEvents(function () use ($cotizacion, $syncTarifas) {
+                    $cotizacion->tarifas()->sync($syncTarifas);
+                });
             }
-
-            // Recalcular totales después de sincronizar relaciones
-            $cotizacion->refreshTotals();
 
             return response()->json($cotizacion->load(['clientes', 'servicios', 'tarifas']), 201);
         });
@@ -233,6 +351,55 @@ class CotizacionController extends Controller
             'motivo' => 'nullable|string|min:3'
         ]);
 
+        // Si se actualizan tarifas o fechas, validar que los espacios sigan disponibles
+        $fIni = $request->input('fecha_ini', $cotizacion->fecha_ini);
+        $fFin = $request->input('fecha_fin', $cotizacion->fecha_fin);
+
+        if ($request->has('tarifas') || $request->has('fecha_ini') || $request->has('fecha_fin')) {
+            $tarifaIds = $request->has('tarifas')
+                ? collect($request->tarifas)->pluck('id')->filter()->all()
+                : $cotizacion->tarifas()->pluck('tarifas.id')->all();
+
+            if (!empty($tarifaIds)) {
+                $espacioIds = Tarifa::whereIn('id', $tarifaIds)->pluck('espacio_id')->unique()->all();
+
+                $ventanaIni = Carbon::parse($fIni)->subDay()->toDateString();
+                $ventanaFin = Carbon::parse($fFin)->addDay()->toDateString();
+
+                $colisiones = DB::table('cotizacion_tarifa as ct')
+                    ->join('tarifas as t', 'ct.tarifa_id', '=', 't.id')
+                    ->join('espacios as e', 't.espacio_id', '=', 'e.id')
+                    ->join('cotizaciones as c', 'ct.cotizacion_id', '=', 'c.id')
+                    ->leftJoin('reservas as r', 'r.cotizacion_id', '=', 'c.id')
+                    ->leftJoin('cotizacion_pago as cp', 'cp.cotizacion_id', '=', 'c.id')
+                    ->leftJoin('pagos as p', 'cp.pago_id', '=', 'p.id')
+                    ->whereNull('c.deleted_at')
+                    ->where('c.vencido', false)
+                    ->where('c.id', '!=', $cotizacion->id)
+                    ->whereIn('t.espacio_id', $espacioIds)
+                    ->where(function ($q) {
+                        $q->where('r.estado', 'confirmada')
+                          ->orWhere('p.estado', 'verificado')
+                          ->orWhere('c.paso', '>=', 2);
+                    })
+                    ->where(function ($q) use ($ventanaIni, $ventanaFin) {
+                        $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
+                          ->whereRaw("(c.fecha_fin + INTERVAL '1 day')::date >= ?", [$ventanaIni]);
+                    })
+                    ->select(['e.nombre as espacio_nombre', 'c.codigo as cotizacion_codigo'])
+                    ->distinct()
+                    ->get();
+
+                if ($colisiones->isNotEmpty()) {
+                    $nombres = $colisiones->pluck('espacio_nombre')->unique()->implode(', ');
+                    $cods = $colisiones->pluck('cotizacion_codigo')->unique()->implode(', ');
+                    return response()->json([
+                        'message' => "El/Los espacio(s) [{$nombres}] se encuentra(n) ocupado(s) en las fechas solicitadas (considerando montaje y desmontaje) por el evento confirmado [{$cods}]."
+                    ], 422);
+                }
+            }
+        }
+
         return DB::transaction(function () use ($request, $cotizacion) {
             // Guardamos los cambios realizados (opcionalmente)
             $oldData = $cotizacion->toArray();
@@ -256,7 +423,9 @@ class CotizacionController extends Controller
                         'estado' => $servicio['estado'] ?? true
                     ];
                 }
-                $cotizacion->servicios()->sync($syncData);
+                CotizacionServicio::withoutEvents(function () use ($cotizacion, $syncData) {
+                    $cotizacion->servicios()->sync($syncData);
+                });
             }
 
             if ($request->has('tarifas')) {
@@ -268,10 +437,12 @@ class CotizacionController extends Controller
                         'estado' => $tarifa['estado'] ?? true
                     ];
                 }
-                $cotizacion->tarifas()->sync($syncData);
+                CotizacionTarifa::withoutEvents(function () use ($cotizacion, $syncData) {
+                    $cotizacion->tarifas()->sync($syncData);
+                });
             }
 
-            // Recalcular totales después de sincronizar relaciones
+            // Recalcular totales una sola vez después de sincronizar relaciones
             $cotizacion->refreshTotals();
 
             // Registrar en el historial
@@ -470,7 +641,9 @@ class CotizacionController extends Controller
             $cotizacion['fecha_rango'] = $fIni . ' al ' . $fFin;
             
             $clientePrincipal = $cotModel->clientes->firstWhere('tipo_cliente_id', 1) ?? $cotModel->clientes->first();
-            $contactoInfo = $cotModel->clientes->firstWhere('tipo_cliente_id', 2) ?? $clientePrincipal;
+            $contactoInfo = $cotModel->clientes->first(function ($c) {
+                return $c->tipo_cliente_id === 2 && ($c->pivot->estado ?? true);
+            }) ?? $cotModel->clientes->firstWhere('tipo_cliente_id', 2) ?? $clientePrincipal;
             
             if ($clientePrincipal) {
                 $cotizacion['entidad_nombre'] = $clientePrincipal->nombre;

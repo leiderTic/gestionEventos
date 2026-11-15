@@ -82,9 +82,18 @@
 
                     <!-- BARRA DE ACCIONES EJECUTIVAS -->
                     <div class="py-4 flex flex-wrap items-center justify-between gap-3 border-b border-surface-200 dark:border-surface-800">
-                        <span class="text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider">
-                            Acciones del Expediente
-                        </span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider">
+                                Acciones del Expediente
+                            </span>
+                            <Tag
+                                v-if="esSoloLectura"
+                                value="Supervisión · Solo Lectura"
+                                severity="secondary"
+                                icon="pi pi-eye"
+                                class="text-[11px] px-2 py-0.5 font-bold"
+                            />
+                        </div>
 
                         <div class="flex flex-wrap items-center gap-2.5">
                             <!-- Acciones para Paso 1 (En gestión) -->
@@ -100,6 +109,7 @@
                                     :loading="printing"
                                 />
                                 <Button
+                                    v-if="puedeEditar"
                                     label="Gestionar Cotización"
                                     icon="pi pi-pencil"
                                     size="small"
@@ -109,6 +119,7 @@
                                     @click="abrirModalEdicion"
                                 />
                                 <Button
+                                    v-if="puedeConfirmarReserva"
                                     label="Confirmar Reserva / Anticipo"
                                     icon="pi pi-check-circle"
                                     size="small"
@@ -140,6 +151,7 @@
                                     @click="abrirFichaReserva"
                                 />
                                 <Button
+                                    v-if="puedeSubirActa"
                                     label="Acta Reunión Operativa"
                                     icon="pi pi-clipboard"
                                     size="small"
@@ -201,11 +213,13 @@
                         :cotizacion="cotizacion"
                         :docRespuestaArrendamiento="docRespuestaArrendamiento"
                         :docRespuestaServicios="docRespuestaServicios"
+                        :canEditar="puedeEditar"
                         @abrir-documentos-base="showModalDocumentosBase = true"
                         @abrir-respuesta-arrendamiento="abrirModalDocumento('respuesta-arrendamiento')"
                         @abrir-respuesta-servicios="abrirModalDocumento('respuesta-servicios-adicionales')"
                         @abrir-subir-firmado="abrirModalSubirFirmado"
                         @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
+                        @pago-actualizado="fetchCotizacion"
                     />
 
                     <!-- DESGLOSE CONTABLE DE ÍTEMS (Espacios y Servicios) -->
@@ -341,6 +355,7 @@
                     :reuniones="cotizacion.reuniones || []"
                     :gestiones="cotizacion.crms || []"
                     :saving="savingCrm"
+                    :canEditar="puedeEditar"
                     @guardar="guardarGestionCrm"
                     @abrir-acta="abrirModalActaDesdeHistorial"
                 />
@@ -667,7 +682,11 @@
                     <!-- Solo espacios NO seleccionados (para agregar) -->
                     <div v-for="espacio in espaciosDisponibles.filter(e => !isEspacioInEdit(e.id))"
                         :key="'avail-' + espacio.id"
-                        class="border rounded-xl overflow-hidden transition-all duration-300 relative flex flex-col h-full bg-surface-0 dark:bg-surface-800 border-surface-200 dark:border-surface-700 shadow-sm hover:shadow-md">
+                        class="border rounded-xl overflow-hidden transition-all duration-300 relative flex flex-col h-full"
+                        :class="{
+                            'border-red-300 dark:border-red-900/50 bg-red-50/20 dark:bg-red-950/20 opacity-90': espaciosOcupadosEditIds.includes(espacio.id),
+                            'bg-surface-0 dark:bg-surface-800 border-surface-200 dark:border-surface-700 shadow-sm hover:shadow-md': !espaciosOcupadosEditIds.includes(espacio.id)
+                        }">
 
                         <!-- Header Tarjeta -->
                         <div class="px-4 pt-4 pb-2">
@@ -676,11 +695,14 @@
                                     class="font-bold text-base text-surface-900 dark:text-surface-0 leading-tight flex-1">
                                     {{ espacio.nombre }}
                                 </h3>
-                                <span
-                                    class="text-[0.6rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded border whitespace-nowrap"
-                                    :style="{ backgroundColor: getBloqueColorRaw(espacio.id) + '10', color: getBloqueColorRaw(espacio.id), borderColor: getBloqueColorRaw(espacio.id) + '40' }">
-                                    {{ getBloqueLabel(espacio.id) }}
-                                </span>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    <Tag v-if="espaciosOcupadosEditIds.includes(espacio.id)" severity="danger" value="Ocupado" class="text-[0.6rem] !px-1.5 !py-0.5" />
+                                    <span
+                                        class="text-[0.6rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded border whitespace-nowrap"
+                                        :style="{ backgroundColor: getBloqueColorRaw(espacio.id) + '10', color: getBloqueColorRaw(espacio.id), borderColor: getBloqueColorRaw(espacio.id) + '40' }">
+                                        {{ getBloqueLabel(espacio.id) }}
+                                    </span>
+                                </div>
                             </div>
                             <div class="text-xs text-surface-500 dark:text-surface-400 mb-1">
                                 <span>{{ espacio.area_m2 || '-' }}m²</span>
@@ -694,7 +716,16 @@
                         <!-- Footer Tarjeta -->
                         <div
                             class="mt-auto px-4 pb-4 pt-3 border-t border-surface border-dashed dark:border-surface-700">
-                            <Button label="+ Agregar" severity="secondary"
+                            <!-- BLOQUEADO / OCUPADO -->
+                            <div v-if="espaciosOcupadosEditIds.includes(espacio.id)" class="flex flex-col gap-1.5">
+                                <div class="text-[0.68rem] text-red-600 dark:text-red-400 font-medium leading-snug p-2 rounded bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/40">
+                                    <i class="pi pi-lock mr-1 font-bold"></i>
+                                    {{ getInfoOcupacionEspacioEdit(espacio.id) }}
+                                </div>
+                                <Button label="No disponible" severity="danger" outlined disabled
+                                    class="w-full text-xs font-semibold opacity-60 cursor-not-allowed !py-1.5" />
+                            </div>
+                            <Button v-else label="+ Agregar" severity="secondary"
                                 class="w-full text-sm !bg-surface-100 dark:!bg-surface-800 border-none !text-surface-700 dark:!text-surface-300 hover:!bg-surface-200 dark:hover:!bg-surface-700"
                                 @click="toggleEspacioEdicion(espacio)" />
                         </div>
@@ -734,8 +765,29 @@
 
                     <!-- Nombre -->
                     <div class="col-span-3">
-                        <span class="font-bold text-sm text-surface-900 dark:text-surface-0 block leading-tight">{{
-                            sv.nombre }}</span>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="font-bold text-sm text-surface-900 dark:text-surface-0 block leading-tight">{{ sv.nombre }}</span>
+                            <template v-if="serviciosComprometidosEdit[sv.id]">
+                                <Tag v-if="serviciosComprometidosEdit[sv.id].stock !== null && serviciosComprometidosEdit[sv.id].stock > 0 && serviciosComprometidosEdit[sv.id].disponible <= 0"
+                                    severity="danger"
+                                    class="text-[0.6rem] !py-0.5 !px-1.5 font-bold cursor-pointer"
+                                    v-tooltip.top="getDetalleCompromisoServicioEdit(sv.id)">
+                                    Agotado (0/{{ serviciosComprometidosEdit[sv.id].stock }})
+                                </Tag>
+                                <Tag v-else-if="serviciosComprometidosEdit[sv.id].total_comprometido > 0"
+                                    severity="warn"
+                                    class="text-[0.6rem] !py-0.5 !px-1.5 font-bold cursor-pointer"
+                                    v-tooltip.top="getDetalleCompromisoServicioEdit(sv.id)">
+                                    {{ serviciosComprometidosEdit[sv.id].disponible }} disp. de {{ serviciosComprometidosEdit[sv.id].stock }}
+                                </Tag>
+                                <Tag v-else-if="serviciosComprometidosEdit[sv.id].stock !== null && serviciosComprometidosEdit[sv.id].stock > 0"
+                                    severity="success"
+                                    class="text-[0.6rem] !py-0.5 !px-1.5 font-bold cursor-pointer"
+                                    v-tooltip.top="getDetalleCompromisoServicioEdit(sv.id)">
+                                    {{ serviciosComprometidosEdit[sv.id].stock }} disp.
+                                </Tag>
+                            </template>
+                        </div>
                         <span class="text-[0.65rem] text-surface-400 dark:text-surface-500 italic">Bs {{
                             formatCurrency(sv.precio) }}/{{ sv.unidad }}</span>
                     </div>
@@ -745,6 +797,7 @@
                         <template v-if="isServicioInEdit(sv.id)">
                             <div class="w-full max-w-[100px]">
                                 <InputNumber v-model="getServicioEditData(sv.id).cantidad" showButtons :min="1"
+                                    :max="serviciosComprometidosEdit[sv.id]?.stock ? serviciosComprometidosEdit[sv.id].disponible : undefined"
                                     buttonLayout="stacked" class="w-full"
                                     inputClass="text-center font-bold text-sm w-full" decrementButtonIcon="pi pi-minus"
                                     incrementButtonIcon="pi pi-plus" />
@@ -1416,6 +1469,7 @@
 <script setup>
 import { ref, onMounted, computed, reactive, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
 import Image from 'primevue/image';
 import cotizacionServices from '@/services/cotizacion.services';
 import bancoServices from '@/services/banco.services';
@@ -1440,9 +1494,31 @@ import { useToast } from 'primevue/usetoast';
 
 const route = useRoute();
 const toast = useToast();
+const authStore = useAuthStore();
 const loading = ref(true);
 const cotizacion = ref(null);
 const drawerVisible = ref(false);
+
+const puedeEditar = computed(() => {
+    if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
+    return authStore.can('cotizaciones.editar') && (cotizacion.value?.paso < 2);
+});
+
+const puedeConfirmarReserva = computed(() => {
+    if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
+    return authStore.can('reservas.confirmar') && (cotizacion.value?.paso < 2);
+});
+
+const puedeSubirActa = computed(() => {
+    if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
+    return authStore.can(['reservas.confirmar', 'cotizaciones.editar']);
+});
+
+const esSoloLectura = computed(() => {
+    return authStore.isJefe ||
+        authStore.roles.includes('Jefe') ||
+        !authStore.can(['cotizaciones.editar', 'reservas.confirmar', 'uaf.subir_c21_factura', 'legal.revisar']);
+});
 
 const savingCrm = ref(false);
 const selectedReunion = ref(null);
@@ -1489,6 +1565,9 @@ const tiposEvento = ref([]);
 const espaciosDisponibles = ref([]);
 const serviciosDisponibles = ref([]);
 const tarifasPorEspacioEdit = ref({}); // caché de tarifas para el modal
+const espaciosOcupadosEditIds = ref([]);
+const espaciosOcupacionesEdit = ref([]);
+const serviciosComprometidosEdit = ref({});
 
 // Estado del Modal
 const showModalEdicion = ref(false);
@@ -1929,38 +2008,43 @@ const totalDias = computed(() => {
     return Math.max(1, Math.ceil(Math.abs(end - start) / (1000 * 60 * 60 * 24)) + 1);
 });
 
+const getPersoActivo = () => {
+    if (!cotizacion.value?.clientes) return null;
+    return cotizacion.value.clientes.find(c => c.tipo_cliente_id === 2 && (c.pivot?.estado === true || c.pivot?.estado === 1))
+        || cotizacion.value.clientes.find(c => c.tipo_cliente_id === 2);
+};
+
 const getInstitucionNombre = () => {
     if (!cotizacion.value?.clientes) return 'S/N';
     const inst = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 1);
-    const perso = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 2);
+    const perso = getPersoActivo();
     return inst ? inst.nombre : (perso ? perso.nombre : 'S/N');
 };
 
 const getInstitucionNit = () => {
     if (!cotizacion.value?.clientes) return '00000';
     const inst = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 1);
-    const perso = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 2);
+    const perso = getPersoActivo();
     return inst ? (inst.ci_nit || '-') : (perso ? (perso.ci_nit || '-') : '-');
 };
 
 const getContactoNombre = () => {
     if (!cotizacion.value?.clientes) return '-';
     const inst = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 1);
-    const perso = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 2);
+    const perso = getPersoActivo();
     if (inst && perso) return perso.nombre;
     if (!inst && perso) return perso.nombre;
     return '-';
 };
 
 const getContactoTelefono = () => {
-    if (!cotizacion.value?.clientes) return '';
-    const perso = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 2);
+    const perso = getPersoActivo();
     return perso ? perso.telefono || '' : '';
 };
 
 const getContactoEmail = () => {
     if (!cotizacion.value?.clientes) return '-';
-    const perso = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 2);
+    const perso = getPersoActivo();
     const inst = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 1);
     return perso?.email || inst?.email || '-';
 };
@@ -2306,7 +2390,80 @@ const abrirModalEdicion = async () => {
 
     // Cargar tarifas de cada espacio en el modal
     await cargarTarifasParaEdicion();
+    await verificarDisponibilidadEdicion();
+    await consultarOcupacionEdicion();
     showModalEdicion.value = true;
+};
+
+const formatFechaYMD = (date) => {
+    if (!date) return null;
+    if (typeof date === 'string') {
+        if (/^\d{4}-\d{2}-\d{2}/.test(date)) return date.substring(0, 10);
+        const d = new Date(date);
+        return isNaN(d.getTime()) ? date : d.toISOString().split('T')[0];
+    }
+    if (date instanceof Date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+    return date;
+};
+
+const verificarDisponibilidadEdicion = async () => {
+    if (!formEdit.fecha_ini) return;
+    const fechaIni = formatFechaYMD(formEdit.fecha_ini);
+    const fechaFin = formatFechaYMD(formEdit.fecha_fin || formEdit.fecha_ini);
+    try {
+        const res = await espacioServices.verificarDisponibilidad(fechaIni, fechaFin, cotizacion.value?.id);
+        const data = res.data?.data || res.data;
+        espaciosOcupadosEditIds.value = data.espacios_ocupados_ids || [];
+        espaciosOcupacionesEdit.value = data.ocupaciones || [];
+    } catch (err) {
+        console.error('Error al verificar disponibilidad en edición:', err);
+    }
+};
+
+const consultarOcupacionEdicion = async () => {
+    if (!formEdit.fecha_ini) return;
+    const fechaIni = formatFechaYMD(formEdit.fecha_ini);
+    const fechaFin = formatFechaYMD(formEdit.fecha_fin || formEdit.fecha_ini);
+    try {
+        const res = await servicioServices.consultarOcupacion(fechaIni, fechaFin, cotizacion.value?.id);
+        const data = res.data?.data || res.data;
+        const mapa = {};
+        (data.comprometidos || []).forEach(item => {
+            mapa[item.servicio_id] = item;
+        });
+        serviciosComprometidosEdit.value = mapa;
+    } catch (err) {
+        console.error('Error al consultar ocupación de servicios en edición:', err);
+    }
+};
+
+const getInfoOcupacionEspacioEdit = (espacioId) => {
+    const o = espaciosOcupacionesEdit.value.find(item => item.espacio_id === espacioId);
+    if (!o) return 'Ocupado por evento con reserva o garantía confirmada.';
+    return `Ocupado por ${o.cotizacion_codigo} del ${o.fecha_montaje} al ${o.fecha_desmontaje} (con montaje/desmontaje).`;
+};
+
+const getDetalleCompromisoServicioEdit = (servicioId) => {
+    const comp = serviciosComprometidosEdit.value[servicioId];
+    if (!comp) return '';
+    const stockTotal = comp.stock !== null && comp.stock > 0 ? `${comp.stock} ${comp.unidad}` : 'Ilimitado / No controlado';
+    const comprometido = `${comp.total_comprometido} ${comp.unidad}`;
+    const disponible = comp.stock !== null && comp.stock > 0 ? `${comp.disponible} ${comp.unidad}` : 'Disponible';
+
+    let texto = `• Stock Total Inicial: ${stockTotal}\n• Comprometido en estas fechas: ${comprometido}\n• Disponible para este evento: ${disponible}`;
+    if (comp.detalles && comp.detalles.length > 0) {
+        texto += '\n\nEventos que reservan este servicio en fechas concurrentes:';
+        comp.detalles.forEach(d => {
+            texto += `\n- ${d.cotizacion_codigo} (${d.evento || 'Evento'}): ${d.cantidad} ${comp.unidad}`;
+            texto += `\n  Fechas: ${d.fechas} | Liberación: ${d.fecha_liberacion || 'al fin de desmontaje'}`;
+        });
+    }
+    return texto;
 };
 
 const cargarTarifasParaEdicion = async () => {
@@ -2351,6 +2508,17 @@ const isEspacioInEdit = (espacioId) => {
 };
 
 const toggleEspacioEdicion = async (espacio) => {
+    // Si el espacio está ocupado por otro evento confirmado, bloquear adición
+    if (espaciosOcupadosEditIds.value.includes(espacio.id)) {
+        toast.add({
+            severity: 'error',
+            summary: 'Espacio no disponible',
+            detail: getInfoOcupacionEspacioEdit(espacio.id),
+            life: 5000
+        });
+        return;
+    }
+
     const idx = formEdit.espacios.findIndex(e => Number(e.espacio_id) === Number(espacio.id));
     if (idx > -1) {
         formEdit.espacios.splice(idx, 1);
@@ -2393,6 +2561,24 @@ const toggleServicioEdicion = (servicio) => {
     if (idx > -1) {
         formEdit.servicios.splice(idx, 1);
     } else {
+        const comp = serviciosComprometidosEdit.value[servicio.id];
+        if (comp && comp.stock !== null && comp.stock > 0 && comp.disponible <= 0) {
+            toast.add({
+                severity: 'error',
+                summary: 'Stock Agotado',
+                detail: `No hay inventario disponible de "${servicio.nombre}" para estas fechas. Todo el stock (${comp.stock} ${comp.unidad}) está reservado por otros eventos.`,
+                life: 6000
+            });
+            return;
+        }
+        if (comp && comp.total_comprometido > 0) {
+            toast.add({
+                severity: 'warn',
+                summary: 'Stock con reservas activas',
+                detail: `Hay ${comp.total_comprometido} ${comp.unidad} en uso en estas fechas. Quedan ${comp.disponible} disponibles de un stock inicial de ${comp.stock}.`,
+                life: 5000
+            });
+        }
         formEdit.servicios.push({
             servicio_id: servicio.id,
             cantidad: 1,
@@ -2429,7 +2615,7 @@ const cerrarModalEdicion = () => {
     showModalEdicion.value = false;
 };
 
-// Reactividad de fechas: Actualizar días automáticamente
+// Reactividad de fechas: Actualizar días automáticamente y re-verificar disponibilidad
 watch([() => formEdit.fecha_ini, () => formEdit.fecha_fin], ([newIni, newFin]) => {
     if (newIni && newFin) {
         const diffTime = Math.abs(newFin - newIni);
@@ -2448,6 +2634,8 @@ watch([() => formEdit.fecha_ini, () => formEdit.fecha_fin], ([newIni, newFin]) =
                 }
             });
         }
+        verificarDisponibilidadEdicion();
+        consultarOcupacionEdicion();
     }
 }, { deep: true });
 
@@ -2470,8 +2658,8 @@ const guardarVersionEditada = async () => {
         // Construir payload para actualización
         const payload = {
             descripcion: formEdit.descripcion,
-            fecha_ini: formEdit.fecha_ini,
-            fecha_fin: formEdit.fecha_fin,
+            fecha_ini: formatFechaYMD(formEdit.fecha_ini),
+            fecha_fin: formatFechaYMD(formEdit.fecha_fin),
             evento_id: formEdit.tipo_evento_id,
             motivo: formEdit.motivo,
             tarifas: formEdit.espacios.flatMap(e => {

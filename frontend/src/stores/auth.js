@@ -14,6 +14,7 @@ export const useAuthStore = defineStore('auth', {
     getters: {
         isAuthenticated: (state) => !!state.token,
         isAdmin: (state) => state.roles.includes('Administrador'),
+        isJefe: (state) => state.roles.includes('Jefe'),
         userDisplayName: (state) => state.user?.name || 'Usuario',
         userRoleSummary: (state) => state.roles.length > 0 ? state.roles.join(', ') : 'Sin Rol'
     },

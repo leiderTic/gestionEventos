@@ -19,11 +19,13 @@ class Servicio extends Model
         'precio',
         'porEv',
         'nota',
+        'stock',
     ];
 
     protected $casts = [
         'precio' => 'decimal:2',
         'porEv' => 'boolean',
+        'stock' => 'integer',
     ];
 
     public function cotizaciones()

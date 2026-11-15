@@ -13,6 +13,10 @@ const props = defineProps({
     saving: {
         type: Boolean,
         default: false
+    },
+    canEditar: {
+        type: Boolean,
+        default: true
     }
 });
 
@@ -232,6 +236,7 @@ const totalCrms = computed(() => (props.gestiones || []).length);
 
             <!-- Botón de Acción -->
             <Button
+                v-if="canEditar"
                 :label="mostrarFormulario ? 'Cancelar' : '+ Registrar Gestión'"
                 :icon="mostrarFormulario ? 'pi pi-times' : 'pi pi-plus'"
                 :severity="mostrarFormulario ? 'secondary' : 'primary'"

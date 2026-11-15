@@ -109,12 +109,22 @@
                                                 </template>
                                             </Select>
                                             <Button
-                                                label="Registrar cliente"
-                                                icon="pi pi-plus"
+                                                label="+ Cliente"
+                                                icon="pi pi-user-plus"
                                                 severity="secondary"
                                                 outlined
                                                 class="shrink-0 text-xs font-semibold"
-                                                @click="openModalNuevaEntidad"
+                                                v-tooltip.top="'Registrar cliente (persona natural)'"
+                                                @click="openModalNuevoCliente"
+                                            />
+                                            <Button
+                                                label="+ Institución"
+                                                icon="pi pi-building"
+                                                severity="secondary"
+                                                outlined
+                                                class="shrink-0 text-xs font-semibold"
+                                                v-tooltip.top="'Registrar institución o empresa'"
+                                                @click="openModalNuevaInstitucion"
                                             />
                                         </div>
 
@@ -331,42 +341,95 @@
                                             />
                                         </div>
 
-                                        <div class="divide-y divide-surface-200 dark:divide-surface-700 border border-surface-200 dark:border-surface-700 rounded-xl bg-white dark:bg-surface-900 shadow-sm overflow-hidden">
-                                            <!-- Fila 1: Solicitud de Arrendamiento -->
-                                            <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                                <div class="flex items-start gap-3 min-w-0">
-                                                    <i class="pi pi-file-pdf text-xl mt-0.5" :class="archivoSolicitud ? 'text-red-600' : 'text-surface-400'" />
-                                                    <div class="min-w-0">
-                                                        <div class="text-xs font-bold text-surface-900 dark:text-surface-0">
-                                                            1. Solicitud de Arrendamiento <span class="text-red-500">*</span>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                            <!-- Tarjeta 1: Solicitud de Arrendamiento -->
+                                            <div class="p-3.5 rounded-xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700 shadow-xs flex flex-col justify-between gap-3 transition-all hover:shadow-sm">
+                                                <!-- Encabezado del Documento -->
+                                                <div class="flex items-start justify-between gap-2">
+                                                    <div class="flex items-center gap-2.5 min-w-0">
+                                                        <div class="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                                                            <i class="pi pi-file-pdf text-base" />
                                                         </div>
-                                                        <div v-if="archivoSolicitud" class="text-xs text-emerald-700 dark:text-emerald-400 font-medium truncate">
-                                                            {{ archivoSolicitud.name }} ({{ formatFileSize(archivoSolicitud.size) }})
+                                                        <div class="min-w-0">
+                                                            <p class="text-xs font-bold text-surface-900 dark:text-surface-0 truncate m-0">
+                                                                1. Solicitud de Arrendamiento <span class="text-red-500">*</span>
+                                                            </p>
+                                                            <p v-if="archivoSolicitud" class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold truncate m-0">
+                                                                {{ archivoSolicitud.name }} ({{ formatFileSize(archivoSolicitud.size) }})
+                                                            </p>
+                                                            <p v-else class="text-xs text-surface-500 truncate m-0">
+                                                                Formulario de requerimiento
+                                                            </p>
                                                         </div>
-                                                        <div v-else class="text-xs text-surface-500">
-                                                            Formulario de requerimiento de fechas, ambientes y servicios
-                                                        </div>
+                                                    </div>
+                                                    <Tag
+                                                        :value="archivoSolicitud ? 'Adjunto' : 'Pendiente'"
+                                                        :severity="archivoSolicitud ? 'success' : 'warn'"
+                                                        class="text-xs px-2 py-0.5 shrink-0"
+                                                    />
+                                                </div>
+
+                                                <!-- Miniatura Interactiva Nativa (0 KB JS, Ultra-ligera) -->
+                                                <div v-if="archivoSolicitud" class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]">
+                                                    <!-- Iframe nativo del navegador con primera página del PDF -->
+                                                    <iframe
+                                                        v-if="urlBlobSolicitud"
+                                                        :src="urlBlobSolicitud + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
+                                                        class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                                                        loading="lazy"
+                                                    />
+                                                    <!-- Capa invisible interactiva para abrir el modal al hacer clic -->
+                                                    <div
+                                                        class="absolute inset-0 cursor-pointer"
+                                                        title="Click para ampliar documento en pantalla completa"
+                                                        @click="verDocumentoLocal('solicitud')"
+                                                    />
+                                                    <!-- Barra oscura inferior translúcida idéntica a imagen 2 -->
+                                                    <div class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
+                                                        <span class="text-xs text-white font-bold truncate max-w-[50%]">
+                                                            {{ archivoSolicitud.name }}
+                                                        </span>
+                                                        <span class="text-xs text-emerald-300 font-bold flex items-center gap-1 shrink-0">
+                                                            <i class="pi pi-search-plus text-xs" /> Click en la imagen para ampliar
+                                                        </span>
                                                     </div>
                                                 </div>
 
-                                                <div class="flex items-center gap-2 shrink-0">
-                                                    <!-- Botón Ver PDF en Modal antes de registrar -->
+                                                <!-- Dropzone cuando no hay archivo -->
+                                                <label
+                                                    v-else
+                                                    class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-600 hover:border-primary dark:hover:border-primary hover:bg-primary/5 transition-all cursor-pointer p-3 text-center group"
+                                                >
+                                                    <div class="w-10 h-10 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-500 group-hover:text-primary group-hover:bg-primary/10 flex items-center justify-center transition-colors mb-2">
+                                                        <i class="pi pi-upload text-base" />
+                                                    </div>
+                                                    <span class="text-xs font-bold text-surface-700 dark:text-surface-200">Adjuntar PDF</span>
+                                                    <span class="text-xs text-surface-500 mt-0.5">Click o arrastra el archivo (máx. 10 MB)</span>
+                                                    <input type="file" accept="application/pdf,.pdf" class="hidden" @change="onSolicitudSelected" />
+                                                </label>
+
+                                                <!-- Botonera de acciones: CONSERVA LOS 3 BOTONES -->
+                                                <div class="flex items-center gap-2 pt-1 border-t border-surface-100 dark:border-surface-800">
+                                                    <!-- Botón 1: Ver -->
                                                     <Button
                                                         v-if="archivoSolicitud"
                                                         label="Ver"
                                                         icon="pi pi-eye"
                                                         severity="secondary"
                                                         outlined
-                                                        class="!py-1.5 !px-3 text-xs font-semibold"
-                                                        title="Visualizar Solicitud de Arrendamiento en modal"
+                                                        class="!py-1.5 !px-3 text-xs font-semibold flex-1"
+                                                        title="Visualizar documento en modal"
                                                         @click="verDocumentoLocal('solicitud')"
                                                     />
 
-                                                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-300 dark:border-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 text-xs font-semibold text-surface-700 dark:text-surface-200 transition-colors">
+                                                    <!-- Botón 2: Cambiar PDF o Adjuntar PDF -->
+                                                    <label class="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-300 dark:border-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 text-xs font-semibold text-surface-700 dark:text-surface-200 transition-colors flex-1 text-center">
                                                         <i class="pi pi-upload text-xs" />
                                                         <span>{{ archivoSolicitud ? 'Cambiar PDF' : 'Adjuntar PDF' }}</span>
                                                         <input type="file" accept="application/pdf,.pdf" class="hidden" @change="onSolicitudSelected" />
                                                     </label>
+
+                                                    <!-- Botón 3: Quitar / Eliminar -->
                                                     <Button
                                                         v-if="archivoSolicitud"
                                                         icon="pi pi-trash"
@@ -374,46 +437,101 @@
                                                         rounded
                                                         severity="danger"
                                                         size="small"
+                                                        class="shrink-0 w-8 h-8 !p-0"
+                                                        title="Quitar archivo adjunto"
                                                         @click="removeSolicitud"
                                                     />
                                                 </div>
                                             </div>
 
-                                            <!-- Fila 2: Verificación de Habilitación -->
-                                            <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                                <div class="flex items-start gap-3 min-w-0">
-                                                    <i class="pi pi-file-pdf text-xl mt-0.5" :class="archivoHabilitacion ? 'text-red-600' : 'text-surface-400'" />
-                                                    <div class="min-w-0">
-                                                        <div class="text-xs font-bold text-surface-900 dark:text-surface-0">
-                                                            2. Verificación de Habilitación <span class="text-red-500">*</span>
+                                            <!-- Tarjeta 2: Verificación de Habilitación -->
+                                            <div class="p-3.5 rounded-xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700 shadow-xs flex flex-col justify-between gap-3 transition-all hover:shadow-sm">
+                                                <!-- Encabezado del Documento -->
+                                                <div class="flex items-start justify-between gap-2">
+                                                    <div class="flex items-center gap-2.5 min-w-0">
+                                                        <div class="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                                                            <i class="pi pi-file-pdf text-base" />
                                                         </div>
-                                                        <div v-if="archivoHabilitacion" class="text-xs text-emerald-700 dark:text-emerald-400 font-medium truncate">
-                                                            {{ archivoHabilitacion.name }} ({{ formatFileSize(archivoHabilitacion.size) }})
+                                                        <div class="min-w-0">
+                                                            <p class="text-xs font-bold text-surface-900 dark:text-surface-0 truncate m-0">
+                                                                2. Verificación de Habilitación <span class="text-red-500">*</span>
+                                                            </p>
+                                                            <p v-if="archivoHabilitacion" class="text-xs text-emerald-700 dark:text-emerald-400 font-semibold truncate m-0">
+                                                                {{ archivoHabilitacion.name }} ({{ formatFileSize(archivoHabilitacion.size) }})
+                                                            </p>
+                                                            <p v-else class="text-xs text-surface-500 truncate m-0">
+                                                                Certificación administrativa
+                                                            </p>
                                                         </div>
-                                                        <div v-else class="text-xs text-surface-500">
-                                                            Certificación administrativa de cliente habilitado
-                                                        </div>
+                                                    </div>
+                                                    <Tag
+                                                        :value="archivoHabilitacion ? 'Adjunto' : 'Pendiente'"
+                                                        :severity="archivoHabilitacion ? 'success' : 'warn'"
+                                                        class="text-xs px-2 py-0.5 shrink-0"
+                                                    />
+                                                </div>
+
+                                                <!-- Miniatura Interactiva Nativa (0 KB JS, Ultra-ligera) -->
+                                                <div v-if="archivoHabilitacion" class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]">
+                                                    <!-- Iframe nativo del navegador con primera página del PDF -->
+                                                    <iframe
+                                                        v-if="urlBlobHabilitacion"
+                                                        :src="urlBlobHabilitacion + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
+                                                        class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                                                        loading="lazy"
+                                                    />
+                                                    <!-- Capa invisible interactiva para abrir el modal al hacer clic -->
+                                                    <div
+                                                        class="absolute inset-0 cursor-pointer"
+                                                        title="Click para ampliar documento en pantalla completa"
+                                                        @click="verDocumentoLocal('habilitacion')"
+                                                    />
+                                                    <!-- Barra oscura inferior translúcida idéntica a imagen 2 -->
+                                                    <div class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
+                                                        <span class="text-xs text-white font-bold truncate max-w-[50%]">
+                                                            {{ archivoHabilitacion.name }}
+                                                        </span>
+                                                        <span class="text-xs text-emerald-300 font-bold flex items-center gap-1 shrink-0">
+                                                            <i class="pi pi-search-plus text-xs" /> Click en la imagen para ampliar
+                                                        </span>
                                                     </div>
                                                 </div>
 
-                                                <div class="flex items-center gap-2 shrink-0">
-                                                    <!-- Botón Ver PDF en Modal antes de registrar -->
+                                                <!-- Dropzone cuando no hay archivo -->
+                                                <label
+                                                    v-else
+                                                    class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-600 hover:border-primary dark:hover:border-primary hover:bg-primary/5 transition-all cursor-pointer p-3 text-center group"
+                                                >
+                                                    <div class="w-10 h-10 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-500 group-hover:text-primary group-hover:bg-primary/10 flex items-center justify-center transition-colors mb-2">
+                                                        <i class="pi pi-upload text-base" />
+                                                    </div>
+                                                    <span class="text-xs font-bold text-surface-700 dark:text-surface-200">Adjuntar PDF</span>
+                                                    <span class="text-xs text-surface-500 mt-0.5">Click o arrastra el archivo (máx. 10 MB)</span>
+                                                    <input type="file" accept="application/pdf,.pdf" class="hidden" @change="onHabilitacionSelected" />
+                                                </label>
+
+                                                <!-- Botonera de acciones: CONSERVA LOS 3 BOTONES -->
+                                                <div class="flex items-center gap-2 pt-1 border-t border-surface-100 dark:border-surface-800">
+                                                    <!-- Botón 1: Ver -->
                                                     <Button
                                                         v-if="archivoHabilitacion"
                                                         label="Ver"
                                                         icon="pi pi-eye"
                                                         severity="secondary"
                                                         outlined
-                                                        class="!py-1.5 !px-3 text-xs font-semibold"
-                                                        title="Visualizar Verificación de Habilitación en modal"
+                                                        class="!py-1.5 !px-3 text-xs font-semibold flex-1"
+                                                        title="Visualizar documento en modal"
                                                         @click="verDocumentoLocal('habilitacion')"
                                                     />
 
-                                                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-300 dark:border-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 text-xs font-semibold text-surface-700 dark:text-surface-200 transition-colors">
+                                                    <!-- Botón 2: Cambiar PDF o Adjuntar PDF -->
+                                                    <label class="cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-surface-300 dark:border-surface-600 hover:bg-surface-100 dark:hover:bg-surface-800 text-xs font-semibold text-surface-700 dark:text-surface-200 transition-colors flex-1 text-center">
                                                         <i class="pi pi-upload text-xs" />
                                                         <span>{{ archivoHabilitacion ? 'Cambiar PDF' : 'Adjuntar PDF' }}</span>
                                                         <input type="file" accept="application/pdf,.pdf" class="hidden" @change="onHabilitacionSelected" />
                                                     </label>
+
+                                                    <!-- Botón 3: Quitar / Eliminar -->
                                                     <Button
                                                         v-if="archivoHabilitacion"
                                                         icon="pi pi-trash"
@@ -421,6 +539,8 @@
                                                         rounded
                                                         severity="danger"
                                                         size="small"
+                                                        class="shrink-0 w-8 h-8 !p-0"
+                                                        title="Quitar archivo adjunto"
                                                         @click="removeHabilitacion"
                                                     />
                                                 </div>
@@ -644,11 +764,24 @@
                             </div>
                         </div>
 
+                        <!-- BANNER DE AVISO DE ESPACIOS OCUPADOS EN LAS FECHAS -->
+                        <div v-if="espaciosOcupadosIds.length > 0"
+                            class="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl flex items-start gap-3 text-amber-800 dark:text-amber-200 text-xs">
+                            <i class="pi pi-exclamation-triangle text-base text-amber-600 dark:text-amber-400 shrink-0 mt-0.5"></i>
+                            <div class="flex-1 leading-relaxed">
+                                <span class="font-bold">Aviso de ocupación:</span> Se detectaron <strong>{{ espaciosOcupadosIds.length }} espacio(s) ocupado(s)</strong> en estas fechas por eventos con garantía o reserva confirmada (incluye 1 día previo de montaje y 1 día posterior de desmontaje). Se inhabilitaron para evitar solapamientos.
+                            </div>
+                        </div>
+
                         <!-- GRID DE RESULTADOS -->
                         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mt-2">
                             <div v-for="espacio in filteredEspacios" :key="espacio.id"
                                 class="border rounded-xl overflow-hidden transition-all duration-300 relative flex flex-col h-full"
-                                :class="{ 'border-primary-500 ring-2 ring-primary-500/20 shadow-md bg-primary-50/50 dark:bg-primary-900/10': isEspacioSelected(espacio.id), 'bg-surface-0 dark:bg-surface-900 border-surface-200 dark:border-surface-700 shadow-sm hover:shadow-md': !isEspacioSelected(espacio.id) }">
+                                :class="{
+                                    'border-primary-500 ring-2 ring-primary-500/20 shadow-md bg-primary-50/50 dark:bg-primary-900/10': isEspacioSelected(espacio.id),
+                                    'border-red-300 dark:border-red-900/50 bg-red-50/20 dark:bg-red-950/20 opacity-90': espaciosOcupadosIds.includes(espacio.id) && !isEspacioSelected(espacio.id),
+                                    'bg-surface-0 dark:bg-surface-900 border-surface-200 dark:border-surface-700 shadow-sm hover:shadow-md': !isEspacioSelected(espacio.id) && !espaciosOcupadosIds.includes(espacio.id)
+                                }">
 
                                 <!-- Header Tarjeta -->
                                 <div class="px-5 pt-5 pb-3">
@@ -660,6 +793,7 @@
                                             {{ espacio.nombre }}
                                         </h3>
                                         <div class="flex items-center gap-1 shrink-0">
+                                            <Tag v-if="espaciosOcupadosIds.includes(espacio.id)" severity="danger" value="Ocupado" class="text-[0.6rem] !px-1.5 !py-0.5" />
                                             <span
                                                 class="text-[0.6rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded border whitespace-nowrap"
                                                 :style="{ backgroundColor: getBloqueColor(espacio.bloque_id) + '10', color: getBloqueColor(espacio.bloque_id), borderColor: getBloqueColor(espacio.bloque_id) + '40' }">
@@ -688,8 +822,18 @@
 
                                 <!-- Footer Tarjeta -->
                                 <div class="mt-auto px-5 pb-5 pt-3 border-t border-surface border-dashed">
+                                    <!-- BLOQUEADO / OCUPADO -->
+                                    <div v-if="espaciosOcupadosIds.includes(espacio.id)" class="flex flex-col gap-2">
+                                        <div class="text-[0.68rem] text-red-600 dark:text-red-400 font-medium leading-snug p-2 rounded bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/40">
+                                            <i class="pi pi-lock mr-1 font-bold"></i>
+                                            {{ getInfoOcupacionEspacio(espacio.id) }}
+                                        </div>
+                                        <Button label="No disponible" severity="danger" outlined disabled
+                                            class="w-full text-xs font-semibold opacity-60 cursor-not-allowed !py-2" />
+                                    </div>
+
                                     <!-- NO SELECC -->
-                                    <Button v-if="!isEspacioSelected(espacio.id)" label="+ Agregar" severity="secondary"
+                                    <Button v-else-if="!isEspacioSelected(espacio.id)" label="+ Agregar" severity="secondary"
                                         class="w-full text-sm !bg-surface-100 dark:!bg-surface-800 border-none !text-surface-700 dark:!text-surface-300 hover:!bg-surface-200 dark:hover:!bg-surface-700"
                                         @click="selectEspacio(espacio)" />
 
@@ -852,10 +996,40 @@
 
                                 <!-- Información del servicio -->
                                 <div class="flex-1 min-w-0 cursor-pointer" @click="toggleServicio(servicio)">
-                                    <div
-                                        class="font-bold text-surface-900 dark:text-surface-0 truncate text-sm sm:text-base">
-                                        {{
-                                            servicio.nombre }}</div>
+                                    <div class="flex items-center gap-2 flex-wrap mb-0.5">
+                                        <span class="font-bold text-surface-900 dark:text-surface-0 text-sm sm:text-base">
+                                            {{ servicio.nombre }}
+                                        </span>
+                                        <!-- Badges de Stock / Disponibilidad según fechas -->
+                                        <template v-if="serviciosComprometidos[servicio.id]">
+                                            <!-- Sin stock disponible -->
+                                            <Tag v-if="serviciosComprometidos[servicio.id].stock !== null && serviciosComprometidos[servicio.id].stock > 0 && serviciosComprometidos[servicio.id].disponible <= 0"
+                                                severity="danger"
+                                                class="text-[0.65rem] !py-0.5 !px-2 font-bold cursor-pointer"
+                                                v-tooltip.top="getDetalleCompromisoServicio(servicio.id)">
+                                                <i class="pi pi-times-circle mr-1 text-[0.6rem]"></i>
+                                                Agotado (0 de {{ serviciosComprometidos[servicio.id].stock }})
+                                            </Tag>
+
+                                            <!-- Con reservas parciales -->
+                                            <Tag v-else-if="serviciosComprometidos[servicio.id].total_comprometido > 0"
+                                                severity="warn"
+                                                class="text-[0.65rem] !py-0.5 !px-2 font-bold cursor-pointer"
+                                                v-tooltip.top="getDetalleCompromisoServicio(servicio.id)">
+                                                <i class="pi pi-exclamation-triangle mr-1 text-[0.6rem]"></i>
+                                                {{ serviciosComprometidos[servicio.id].disponible }} disp. de {{ serviciosComprometidos[servicio.id].stock }} ({{ serviciosComprometidos[servicio.id].total_comprometido }} en uso)
+                                            </Tag>
+
+                                            <!-- Stock completo disponible -->
+                                            <Tag v-else-if="serviciosComprometidos[servicio.id].stock !== null && serviciosComprometidos[servicio.id].stock > 0"
+                                                severity="success"
+                                                class="text-[0.65rem] !py-0.5 !px-2 font-bold cursor-pointer"
+                                                v-tooltip.top="getDetalleCompromisoServicio(servicio.id)">
+                                                <i class="pi pi-check-circle mr-1 text-[0.6rem]"></i>
+                                                {{ serviciosComprometidos[servicio.id].stock }} {{ serviciosComprometidos[servicio.id].unidad }} disp.
+                                            </Tag>
+                                        </template>
+                                    </div>
                                     <div class="text-xs text-muted-color">
                                         Bs {{ Number(servicio.precio).toLocaleString() }}/{{ servicio.unidad }}
                                         <span v-if="servicio.nota" class="ml-1 opacity-70 italic">• {{ servicio.nota
@@ -870,7 +1044,9 @@
                                         <label
                                             class="md:hidden text-[0.6rem] font-bold text-muted-color uppercase mb-1">Cant.</label>
                                         <InputNumber v-model="getServicioData(servicio.id).cantidad" showButtons
-                                            buttonLayout="horizontal" :min="1" class="w-full"
+                                            buttonLayout="horizontal" :min="1"
+                                            :max="serviciosComprometidos[servicio.id]?.stock ? serviciosComprometidos[servicio.id].disponible : undefined"
+                                            class="w-full"
                                             inputClass="text-center font-bold w-full text-surface-900 dark:text-surface-0"
                                             incrementButtonIcon="pi pi-plus" decrementButtonIcon="pi pi-minus"
                                             incrementButtonClass="p-button-secondary"
@@ -1153,77 +1329,105 @@
         <!-- MODAL: CREACIÓN TEMPORAL DE ENTIDADES O CONTACTOS              -->
         <!-- Se abre cuando se hace click en el botón "Nuevo" de búsquedas. -->
         <!-- ============================================================== -->
-        <Dialog v-model:visible="showModalCliente" :header="isCreatingContacto ? 'Nuevo Contacto' : 'Nueva Entidad'"
-            :style="{ width: '32rem' }" :breakpoints="{ '1199px': '75vw', '575px': '90vw' }" modal>
-
+        <Dialog
+            v-model:visible="showModalCliente"
+            :style="{ width: '36rem', maxWidth: '96vw' }"
+            :breakpoints="{ '960px': '75vw', '640px': '98vw' }"
+            modal
+        >
             <!-- Cabecera del modal enriquecida -->
             <template #header>
-                <div class="flex flex-col">
-                    <span class="text-xl font-bold text-surface-900 dark:text-surface-0" v-if="isCreatingContacto">Nuevo
-                        Contacto</span>
-                    <span class="text-xl font-bold text-surface-900 dark:text-surface-0"
-                        v-else-if="nuevoRegistro.tipo === 'institucion'">Nueva Institución</span>
-                    <span class="text-xl font-bold text-surface-900 dark:text-surface-0" v-else>Nuevo Cliente</span>
-
-                    <span class="text-muted-color text-sm mt-1" v-if="isCreatingContacto">Registrar una persona
-                        vinculada a la institución.</span>
-                    <span class="text-muted-color text-sm mt-1" v-else>Crear un nuevo registro local en la
-                        cotización.</span>
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+                        :class="isCreatingContacto
+                            ? 'bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300'
+                            : (nuevoRegistro.tipo === 'institucion'
+                                ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300')"
+                    >
+                        <i
+                            :class="isCreatingContacto
+                                ? 'pi pi-id-card text-lg'
+                                : (nuevoRegistro.tipo === 'institucion' ? 'pi pi-building text-lg' : 'pi pi-user text-lg')"
+                        ></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-surface-900 dark:text-surface-0 m-0 leading-tight">
+                            <span v-if="isCreatingContacto">Nuevo Contacto de Institución</span>
+                            <span v-else-if="nuevoRegistro.tipo === 'institucion'">Nueva Institución / Empresa</span>
+                            <span v-else>Nuevo Cliente (Persona Natural)</span>
+                        </h3>
+                        <p class="text-xs text-surface-500 dark:text-surface-400 m-0 mt-0.5">
+                            <span v-if="isCreatingContacto">Registrar persona de contacto o representante para esta cotización.</span>
+                            <span v-else-if="nuevoRegistro.tipo === 'institucion'">Registrar persona jurídica o empresa para esta cotización.</span>
+                            <span v-else>Registrar cliente particular o persona individual para esta cotización.</span>
+                        </p>
+                    </div>
                 </div>
             </template>
 
-            <div class="flex flex-col gap-5 mt-4">
-                <!-- Elección del Tipo de Entidad (Visible solo al crear entidad principal) -->
-                <div class="flex flex-col gap-3" v-if="!isCreatingContacto">
-                    <label class="font-bold text-sm text-surface-900 dark:text-surface-0">Tipo de Entidad</label>
-                    <div class="flex gap-6">
-                        <div class="flex items-center">
-                            <RadioButton v-model="nuevoRegistro.tipo" inputId="tipo_cliente" name="tipo"
-                                value="cliente" />
-                            <label for="tipo_cliente" class="ml-2 font-medium cursor-pointer">Cliente (Persona)</label>
-                        </div>
-                        <div class="flex items-center">
-                            <RadioButton v-model="nuevoRegistro.tipo" inputId="tipo_institucion" name="tipo"
-                                value="institucion" />
-                            <label for="tipo_institucion" class="ml-2 font-medium cursor-pointer">Institución /
-                                Empresa</label>
-                        </div>
+            <div class="space-y-4 pt-2">
+                <!-- Nombre o Razón Social -->
+                <div>
+                    <label class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
+                        {{ nuevoRegistro.tipo === 'institucion' ? 'Razón Social / Nombre de la Institución' : 'Nombre Completo' }}
+                        <span class="text-red-500">*</span>
+                    </label>
+                    <InputText
+                        v-model="nuevoRegistro.nombre"
+                        fluid
+                        class="text-sm font-semibold"
+                        :placeholder="nuevoRegistro.tipo === 'institucion' ? 'Ej: Banco Unión S.A.' : 'Ej: Roberto Flores Morales'"
+                    />
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- CI / NIT -->
+                    <div>
+                        <label class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
+                            {{ nuevoRegistro.tipo === 'institucion' ? 'NIT / Documento Fiscal' : 'C.I. / Documento' }}
+                        </label>
+                        <InputText
+                            v-model="nuevoRegistro.nit"
+                            fluid
+                            class="text-sm"
+                            :placeholder="nuevoRegistro.tipo === 'institucion' ? 'Ej: 1020304050' : 'Ej: 4893201 LP'"
+                        />
+                    </div>
+
+                    <!-- Email -->
+                    <div>
+                        <label class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
+                            Correo Electrónico
+                        </label>
+                        <InputText
+                            v-model="nuevoRegistro.email"
+                            fluid
+                            class="text-sm"
+                            placeholder="correo@ejemplo.com"
+                            type="email"
+                        />
                     </div>
                 </div>
 
-                <!-- Campos de Formulario -->
-                <div class="flex flex-col gap-2">
-                    <label for="new_nit" class="font-bold text-sm text-surface-900 dark:text-surface-0">CI / NIT</label>
-                    <InputText id="new_nit" v-model="nuevoRegistro.nit" placeholder="Documento de identidad o NIT"
-                        class="p-inputtext-sm" />
-                </div>
-                <div class="flex flex-col gap-2">
-                    <label for="new_nombre" class="font-bold text-sm text-surface-900 dark:text-surface-0">Nombre o
-                        Razón Social
-                        <span class="text-red-500">*</span></label>
-                    <InputText id="new_nombre" v-model="nuevoRegistro.nombre" placeholder="Nombre completo o Empresa"
-                        class="p-inputtext-sm" />
-                </div>
-                
-                <!-- Grid de contacto: Celular + Email (fila 1), Teléfono fijo (fila 2, solo institución) -->
-                <div class="grid grid-cols-2 gap-x-4 gap-y-4 mt-2">
-
-                    <!-- CELULAR con selector de país -->
-                    <div class="flex flex-col gap-1 col-span-2 sm:col-span-1">
-                        <label class="font-bold text-xs text-surface-500 uppercase tracking-wider">
-                            Celular <span class="text-surface-400 font-normal normal-case tracking-normal text-[0.7rem]">(WhatsApp)</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Celular / WhatsApp con selector de país -->
+                    <div>
+                        <label class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
+                            Celular / WhatsApp <span class="text-red-500">*</span>
                         </label>
                         <div class="flex items-stretch w-full">
-                            <!-- Bandera + código — ancho justo para mostrar solo la bandera y +XXX -->
                             <Select
                                 v-model="nuevoRegistro.telefono_codigo"
                                 :options="countryCodes"
                                 optionValue="code"
                                 optionLabel="label"
                                 filter
-                                filterPlaceholder="Buscar país..."
+                                filterPlaceholder="País..."
                                 class="w-[6.5rem] shrink-0"
-                                :pt="{ root: { class: 'rounded-r-none border-r-0 hover:z-10 focus:z-10' } }">
+                                :pt="{ root: { class: 'rounded-r-none border-r-0 hover:z-10 focus:z-10' } }"
+                            >
                                 <template #value="{ value }">
                                     <span v-if="value" class="font-semibold text-sm tracking-tight flex items-center h-full">
                                         {{ countryCodes.find(c => c.code === value)?.flag }}&thinsp;+{{ value }}
@@ -1236,46 +1440,38 @@
                             <InputText
                                 v-model="nuevoRegistro.telefono"
                                 placeholder="70000000"
-                                class="flex-1 min-w-0 w-full p-inputtext-sm !rounded-l-none focus:z-10 relative"
-                                type="tel" inputmode="numeric" />
-                        </div>
-                        <div v-if="nuevoRegistro.telefono" class="flex items-center gap-1 text-[0.68rem] text-green-600 font-medium leading-none mt-0.5">
-                            <i class="pi pi-whatsapp text-[10px]"></i>
-                            wa.me/{{ nuevoRegistro.telefono_codigo }}{{ nuevoRegistro.telefono }}
+                                class="flex-1 min-w-0 w-full text-sm !rounded-l-none focus:z-10 relative"
+                                type="tel"
+                                inputmode="numeric"
+                            />
                         </div>
                     </div>
 
-                    <!-- EMAIL -->
-                    <div class="flex flex-col gap-1 col-span-2 sm:col-span-1">
-                        <label for="new_email" class="font-bold text-xs text-surface-500 uppercase tracking-wider">Email</label>
-                        <InputText id="new_email" v-model="nuevoRegistro.email" placeholder="correo@ejemplo.com"
-                            class="p-inputtext-sm w-full" />
-                    </div>
-
-                    <!-- TELÉFONO FIJO — solo visible para instituciones -->
-                    <div v-if="nuevoRegistro.tipo === 'institucion' || isCreatingContacto === false && nuevoRegistro.tipo === 'institucion'"
-                         class="flex flex-col gap-1 col-span-2">
-                        <label for="new_telefono_fijo" class="font-bold text-xs text-surface-500 uppercase tracking-wider">
-                            Teléfono de Oficina
-                            <span class="text-surface-400 font-normal normal-case tracking-normal text-[0.7rem]">(fijo / central)</span>
+                    <!-- Teléfono Fijo -->
+                    <div>
+                        <label class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
+                            {{ nuevoRegistro.tipo === 'institucion' ? 'Teléfono de Oficina (Fijo)' : 'Teléfono Fijo / Domicilio' }}
                         </label>
-                        <div class="flex items-stretch w-full">
-                            <span class="text-surface-500 text-sm font-medium px-3 flex items-center border border-r-0 border-surface-300 dark:border-surface-700 rounded-l-md bg-surface-50 dark:bg-surface-800 whitespace-nowrap shrink-0">
-                                <i class="pi pi-phone text-xs mr-1"></i>Fijo
-                            </span>
-                            <InputText id="new_telefono_fijo" v-model="nuevoRegistro.telefono_fijo"
-                                placeholder="2-XXXXXXX" class="flex-1 min-w-0 w-full p-inputtext-sm !rounded-l-none focus:z-10 relative" type="tel" inputmode="numeric" />
-                        </div>
+                        <InputText
+                            v-model="nuevoRegistro.telefono_fijo"
+                            fluid
+                            class="text-sm"
+                            placeholder="Ej: 22123456"
+                        />
                     </div>
-
                 </div>
             </div>
 
             <template #footer>
-                <div class="flex gap-3 justify-end pt-5 border-t border-surface mt-4">
-                    <Button label="Cancelar" severity="secondary" outlined @click="showModalCliente = false" />
-                    <Button label="Guardar Borrador" severity="primary" @click="guardarNuevoRegistro"
-                        :disabled="!nuevoRegistro.nombre" />
+                <div class="flex justify-end gap-2 pt-3">
+                    <Button label="Cancelar" icon="pi pi-times" text severity="secondary" @click="showModalCliente = false" />
+                    <Button
+                        :label="isCreatingContacto ? 'Guardar Contacto' : (nuevoRegistro.tipo === 'institucion' ? 'Guardar Institución' : 'Guardar Cliente')"
+                        icon="pi pi-check"
+                        severity="primary"
+                        @click="guardarNuevoRegistro"
+                        :disabled="!nuevoRegistro.nombre?.trim()"
+                    />
                 </div>
             </template>
         </Dialog>
@@ -1516,9 +1712,18 @@ const cotizacion = ref({
     servicios: []
 });
 
-// Documentos Base Paso 1 (PDFs adjuntos)
+// Control de Ocupación y Disponibilidad (Montaje -1d hasta Desmontaje +1d)
+const espaciosOcupadosIds = ref([]);
+const espaciosOcupaciones = ref([]);
+const serviciosComprometidos = ref({});
+const cargandoDisponibilidad = ref(false);
+const cargandoOcupacionServicios = ref(false);
+
+// Documentos Base Paso 1 (PDFs adjuntos y previsualización nativa)
 const archivoSolicitud = ref(null);
 const archivoHabilitacion = ref(null);
+const urlBlobSolicitud = ref(null);
+const urlBlobHabilitacion = ref(null);
 
 // Visor Modal PDF para documentos locales Paso 1 antes de registrar
 const visorPdfVisible = ref(false);
@@ -1529,21 +1734,20 @@ const visorPdfSubtitulo = ref('');
 const verDocumentoLocal = (tipo) => {
     let file = null;
     let titulo = '';
+    let blobUrl = '';
     if (tipo === 'solicitud') {
         file = archivoSolicitud.value;
+        blobUrl = urlBlobSolicitud.value;
         titulo = '1. Solicitud de Arrendamiento';
     } else if (tipo === 'habilitacion') {
         file = archivoHabilitacion.value;
+        blobUrl = urlBlobHabilitacion.value;
         titulo = '2. Verificación de Habilitación';
     }
 
     if (!file) return;
 
-    if (visorPdfUrl.value) {
-        URL.revokeObjectURL(visorPdfUrl.value);
-    }
-
-    visorPdfUrl.value = URL.createObjectURL(file) + '#toolbar=1&navpanes=0';
+    visorPdfUrl.value = (blobUrl || URL.createObjectURL(file)) + '#toolbar=1&navpanes=0';
     visorPdfTitulo.value = titulo;
     visorPdfSubtitulo.value = `${file.name} (${formatFileSize(file.size)})`;
     visorPdfVisible.value = true;
@@ -1562,12 +1766,20 @@ const onSolicitudSelected = (event) => {
             event.target.value = '';
             return;
         }
+        if (urlBlobSolicitud.value) {
+            URL.revokeObjectURL(urlBlobSolicitud.value);
+        }
         archivoSolicitud.value = file;
+        urlBlobSolicitud.value = URL.createObjectURL(file);
     }
 };
 
 const removeSolicitud = () => {
+    if (urlBlobSolicitud.value) {
+        URL.revokeObjectURL(urlBlobSolicitud.value);
+    }
     archivoSolicitud.value = null;
+    urlBlobSolicitud.value = null;
 };
 
 const onHabilitacionSelected = (event) => {
@@ -1583,12 +1795,20 @@ const onHabilitacionSelected = (event) => {
             event.target.value = '';
             return;
         }
+        if (urlBlobHabilitacion.value) {
+            URL.revokeObjectURL(urlBlobHabilitacion.value);
+        }
         archivoHabilitacion.value = file;
+        urlBlobHabilitacion.value = URL.createObjectURL(file);
     }
 };
 
 const removeHabilitacion = () => {
+    if (urlBlobHabilitacion.value) {
+        URL.revokeObjectURL(urlBlobHabilitacion.value);
+    }
     archivoHabilitacion.value = null;
+    urlBlobHabilitacion.value = null;
 };
 
 const formatFileSize = (bytes) => {
@@ -1615,6 +1835,94 @@ const formatDateToYMD = (date) => {
     return date;
 };
 
+
+// ============================================================================
+// VERIFICACIÓN DE DISPONIBILIDAD Y OCUPACIÓN (BLOQUEO DE RECURSOS)
+// ============================================================================
+const verificarDisponibilidadEspacios = async () => {
+    if (!cotizacion.value.fecha_inicio) return;
+    const fechaIni = formatDateToYMD(cotizacion.value.fecha_inicio);
+    const fechaFin = formatDateToYMD(cotizacion.value.fecha_fin || cotizacion.value.fecha_inicio);
+    cargandoDisponibilidad.value = true;
+    try {
+        const res = await espacioServices.verificarDisponibilidad(fechaIni, fechaFin);
+        const data = res.data?.data || res.data;
+        espaciosOcupadosIds.value = data.espacios_ocupados_ids || [];
+        espaciosOcupaciones.value = data.ocupaciones || [];
+
+        // Si algún espacio previamente seleccionado cayó en colisión con un evento confirmado, quitarlo
+        const previosOcupados = cotizacion.value.espacios.filter(e => espaciosOcupadosIds.value.includes(e.espacio_id));
+        if (previosOcupados.length > 0) {
+            cotizacion.value.espacios = cotizacion.value.espacios.filter(e => !espaciosOcupadosIds.value.includes(e.espacio_id));
+            toast.add({
+                severity: 'warn',
+                summary: 'Espacio no disponible',
+                detail: 'Uno o más espacios seleccionados ya no están disponibles en estas fechas debido a un evento confirmado (incluyendo ventana de montaje/desmontaje).',
+                life: 6000
+            });
+        }
+    } catch (err) {
+        console.error('Error al verificar disponibilidad de espacios:', err);
+    } finally {
+        cargandoDisponibilidad.value = false;
+    }
+};
+
+const consultarOcupacionServicios = async () => {
+    if (!cotizacion.value.fecha_inicio) return;
+    const fechaIni = formatDateToYMD(cotizacion.value.fecha_inicio);
+    const fechaFin = formatDateToYMD(cotizacion.value.fecha_fin || cotizacion.value.fecha_inicio);
+    cargandoOcupacionServicios.value = true;
+    try {
+        const res = await servicioServices.consultarOcupacion(fechaIni, fechaFin);
+        const data = res.data?.data || res.data;
+        const mapa = {};
+        (data.comprometidos || []).forEach(item => {
+            mapa[item.servicio_id] = item;
+        });
+        serviciosComprometidos.value = mapa;
+    } catch (err) {
+        console.error('Error al consultar ocupación de servicios:', err);
+    } finally {
+        cargandoOcupacionServicios.value = false;
+    }
+};
+
+const getInfoOcupacionEspacio = (espacioId) => {
+    const o = espaciosOcupaciones.value.find(item => item.espacio_id === espacioId);
+    if (!o) return 'Ocupado por evento con garantía/reserva confirmada (incluye montaje y desmontaje).';
+    return `Ocupado por ${o.cotizacion_codigo} (${o.evento_nombre || 'Evento'}) del ${o.fecha_montaje} al ${o.fecha_desmontaje} (con montaje/desmontaje).`;
+};
+
+const getDetalleCompromisoServicio = (servicioId) => {
+    const comp = serviciosComprometidos.value[servicioId];
+    if (!comp) return '';
+    const stockTotal = comp.stock !== null && comp.stock > 0 ? `${comp.stock} ${comp.unidad}` : 'Ilimitado / No controlado';
+    const comprometido = `${comp.total_comprometido} ${comp.unidad}`;
+    const disponible = comp.stock !== null && comp.stock > 0 ? `${comp.disponible} ${comp.unidad}` : 'Disponible';
+
+    let texto = `• Stock Total Inicial: ${stockTotal}\n• Comprometido en estas fechas: ${comprometido}\n• Disponible para este evento: ${disponible}`;
+    if (comp.detalles && comp.detalles.length > 0) {
+        texto += '\n\nEventos que reservan este servicio en fechas concurrentes:';
+        comp.detalles.forEach(d => {
+            texto += `\n- ${d.cotizacion_codigo} (${d.evento || 'Evento'}): ${d.cantidad} ${comp.unidad}`;
+            texto += `\n  Fechas: ${d.fechas} | Liberación: ${d.fecha_liberacion || 'al fin de desmontaje'}`;
+        });
+    }
+    return texto;
+};
+
+// Reactividad ante cambio de fechas en Paso 1
+watch([() => cotizacion.value.fecha_inicio, () => cotizacion.value.fecha_fin], ([newIni, newFin]) => {
+    if (newIni) {
+        verificarDisponibilidadEspacios();
+        consultarOcupacionServicios();
+    } else {
+        espaciosOcupadosIds.value = [];
+        espaciosOcupaciones.value = [];
+        serviciosComprometidos.value = {};
+    }
+});
 
 // ============================================================================
 // PROPIEDADES COMPUTADAS & VALIDACIONES
@@ -1649,15 +1957,21 @@ const isStep3Valid = computed(() => true);
 // Guardia de navegación en el Stepper: solo permite avanzar a pasos validados,
 // pero permite regresar libremente a pasos ya completados.
 watch(activeStep, (newStep, oldStep) => {
-    if (newStep === 2 && !isStep1Valid.value) {
-        activeStep.value = 1;
-        toast.add({
-            severity: 'warn',
-            summary: 'Paso 1 incompleto',
-            detail: 'Debe completar los datos del evento y adjuntar obligatoriamente la Solicitud de Arrendamiento y Verificación de Habilitación.',
-            life: 4500
-        });
-        return;
+    if (newStep === 2) {
+        if (!isStep1Valid.value) {
+            activeStep.value = 1;
+            toast.add({
+                severity: 'warn',
+                summary: 'Paso 1 incompleto',
+                detail: 'Debe completar los datos del evento y adjuntar obligatoriamente la Solicitud de Arrendamiento y Verificación de Habilitación.',
+                life: 4500
+            });
+            return;
+        }
+        verificarDisponibilidadEspacios();
+    }
+    if (newStep === 3) {
+        consultarOcupacionServicios();
     }
     if ((newStep === 3 || newStep === 4) && (!isStep1Valid.value || !isStep2Valid.value)) {
         if (!isStep1Valid.value) {
@@ -1908,6 +2222,17 @@ const getTipoEspacioName = (tipoId) => {
  * Agrega un espacio al arreglo reactivo de la cotización.
  */
 const selectEspacio = async (espacio) => {
+    // Si el espacio está ocupado, bloquear
+    if (espaciosOcupadosIds.value.includes(espacio.id)) {
+        toast.add({
+            severity: 'error',
+            summary: 'Espacio no disponible',
+            detail: getInfoOcupacionEspacio(espacio.id),
+            life: 5000
+        });
+        return;
+    }
+
     // Evitar dobles
     if (cotizacion.value.espacios.find(e => e.espacio_id === espacio.id)) return;
 
@@ -2034,6 +2359,24 @@ const toggleServicio = (servicio) => {
     if (index > -1) {
         cotizacion.value.servicios.splice(index, 1);
     } else {
+        const comp = serviciosComprometidos.value[servicio.id];
+        if (comp && comp.stock !== null && comp.stock > 0 && comp.disponible <= 0) {
+            toast.add({
+                severity: 'error',
+                summary: 'Stock Agotado',
+                detail: `No hay inventario disponible de "${servicio.nombre}" para estas fechas. Todo el stock inicial (${comp.stock} ${comp.unidad}) está reservado por otros eventos.`,
+                life: 6000
+            });
+            return;
+        }
+        if (comp && comp.total_comprometido > 0) {
+            toast.add({
+                severity: 'warn',
+                summary: 'Stock con reservas activas',
+                detail: `Hay ${comp.total_comprometido} ${comp.unidad} en uso en estas fechas. Quedan ${comp.disponible} disponibles de un stock inicial de ${comp.stock}.`,
+                life: 5000
+            });
+        }
         cotizacion.value.servicios.push({
             servicio_id: servicio.id,
             nombre: servicio.nombre,
@@ -2123,11 +2466,20 @@ const isCreatingContacto = ref(false); // True: se crea un contacto para una Ins
 const nuevoRegistro = ref({ nit: '', nombre: '', telefono: '', telefono_codigo: defaultCode, telefono_fijo: '', email: '', tipo: 'cliente' });
 
 /**
- * Prepara y abre el modal para crear un Cliente o Institución completamente nueva (Entidad principal)
+ * Prepara y abre el modal para crear un Cliente (Persona Natural).
  */
-const openModalNuevaEntidad = () => {
+const openModalNuevoCliente = () => {
     isCreatingContacto.value = false;
     nuevoRegistro.value = { nit: '', nombre: '', telefono: '', telefono_codigo: defaultCode, telefono_fijo: '', email: '', tipo: 'cliente' };
+    showModalCliente.value = true;
+};
+
+/**
+ * Prepara y abre el modal para crear una Institución o Empresa.
+ */
+const openModalNuevaInstitucion = () => {
+    isCreatingContacto.value = false;
+    nuevoRegistro.value = { nit: '', nombre: '', telefono: '', telefono_codigo: defaultCode, telefono_fijo: '', email: '', tipo: 'institucion' };
     showModalCliente.value = true;
 };
 
@@ -2145,6 +2497,33 @@ const openModalNuevoContacto = () => {
  * lo enlaza con la cotización en curso. No hace petición a API todavía.
  */
 const guardarNuevoRegistro = () => {
+    if (!nuevoRegistro.value.nombre?.trim()) {
+        toast.add({
+            severity: 'warn',
+            summary: 'Nombre requerido',
+            detail: 'Debe ingresar el nombre o razón social.',
+            life: 3500
+        });
+        return;
+    }
+
+    // Validación temprana contra correos ya registrados en el sistema
+    if (nuevoRegistro.value.email?.trim()) {
+        const emailNorm = nuevoRegistro.value.email.trim().toLowerCase();
+        const duplicado = entidades.value.find(e =>
+            (e.email?.toLowerCase() === emailNorm || e.correo?.toLowerCase() === emailNorm)
+        );
+        if (duplicado) {
+            toast.add({
+                severity: 'error',
+                summary: 'Correo ya registrado',
+                detail: `El correo "${emailNorm}" ya pertenece a "${duplicado.nombre}". Debe utilizar un correo diferente o seleccionar a dicho cliente del listado.`,
+                life: 6000
+            });
+            return;
+        }
+    }
+
     const newId = 'temp_' + Date.now();
     const newItem = { id: newId, ...nuevoRegistro.value, isNew: true };
 
@@ -2162,32 +2541,7 @@ const guardarNuevoRegistro = () => {
         cotizacion.value.entidad_id = newId;
         onEntidadChange(); // Activar la lógica reactiva (llenar contacto si es cliente, etc.)
     }
-    const entidadSeleccionada = entidades.value.find(e => e.id === cotizacion.value.entidad_id);
-    const contactoSeleccionado = entidades.value.find(e => e.id === cotizacion.value.contacto_id);
 
-    console.group('%c[WIZARD] Datos para backend', 'color: #06b6d4; font-weight: bold');
-
-    console.log('%c[ENTIDAD PRINCIPAL]', 'color: #f59e0b; font-weight: bold', {
-        id:      entidadSeleccionada?.id,             // 'temp_...' si es borrador, número si existe
-        tipo:    entidadSeleccionada?.tipo,            // 'cliente' (persona) o 'institucion'
-        nombre:  entidadSeleccionada?.nombre,
-        nit:     entidadSeleccionada?.nit,
-        isNew:   entidadSeleccionada?.isNew ?? false,  // true = hay que crear en DB antes de guardar cotización
-        // Si tipo==='institucion', el backend deberá recibir también el contacto abajo
-    });
-
-    console.log('%c[CONTACTO / PERSONA]', 'color: #22c55e; font-weight: bold', {
-        id:         contactoSeleccionado?.id,
-        tipo:       contactoSeleccionado?.tipo,        // siempre 'cliente' (persona)
-        nombre:     contactoSeleccionado?.nombre,
-        nit:        contactoSeleccionado?.nit,
-        telefono:   contactoSeleccionado?.telefono,
-        email:      contactoSeleccionado?.email,
-        cliente_id: contactoSeleccionado?.cliente_id, // FK → id de la institución (si aplica)
-        isNew:      contactoSeleccionado?.isNew ?? false,
-    });
-
-    console.groupEnd();
     showModalCliente.value = false; // Cerrar Modal
 };
 
@@ -2218,21 +2572,50 @@ const buildCotizacionPayload = (entidadId, contactoId, isPreview = false) => {
     };
 
     if (entidadId) {
-        let obj = { id: entidadId };
-        if (isPreview) {
-            const ent = entidades.value.find(e => e.id === entidadId);
-            if (ent) Object.assign(obj, ent);
+        const ent = entidades.value.find(e => e.id === entidadId);
+        if (ent && ent.isNew) {
+            payload.clientes.push({
+                is_new: true,
+                id: ent.id,
+                tipo: ent.tipo,
+                nombre: ent.nombre,
+                nit: ent.nit,
+                email: ent.email,
+                correo: ent.email,
+                telefono: ent.telefono,
+                telefono_codigo: ent.telefono_codigo || defaultCode,
+                telefono_fijo: ent.telefono_fijo,
+                ...(isPreview ? ent : {})
+            });
+        } else if (entidadId) {
+            let obj = { id: entidadId };
+            if (isPreview && ent) Object.assign(obj, ent);
+            payload.clientes.push(obj);
         }
-        payload.clientes.push(obj);
     }
     
     if (contactoId && contactoId !== entidadId) {
-        let obj = { id: contactoId };
-        if (isPreview) {
-            const cont = entidades.value.find(e => e.id === contactoId);
-            if (cont) Object.assign(obj, cont);
+        const cont = entidades.value.find(e => e.id === contactoId);
+        if (cont && cont.isNew) {
+            payload.clientes.push({
+                is_new: true,
+                id: cont.id,
+                tipo: 'cliente',
+                nombre: cont.nombre,
+                nit: cont.nit,
+                email: cont.email,
+                correo: cont.email,
+                telefono: cont.telefono,
+                telefono_codigo: cont.telefono_codigo || defaultCode,
+                telefono_fijo: cont.telefono_fijo,
+                cliente_id: cont.cliente_id,
+                ...(isPreview ? cont : {})
+            });
+        } else if (contactoId) {
+            let obj = { id: contactoId };
+            if (isPreview && cont) Object.assign(obj, cont);
+            payload.clientes.push(obj);
         }
-        payload.clientes.push(obj);
     }
 
     cotizacion.value.espacios.forEach(sp => {
@@ -2262,90 +2645,17 @@ const guardarCotizacionCompleta = async () => {
     try {
         isSubmitting.value = true;
 
-        // Usaremos estas variables para rastrear los IDs reales con los que
-        // se guardará la cotización. Empezamos con los IDs que ya están en
-        // el formulario (pueden ser reales o temporales si son "borrador").
-        // Obtener IDs al inicio
-        let entidad_id_real = cotizacion.value.entidad_id;
-        let contacto_id_real = cotizacion.value.contacto_id;
+        const entidadId = cotizacion.value.entidad_id;
+        const contactoId = cotizacion.value.contacto_id;
 
-        // Bandera para saber si la Entidad y el Contacto son exactamente
-        // el mismo registro (Escenario: Solo Persona Natural)
-        const isSameEntityAndContact = entidad_id_real === contacto_id_real;
+        // Construir payload atómico (los clientes nuevos se envían con is_new: true para crearse dentro de DB::transaction)
+        const payload = buildCotizacionPayload(entidadId, contactoId);
 
-        // Guardamos los mensajes extra para el toast de éxito
-        const extras = [];
-
-        // Obtenemos los objetos completos de la entidad y el contacto seleccionados
-        const entidadObj   = entidades.value.find(e => e.id === entidad_id_real);
-        const contactoObj  = entidades.value.find(e => e.id === contacto_id_real);
-
-        // ─────────────────────────────────────────────────────────────────
-        // ESCENARIO A/B: La entidad principal es nueva ("En borrador")
-        // ─────────────────────────────────────────────────────────────────
-        if (entidadObj?.isNew) {
-            const tipoId = entidadObj.tipo === 'institucion' ? 1 : 2;
-            const res = await clienteServices.crearDesdeWizard(entidadObj);
-            
-            // Reemplazamos el ID temporal por el ID real
-            entidad_id_real = res.data.id;
-
-            // Si el contacto en el wizard es EXACTAMENTE la misma entidad
-            // (Persona Natural), entonces no hace falta crear "otro" contacto,
-            // y además debemos sincronizar el ID del contacto al mismo tiempo.
-            if (isSameEntityAndContact) {
-                contacto_id_real = entidad_id_real;
-                cotizacion.value.contacto_id = entidad_id_real;
+        if (!cotizacion.value.descripcion) {
+            const ent = entidades.value.find(e => e.id === entidadId);
+            if (ent?.nombre) {
+                payload.descripcion = `Cotización para ${ent.nombre}`;
             }
-
-            // Liberar memoria temporal
-            entidadObj.id     = entidad_id_real;
-            entidadObj.isNew  = false;
-            cotizacion.value.entidad_id = entidad_id_real;
-
-            const label = entidadObj.tipo === 'institucion' ? 'Institución' : 'Cliente';
-            extras.push(`✓ ${label} "${entidadObj.nombre}" registrada.`);
-        }
-
-        // ─────────────────────────────────────────────────────────────────
-        // ESCENARIO B/C: El contacto (persona) es nuevo ("En borrador")
-        // Puede ser:
-        //   B) La institución existía, pero creamos un nuevo contacto en el Wizard
-        //   C) Tanto la institución como el contacto son nuevos
-        // En ambos casos el contacto SIEMPRE es tipo 2 (Persona de contacto)
-        // ─────────────────────────────────────────────────────────────────
-        if (contactoObj?.isNew) {
-            // crearDesdeWizard envía tipo_cliente_id=2 (Persona de contacto)
-            // y cliente_id ya con el ID real de la institución
-            const res = await clienteServices.crearDesdeWizard({
-                ...contactoObj,
-                cliente_id: entidad_id_real || null,
-            });
-
-            // Reemplazamos el ID temporal del contacto por el ID real
-            contacto_id_real = res.data.id;
-
-            // LIBERAR DE MEMORIA TEMPORAL:
-            // Igual que con la entidad: marcamos isNew=false para evitar
-            // una creación duplicada si el usuario reintenta después de un error.
-            contactoObj.id    = contacto_id_real;
-            contactoObj.isNew = false;
-            cotizacion.value.contacto_id = contacto_id_real; // sincronizar el formulario
-
-            extras.push(`✓ Persona de contacto "${contactoObj.nombre}" registrada.`);
-        }
-
-        // ─────────────────────────────────────────────────────────────────
-        // ESCENARIO D (implícito): Ambos ya existen en la BD → no se hace
-        // ningún POST a /clientes, simplemente usamos los IDs reales directamente.
-        // ─────────────────────────────────────────────────────────────────
-
-        // Ahora construimos el payload de la cotización con los IDs reales ya resueltos
-        const payload = buildCotizacionPayload(entidad_id_real, contacto_id_real);
-
-        // Si tenemos un nombre de entidad, podemos inyectarlo a la descripcion si quedo vacía
-        if (!cotizacion.value.descripcion && entidadObj?.nombre) {
-            payload.descripcion = `Cotización para ${entidadObj.nombre}`;
         }
 
         // Construir FormData si hay documentos adjuntos
@@ -2369,28 +2679,21 @@ const guardarCotizacionCompleta = async () => {
             requestData = formData;
         }
 
-        // Guardamos la cotización completa en la base de datos
+        // Guardamos todo en la base de datos en una única transacción atómica con DB::transaction
         const response = await cotizacionServices.guardar(requestData);
 
-        // Termina el request
         isSubmitting.value = false;
 
-        // Capturamos el código devuelto por el backend
         const codigoGenerado = response.data?.codigo || response.data?.data?.codigo || 'Registrada exitosamente';
 
-        // Mostramos un toast de éxito con el código
-        const extraMsg = extras.length > 0 ? '\n' + extras.join('\n') : '';
         toast.add({
             severity: 'success',
             summary:  `Cotización ${codigoGenerado}`,
-            detail:   `La cotización se guardó exitosamente.${extraMsg}`,
+            detail:   'La cotización se guardó exitosamente con todas sus entidades.',
             life:     8000
         });
 
-        // Activamos la animación de recarga
         isReloading.value = true;
-
-        // Recargamos la página después de 2.5 segundos para apreciar la animación
         setTimeout(() => {
             window.location.reload();
         }, 2500);
@@ -2398,12 +2701,12 @@ const guardarCotizacionCompleta = async () => {
     } catch (e) {
         isSubmitting.value = false;
         console.error("Error al guardar la cotización", e);
-        const detail = e.response?.data?.message || 'No se pudo guardar. Verifique que todos los campos estén completos.';
+        const detail = e.response?.data?.message || 'No se pudo guardar la cotización. Verifique los datos ingresados.';
         toast.add({
             severity: 'error',
             summary:  'Error al Guardar',
             detail:   detail,
-            life:     5000
+            life:     6000
         });
     }
 };

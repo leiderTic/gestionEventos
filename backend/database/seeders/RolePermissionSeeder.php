@@ -13,6 +13,7 @@ class RolePermissionSeeder extends Seeder
     public const COMERCIAL = 'Tecnico Comercial';
     public const UAF = 'Tecnico UAF';
     public const LEGAL = 'Tecnico Legal';
+    public const JEFE = 'Jefe';
 
     public function run(): void
     {
@@ -41,6 +42,11 @@ class RolePermissionSeeder extends Seeder
 
         $matriz = [
             self::ADMIN => $permisos,
+            self::JEFE => [
+                'cotizaciones.ver_todas',
+                'uaf.ver_con_boucher',
+                'legal.ver_pagadas',
+            ],
             self::COMERCIAL => [
                 'cotizaciones.ver_propias',
                 'cotizaciones.crear',

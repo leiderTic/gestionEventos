@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Models\SesionUsuario;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
@@ -31,7 +32,20 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+        $tokenResult = $user->createToken('auth_token');
+        $token = $tokenResult->plainTextToken;
+        $tokenId = $tokenResult->accessToken?->id;
+
+        // Registrar inicio de sesión en sesiones_usuario
+        SesionUsuario::create([
+            'user_id' => $user->id,
+            'token_id' => $tokenId ? (string) $tokenId : null,
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'login_at' => now(),
+            'last_activity_at' => now(),
+            'activa' => true,
+        ]);
 
         return response()->json([
             'access_token' => $token,
@@ -67,7 +81,19 @@ class AuthController extends Controller
 
     public function funLogout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $token = $request->user()->currentAccessToken();
+        if ($token) {
+            // Cerrar sesión en sesiones_usuario
+            SesionUsuario::where('user_id', $request->user()->id)
+                ->where('token_id', (string) $token->id)
+                ->where('activa', true)
+                ->update([
+                    'activa' => false,
+                    'logout_at' => now(),
+                ]);
+
+            $token->delete();
+        }
 
         return response()->json([
             'message' => 'Successfully logged out'

@@ -47,6 +47,7 @@ class Cliente extends Model
     public function cotizaciones()
     {
         return $this->belongsToMany(Cotizacion::class, 'cotizacion_cliente')
-                    ->withTimestamps();
+                    ->withTimestamps()
+                    ->withTrashed();
     }
 }

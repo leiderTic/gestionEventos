@@ -3,11 +3,17 @@ import { Api } from "./ApiService";
 
 export default {
     // Obtener todos los clientes (personas e instituciones)
-    index: () => {
-        return Api().get('cliente');
+    listar: (params = {}) => {
+        return Api().get('cliente', { params });
+    },
+    index: (params = {}) => {
+        return Api().get('cliente', { params });
     },
 
     // Crear un cliente o institución (uso general)
+    guardar: (cliente) => {
+        return Api().post('cliente', cliente);
+    },
     store: (cliente) => {
         return Api().post('cliente', cliente);
     },
@@ -32,11 +38,20 @@ export default {
         });
     },
 
+    mostrar: (id) => {
+        return Api().get(`cliente/${id}`);
+    },
     show: (id) => {
         return Api().get(`cliente/${id}`);
     },
+    actualizar: (id, cliente) => {
+        return Api().put(`cliente/${id}`, cliente);
+    },
     update: (id, cliente) => {
         return Api().put(`cliente/${id}`, cliente);
+    },
+    eliminar: (id) => {
+        return Api().delete(`cliente/${id}`);
     },
     destroy: (id) => {
         return Api().delete(`cliente/${id}`);
@@ -49,6 +64,12 @@ export default {
     },
     listarContactosPorInstitucion: (institucion_id) => {
         return Api().get(`cliente/instituciones/${institucion_id}/contactos`);
+    },
+    desvincular: (id, payload = {}) => {
+        return Api().post(`cliente/${id}/desvincular`, payload);
+    },
+    obtenerCotizacionesTramite: (id) => {
+        return Api().get(`cliente/${id}/cotizaciones-tramite`);
     }
 }
 

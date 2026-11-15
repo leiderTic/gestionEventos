@@ -39,6 +39,10 @@ const catalogoRoles = [
         desc: 'Control general del sistema, usuarios y catálogos'
     },
     {
+        name: 'Jefe',
+        desc: 'Supervisión integral de todos los trámites en cualquier etapa (Solo lectura)'
+    },
+    {
         name: 'Tecnico Comercial',
         desc: 'Cotizaciones, documentos de respuesta, reserva y pagos'
     },

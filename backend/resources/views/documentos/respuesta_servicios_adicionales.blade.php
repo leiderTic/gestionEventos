@@ -58,11 +58,11 @@
 <p class="text-justify" style="margin-bottom: 8px;">De mi consideración,</p>
 
 <p class="text-justify" style="margin-bottom: 10px;">
-    A tiempo de saludarlo con la mayor atención, habiéndose recibido su nota de solicitud de cotización de servicios adicionales para el alquiler del <b>{{ $espacios_texto }} {{ $fechas_evento_texto }}</b>, adjunto a la presente se remite la cotización correspondiente.
+    {{ $parrafo_intro ?? 'A tiempo de saludarlo con la mayor atención, habiéndose recibido su nota de solicitud de cotización de servicios adicionales para el alquiler del' }} <b>{{ $espacios_texto }} {{ $fechas_evento_texto }}</b>, adjunto a la presente se remite la cotización correspondiente.
 </p>
 
 <p class="text-justify" style="margin-bottom: 8px;">
-    Para efectos de formalizar el arrendamiento de los servicios adicionales requeridos, deberá efectuar dentro del plazo de <b>{{ $plazo }}</b> computables a partir de la recepción de la presente:
+    {{ $parrafo_formalizacion ?? 'Para efectos de formalizar el arrendamiento de los servicios adicionales requeridos, deberá efectuar dentro del plazo de' }} <b>{{ $plazo }}</b> computables a partir de la recepción de la presente:
 </p>
 
 <div class="lista-vineta">
@@ -74,7 +74,7 @@
 </div>
 
 <p class="text-justify" style="margin-bottom: 4px;">
-    Para efectos de la elaboración y suscripción de la Orden de Servicios Adicionales, deberá remitirse la documentación que corresponda de acuerdo con la naturaleza jurídica del solicitante, conforme al siguiente detalle:
+    {{ $parrafo_orden_servicios ?? 'Para efectos de la elaboración y suscripción de la Orden de Servicios Adicionales, deberá remitirse la documentación que corresponda de acuerdo con la naturaleza jurídica del solicitante, conforme al siguiente detalle:' }}
 </p>
 
 <div class="seccion-inciso" style="margin-bottom: 0;">
@@ -146,7 +146,7 @@
 </div>
 
 <p class="text-justify" style="margin-bottom: 12px;">
-    Sin otro particular, reitero a usted las seguridades de mi consideración y estima.
+    {{ $despedida ?? 'Sin otro particular, reitero a usted las seguridades de mi consideración y estima.' }}
 </p>
 
 <p style="margin-bottom: 35px;">Atentamente,</p>

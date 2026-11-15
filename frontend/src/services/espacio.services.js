@@ -18,5 +18,13 @@ export default {
     },
     eliminar: (id) => {
         return Api().delete(`espacios/${id}`);
+    },
+    verificarDisponibilidad: (fechaIni, fechaFin, cotizacionId = null) => {
+        return Api().get('espacios/disponibilidad', {
+            params: { fecha_ini: fechaIni, fecha_fin: fechaFin, cotizacion_id: cotizacionId }
+        });
+    },
+    calendario: (params = {}) => {
+        return Api().get('espacios/calendario', { params });
     }
 }

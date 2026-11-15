@@ -200,10 +200,20 @@ function confirmarEliminar(espacio) {
                         showClear
                         class="w-full"
                     >
+                        <template #value="slotProps">
+                            <div v-if="slotProps.value" class="flex items-center gap-2">
+                                <span
+                                    class="w-3 h-3 rounded-[3px] border border-black/10 dark:border-white/10 inline-block shrink-0 shadow-xs"
+                                    :style="{ backgroundColor: bloques.find(b => b.id === slotProps.value)?.color || '#64748b' }"
+                                ></span>
+                                <span>{{ bloques.find(b => b.id === slotProps.value)?.descripcion }}</span>
+                            </div>
+                            <span v-else>{{ slotProps.placeholder }}</span>
+                        </template>
                         <template #option="slotProps">
                             <div class="flex items-center gap-2">
                                 <span
-                                    class="w-2.5 h-2.5 rounded-full inline-block"
+                                    class="w-3 h-3 rounded-[3px] border border-black/10 dark:border-white/10 inline-block shrink-0 shadow-xs"
                                     :style="{ backgroundColor: slotProps.option.color || '#64748b' }"
                                 ></span>
                                 <span>{{ slotProps.option.descripcion }}</span>
@@ -261,7 +271,7 @@ function confirmarEliminar(espacio) {
                 <template #body="{ data }">
                     <div v-if="data.bloque" class="inline-flex items-center gap-2 text-sm font-medium">
                         <span
-                            class="w-2.5 h-2.5 rounded-full"
+                            class="w-3 h-3 rounded-[3px] border border-black/10 dark:border-white/10 inline-block shrink-0 shadow-xs"
                             :style="{ backgroundColor: data.bloque.color || '#64748b' }"
                         ></span>
                         <span>{{ data.bloque.descripcion }}</span>
@@ -297,13 +307,16 @@ function confirmarEliminar(espacio) {
                 <template #body="{ data }">
                     <div class="flex items-center gap-1">
                         <Button
-                            label="Costos"
-                            icon="pi pi-dollar"
                             size="small"
                             severity="secondary"
                             outlined
+                            class="text-xs font-semibold px-2.5 py-1 inline-flex items-center gap-1"
+                            v-tooltip.top="'Ver y asignar costos por día'"
                             @click="abrirTarifas(data)"
-                        />
+                        >
+                            <span class="font-extrabold text-[11px] text-surface-800 dark:text-surface-200">Bs</span>
+                            <span>Costos</span>
+                        </Button>
                         <Button
                             icon="pi pi-pencil"
                             severity="secondary"

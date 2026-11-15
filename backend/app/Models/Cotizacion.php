@@ -53,7 +53,8 @@ class Cotizacion extends Model
     {
         return $this->belongsToMany(Cliente::class, 'cotizacion_cliente')
                     ->withPivot('estado')
-                    ->withTimestamps();
+                    ->withTimestamps()
+                    ->withTrashed();
     }
 
     public function servicios()

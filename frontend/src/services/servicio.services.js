@@ -4,16 +4,21 @@ export default {
     listar: () => {
         return Api().get('servicios');
     },
-    guardar: (servicio) => {
-        return Api().post('servicios', servicio);
-    },
     mostrar: (id) => {
         return Api().get(`servicios/${id}`);
+    },
+    guardar: (servicio) => {
+        return Api().post('servicios', servicio);
     },
     actualizar: (id, servicio) => {
         return Api().put(`servicios/${id}`, servicio);
     },
     eliminar: (id) => {
         return Api().delete(`servicios/${id}`);
+    },
+    consultarOcupacion: (fechaIni, fechaFin, cotizacionId = null) => {
+        return Api().get('servicios/ocupacion', {
+            params: { fecha_ini: fechaIni, fecha_fin: fechaFin, cotizacion_id: cotizacionId }
+        });
     }
-}
+};

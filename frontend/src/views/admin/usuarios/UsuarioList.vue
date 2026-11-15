@@ -22,6 +22,7 @@ const usuarioSeleccionado = ref(null);
 
 const opcionesRoles = [
     { label: 'Administrador', value: 'Administrador' },
+    { label: 'Jefe (Supervisión)', value: 'Jefe' },
     { label: 'Técnico Comercial', value: 'Tecnico Comercial' },
     { label: 'Técnico UAF', value: 'Tecnico UAF' },
     { label: 'Técnico Legal', value: 'Tecnico Legal' }
@@ -157,6 +158,8 @@ function getRolSeverity(rol) {
     switch (rol) {
         case 'Administrador':
             return 'contrast';
+        case 'Jefe':
+            return 'success';
         case 'Tecnico Comercial':
             return 'info';
         case 'Tecnico UAF':

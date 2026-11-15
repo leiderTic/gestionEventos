@@ -22,7 +22,9 @@ use App\Http\Controllers\TipoCrmController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DocumentoCotizacionController;
+use App\Http\Controllers\PlantillaDocumentoController;
 use App\Http\Controllers\NotificacionController;
+use App\Http\Controllers\BitacoraController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('/v1/auth')->group(function () {
@@ -43,15 +45,24 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/cliente/instituciones', [ClienteController::class, 'clienteInstituciones']);
     Route::get('/cliente/contactos', [ClienteController::class, 'clienteContactos']);
     Route::get('/cliente/instituciones/{id}/contactos', [ClienteController::class, 'clienteInstitucionesContactos']);
+    Route::get('/cliente/{cliente}/cotizaciones-tramite', [ClienteController::class, 'cotizacionesTramite']);
+    Route::post('/cliente/{cliente}/desvincular', [ClienteController::class, 'desvincular']);
     Route::apiResource('cliente', ClienteController::class);  
 
     // Eventos y Espacios
     Route::apiResource('eventos', EventoController::class);
     Route::apiResource('temporadas', TemporadaController::class);
     Route::put('espacios/{id}/tarifas', [EspacioController::class, 'actualizarTarifas']);
+    Route::get('espacios/disponibilidad', [EspacioController::class, 'disponibilidad']);
+    Route::get('espacios/calendario', [EspacioController::class, 'calendario']);
     Route::apiResource('espacios', EspacioController::class);
     Route::apiResource('bloques', BloqueController::class);
     Route::apiResource('tipo-espacios', TipoEspacioController::class);
+
+    // Plantillas de Documentos (solo Administrador)
+    Route::middleware('permission:catalogos.gestionar')->group(function () {
+        Route::apiResource('plantillas-documentos', PlantillaDocumentoController::class);
+    });
 
     // Usuarios y Roles (solo Administrador)
     Route::middleware('permission:usuarios.gestionar')->group(function () {
@@ -119,6 +130,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('pagos/{id}/verificar', [PagoController::class, 'verificarPago']);
 
     // Tarifas y Servicios
+    Route::get('servicios/ocupacion', [ServicioController::class, 'ocupacion']);
     Route::apiResource('servicios', ServicioController::class);
     Route::get('tarifas/espacio/{espacioId}/temporada/{temporadaId}/evento/{eventoId}', [TarifaController::class, 'getByFiltro']);
     Route::get('tarifas/espacio/{espacioId}/temporada/{temporadaId}', [TarifaController::class, 'getByEspacioAndTemporada']);
@@ -133,4 +145,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('tipo-respaldos', [TipoRespaldoController::class, 'index']);
     Route::get('modalidades', [ModalidadController::class, 'index']);
     Route::get('tipo-crms', [TipoCrmController::class, 'index']);
+
+    // Auditoría y Bitácora del Sistema
+    Route::get('bitacora', [BitacoraController::class, 'index']);
+    Route::get('bitacora/sesiones', [BitacoraController::class, 'sesiones']);
 });

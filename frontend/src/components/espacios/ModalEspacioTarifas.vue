@@ -135,7 +135,7 @@ async function guardarTarifas() {
                     class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900"
                 >
                     <span
-                        class="w-2 h-2 rounded-full"
+                        class="w-2.5 h-2.5 rounded-[3px] border border-black/10 dark:border-white/10 shrink-0 inline-block shadow-xs"
                         :style="{ backgroundColor: espacio.bloque.color || '#64748b' }"
                     ></span>
                     Bloque {{ espacio.bloque.descripcion }}
