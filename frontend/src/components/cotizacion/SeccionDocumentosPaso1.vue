@@ -14,7 +14,7 @@
                 text
                 size="small"
                 class="font-bold text-xs text-primary"
-                @click="$emit('abrir-documentos-base')"
+                @click="$emit('abrir-documentos-base', 'todos')"
             />
         </div>
 
@@ -68,7 +68,7 @@
                 <div v-else class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-700 bg-surface-0/50 dark:bg-surface-800/40 p-3 text-center gap-2">
                     <i class="pi pi-file-pdf text-2xl text-surface-400"></i>
                     <span class="text-xs font-semibold text-surface-500">Documento no adjunto</span>
-                    <Button v-if="canEditar" label="Adjuntar PDF" icon="pi pi-upload" size="small" text class="!text-xs font-bold text-primary" @click="$emit('abrir-documentos-base')" />
+                    <Button v-if="canEditar" label="Adjuntar PDF" icon="pi pi-upload" size="small" text class="!text-xs font-bold text-primary" @click="$emit('abrir-documentos-base', 'solicitud')" />
                 </div>
 
                 <!-- Botonera de Acciones (3 botones) -->
@@ -91,7 +91,7 @@
                         outlined
                         class="!py-1.5 !px-3 text-xs font-semibold flex-1"
                         title="Actualizar o cambiar archivo"
-                        @click="$emit('abrir-documentos-base')"
+                        @click="$emit('abrir-documentos-base', 'solicitud')"
                     />
                     <a
                         v-if="cotizacion?.solicitud_arrendamiento_path"
@@ -155,7 +155,7 @@
                 <div v-else class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-700 bg-surface-0/50 dark:bg-surface-800/40 p-3 text-center gap-2">
                     <i class="pi pi-file-pdf text-2xl text-surface-400"></i>
                     <span class="text-xs font-semibold text-surface-500">Documento no adjunto</span>
-                    <Button v-if="canEditar" label="Adjuntar PDF" icon="pi pi-upload" size="small" text class="!text-xs font-bold text-primary" @click="$emit('abrir-documentos-base')" />
+                    <Button v-if="canEditar" label="Adjuntar PDF" icon="pi pi-upload" size="small" text class="!text-xs font-bold text-primary" @click="$emit('abrir-documentos-base', 'habilitacion')" />
                 </div>
 
                 <!-- Botonera de Acciones (3 botones) -->
@@ -178,7 +178,7 @@
                         outlined
                         class="!py-1.5 !px-3 text-xs font-semibold flex-1"
                         title="Actualizar o cambiar archivo"
-                        @click="$emit('abrir-documentos-base')"
+                        @click="$emit('abrir-documentos-base', 'habilitacion')"
                     />
                     <a
                         v-if="cotizacion?.verificacion_habilitacion_path"

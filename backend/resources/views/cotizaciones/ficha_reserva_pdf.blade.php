@@ -2,502 +2,348 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <title>Confirmación de Reserva - {{ $datos['codigo_reserva'] }}</title>
+    <title>Ficha de Reserva - {{ $datos['codigo_reserva'] ?? 'S/N' }}</title>
     <style>
         @page {
-            margin: 0;
+            margin: 18mm 14mm 22mm 14mm;
+            size: A4 portrait;
         }
         body {
-            font-family: 'Helvetica', 'Arial', sans-serif;
-            font-size: 10px;
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            font-size: 8.5pt;
             color: #1e293b;
+            line-height: 1.35;
             margin: 0;
             padding: 0;
-            line-height: 1.3;
-            background-color: #ffffff;
-            position: relative;
         }
-
-        /* Watermark institucional idéntico a cotizaciones */
-        .watermark {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            opacity: 0.04;
-            width: 500px;
-            z-index: -1000;
-        }
-
-        /* Franja tricolor institucional (Top y Footer) */
-        .brand-stripes {
-            height: 12px;
-            width: 100%;
-            display: table;
-            table-layout: fixed;
-        }
-        .stripe {
-            display: table-cell;
-            height: 12px;
-        }
-        .stripe-red { background-color: #ef4444; }
-        .stripe-yellow { background-color: #fbbf24; }
-        .stripe-green { background-color: #15803d; }
-
-        /* Barra Principal Verde Oscuro */
-        .main-header-bar {
-            background-color: #06352c;
-            color: #ffffff;
-            padding: 8px 30px;
-            display: table;
-            width: 100%;
-            box-sizing: border-box;
-        }
-        .header-col-left {
-            display: table-cell;
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 1.5px;
-            text-transform: uppercase;
-            vertical-align: middle;
-            color: #facc15;
-            width: 38%;
-        }
-        .header-col-center {
-            display: table-cell;
-            font-size: 13px;
-            font-weight: 800;
-            text-align: center;
-            letter-spacing: 1px;
-            vertical-align: middle;
-            color: #ffffff;
-            width: 24%;
-        }
-        .header-col-right {
-            display: table-cell;
-            text-align: right;
-            font-size: 10px;
-            font-weight: 600;
-            vertical-align: middle;
-            color: #e2e8f0;
-            width: 38%;
-        }
-
-        /* Contenido del documento */
-        .page-body {
-            padding: 16px 35px 50px 35px;
-        }
-
-        /* Logo y Datos Institucionales Superiores */
-        .top-info-table {
+        .header-table {
             width: 100%;
             border-collapse: collapse;
             margin-bottom: 12px;
+            border-bottom: 2px solid #0b192c;
+            padding-bottom: 8px;
         }
-        .top-info-table td {
+        .header-table td {
             vertical-align: middle;
-            border: none;
-            padding: 0;
         }
-        .logo-img {
-            height: 60px;
+        .logo {
+            max-width: 160px;
+            max-height: 48px;
         }
-        .company-header-info {
-            text-align: right;
-            color: #475569;
-            font-size: 8.5px;
+        .header-center {
+            text-align: center;
         }
-        .company-header-info h2 {
-            margin: 0 0 2px 0;
-            color: #06352c;
-            font-size: 11px;
+        .header-center h1 {
+            font-size: 11pt;
+            color: #0b192c;
+            margin: 0;
             font-weight: 800;
-            line-height: 1.2;
-        }
-        .ejecutivo-tag {
-            margin-top: 3px;
-            font-size: 9.5px;
-            color: #0f172a;
-        }
-
-        /* Barras de Sección Verde Institucional */
-        .section-bar {
-            background-color: #06352c;
-            color: #ffffff;
-            padding: 4px 10px;
-            font-size: 8.5px;
-            font-weight: 800;
-            letter-spacing: 0.8px;
-            text-transform: uppercase;
-            margin-top: 10px;
-            margin-bottom: 6px;
-        }
-
-        /* Tablas de Información (2 columnas) */
-        .info-grid-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 2px;
-        }
-        .info-grid-table td {
-            padding: 3px 0;
-            vertical-align: top;
-            width: 50%;
-            border: none;
-        }
-        .field-label {
-            font-size: 7.5px;
-            font-weight: 700;
-            color: #64748b;
             text-transform: uppercase;
             letter-spacing: 0.5px;
-            margin-bottom: 1px;
         }
-        .field-value {
-            font-size: 9.5px;
+        .header-center h2 {
+            font-size: 7.5pt;
+            color: #64748b;
+            margin: 2px 0 0 0;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .header-right {
+            text-align: right;
+            font-size: 7pt;
+            color: #475569;
+        }
+        .code-badge {
+            display: inline-block;
+            background-color: #0b192c;
+            color: #ffffff;
+            font-size: 9pt;
             font-weight: 800;
-            color: #0f172a;
+            padding: 3px 8px;
+            border-radius: 4px;
+            letter-spacing: 0.5px;
         }
-
-        /* Tabla de Estado de Pagos */
-        .payments-table {
+        .banner {
+            background-color: #f1f5f9;
+            border-left: 4px solid #134b70;
+            padding: 8px 12px;
+            margin-bottom: 14px;
+            border-radius: 3px;
+        }
+        .banner-title {
+            font-size: 11pt;
+            font-weight: 800;
+            color: #0b192c;
+            text-transform: uppercase;
+        }
+        .banner-sub {
+            font-size: 8pt;
+            color: #475569;
+            margin-top: 2px;
+        }
+        .section-header {
+            font-size: 8.5pt;
+            font-weight: 800;
+            color: #0b192c;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            border-bottom: 1.5px solid #cbd5e1;
+            padding-bottom: 3px;
+            margin: 12px 0 6px 0;
+        }
+        .info-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 2px;
-            margin-bottom: 0;
-        }
-        .payments-table th {
-            text-align: left;
-            padding: 5px 8px;
-            font-size: 8px;
-            font-weight: 700;
-            color: #475569;
-            background-color: #f8fafc;
-            border-bottom: 1px solid #e2e8f0;
-            text-transform: capitalize;
-        }
-        .payments-table td {
-            padding: 5px 8px;
-            font-size: 9px;
-            border-bottom: 1px solid #f1f5f9;
-            vertical-align: middle;
-        }
-        .payments-table tr:last-child td {
-            border-bottom: none;
-        }
-        .monto-col {
-            font-weight: 800;
-            color: #065f46;
-        }
-        .status-badge-pagado {
-            color: #15803d;
-            font-weight: 700;
-        }
-        .status-badge-pendiente {
-            color: #b45309;
-            font-weight: 700;
-        }
-
-        /* Barra de Total Cotización */
-        .total-bar {
-            background-color: #06352c;
-            color: #ffffff;
-            padding: 6px 10px;
-            display: table;
-            width: 100%;
-            box-sizing: border-box;
-            margin-top: 2px;
             margin-bottom: 10px;
         }
-        .total-bar-label {
-            display: table-cell;
-            font-size: 10px;
-            font-weight: 800;
-            letter-spacing: 1px;
+        .info-table td {
+            padding: 4px 6px;
+            vertical-align: top;
+            font-size: 8pt;
+        }
+        .label {
+            font-weight: 700;
+            color: #475569;
+            width: 22%;
             text-transform: uppercase;
-            vertical-align: middle;
+            font-size: 7.5pt;
         }
-        .total-bar-amount {
-            display: table-cell;
-            text-align: right;
-            font-size: 12px;
-            font-weight: 900;
-            vertical-align: middle;
+        .value {
+            color: #0f172a;
+            font-weight: 600;
+            width: 28%;
+        }
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 4px;
+            margin-bottom: 12px;
+        }
+        .data-table th {
+            background-color: #0b192c;
             color: #ffffff;
+            font-size: 7.5pt;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 5px 6px;
+            text-align: left;
         }
-
-        /* Caja de Advertencia Reglamentaria */
-        .warning-box {
-            background-color: #fffbeb;
-            border: 1px solid #fde68a;
-            border-radius: 4px;
-            padding: 6px 10px;
-            margin-bottom: 16px;
-            color: #92400e;
-            font-size: 8px;
-            line-height: 1.35;
+        .data-table td {
+            padding: 5px 6px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 8pt;
         }
-        .warning-icon {
-            font-weight: 900;
-            color: #d97706;
-            margin-right: 4px;
+        .data-table tr:nth-child(even) {
+            background-color: #f8fafc;
         }
-
-        /* Firmas Institucionales */
+        .text-right {
+            text-align: right;
+        }
+        .badge-success {
+            color: #15803d;
+            background-color: #dcfce7;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: 700;
+            font-size: 7pt;
+            display: inline-block;
+        }
         .signatures-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 22px;
-            margin-bottom: 12px;
-            table-layout: fixed;
+            margin-top: 36px;
         }
         .signatures-table td {
+            width: 50%;
             text-align: center;
             vertical-align: top;
-            padding: 0 8px;
-            border: none;
-            width: 33.33%;
+            padding: 0 20px;
         }
-        .signature-line {
-            border-top: 1px solid #1e293b;
-            margin-bottom: 4px;
-            width: 85%;
-            margin-left: auto;
-            margin-right: auto;
+        .sign-line {
+            border-top: 1px solid #334155;
+            width: 80%;
+            margin: 0 auto 5px auto;
         }
-        .signature-name {
-            font-size: 9px;
-            font-weight: 800;
-            color: #0f172a;
-            margin-bottom: 1px;
+        .sign-name {
+            font-weight: 700;
+            font-size: 8pt;
+            color: #0b192c;
         }
-        .signature-title {
-            font-size: 7.5px;
+        .sign-cargo {
+            font-size: 7pt;
             color: #64748b;
+            text-transform: uppercase;
         }
-
-        /* Footer Fijo idéntico a cotizaciones */
         .footer-fixed {
             position: fixed;
-            bottom: 0;
-            width: 100%;
-            border-top: 1px solid #cbd5e1;
-            background-color: #ffffff;
+            bottom: -15mm;
+            left: 0;
+            right: 0;
+            height: 12mm;
         }
-        .footer-table {
+        .brand-stripes {
+            height: 3px;
             width: 100%;
-            padding: 6px 35px;
+            display: table;
+            margin-top: 3px;
         }
-        .footer-table td {
-            border: none;
-            font-size: 7.5px;
+        .stripe {
+            display: table-cell;
+            height: 3px;
+            width: 33.333%;
+        }
+        .stripe-red { background-color: #dc2626; }
+        .stripe-yellow { background-color: #f59e0b; }
+        .stripe-green { background-color: #10b981; }
+        .footer-text {
+            font-size: 7pt;
             color: #64748b;
+            display: table;
+            width: 100%;
         }
-        .footer-center {
-            text-align: center;
-            color: #15803d;
-            font-weight: bold;
-        }
-        .footer-right {
-            text-align: right;
-            font-weight: 700;
-        }
+        .footer-left { display: table-cell; text-align: left; }
+        .footer-center { display: table-cell; text-align: center; }
+        .footer-right { display: table-cell; text-align: right; }
     </style>
 </head>
 <body>
+    <!-- Encabezado Oficial -->
+    <table class="header-table">
+        <tr>
+            <td style="width: 25%;">
+                @if(!empty($logoBase64))
+                    <img src="{{ $logoBase64 }}" class="logo" alt="Logo CFCHM">
+                @else
+                    <b style="font-size: 11pt; color: #0b192c;">CFCHM</b>
+                @endif
+            </td>
+            <td class="header-center" style="width: 50%;">
+                <h1>Campo Ferial Chuquiago Marka</h1>
+                <h2>Unidad de Coordinación de Programas y Proyectos - UCPP</h2>
+                <div style="font-size: 7.5pt; color: #134b70; font-weight: 700; margin-top: 3px;">
+                    FICHA TÉCNICA Y ADMINISTRATIVA DE RESERVA
+                </div>
+            </td>
+            <td class="header-right" style="width: 25%;">
+                <div class="code-badge">{{ $datos['codigo_reserva'] ?? 'RES-S/N' }}</div>
+                <div style="margin-top: 4px;">Cotización: <b>{{ $datos['codigo_cotizacion'] ?? '-' }}</b></div>
+                <div>Emisión: {{ $datos['fecha_emision'] ?? date('d/m/Y') }}</div>
+            </td>
+        </tr>
+    </table>
 
-    <!-- Marca de agua (Watermark) con máxima compatibilidad DomPDF -->
-    @if(!empty($logoBase64))
-        <img src="{{ $logoBase64 }}" class="watermark" alt="Watermark">
+    <!-- Banner Principal del Evento -->
+    <div class="banner">
+        <div class="banner-title">{{ $datos['nombre_evento'] ?? 'EVENTO' }}</div>
+        <div class="banner-sub">
+            <b>Categoría / Tipo:</b> {{ $datos['tipo_evento'] ?? 'General' }} &nbsp;•&nbsp; 
+            <b>Fechas Programadas:</b> {{ $datos['fechas_evento'] ?? '-' }}
+        </div>
+    </div>
+
+    <!-- Información del Arrendatario / Cliente -->
+    <div class="section-header">1. Información del Solicitante / Arrendatario</div>
+    <table class="info-table">
+        <tr>
+            <td class="label">Entidad / Cliente:</td>
+            <td class="value" style="width: 40%;">{{ $datos['cliente_nombre'] ?? '-' }}</td>
+            <td class="label">NIT / CI:</td>
+            <td class="value" style="width: 20%;">{{ $datos['nit'] ?? '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">Contacto Oficial:</td>
+            <td class="value">{{ $datos['contacto_nombre'] ?? '-' }}</td>
+            <td class="label">Teléfono:</td>
+            <td class="value">{{ $datos['telefono'] ?? '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">Ejecutivo Asignado:</td>
+            <td class="value" colspan="3">{{ $datos['ejecutivo_comercial'] ?? 'Patricia Castillo Santander' }}</td>
+        </tr>
+    </table>
+
+    <!-- Espacios y Ambientes Reservados -->
+    <div class="section-header">2. Instalaciones y Espacios Concedidos</div>
+    <div style="padding: 6px 10px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; margin-bottom: 10px; font-size: 8.5pt;">
+        <b>Espacios comprometidos:</b> {{ $datos['espacios'] ?? 'Según cotización' }}<br>
+        <span style="font-size: 7.5pt; color: #64748b;">(Incluye jornada oficial con margen reglamentario de montaje y desmontaje asignado)</span>
+    </div>
+
+    @if(!empty($datos['descripcion']))
+    <div style="margin-bottom: 10px; padding: 6px 10px; background-color: #f8fafc; border-left: 3px solid #134b70; border-radius: 4px; font-size: 7.5pt; color: #334155;">
+        <b style="color: #0b192c;">Observaciones y Requerimientos de la Reserva:</b>
+        <div style="margin-top: 2px; white-space: pre-line;">{{ $datos['descripcion'] }}</div>
+    </div>
     @endif
 
-    <!-- Franja Tricolor Superior -->
-    <div class="brand-stripes">
-        <div class="stripe stripe-red"></div>
-        <div class="stripe stripe-yellow"></div>
-        <div class="stripe stripe-green"></div>
-    </div>
-
-    <!-- Barra Principal Verde Oscuro -->
-    <div class="main-header-bar">
-        <div class="header-col-left">CONFIRMACIÓN DE RESERVA</div>
-        <div class="header-col-center">{{ $datos['codigo_reserva'] }}</div>
-        <div class="header-col-right">{{ $datos['fecha_emision'] }}</div>
-    </div>
-
-    <div class="page-body">
-
-        <!-- Logo y Datos Institucionales -->
-        <table class="top-info-table">
+    <!-- Estado Financiero y Cumplimiento del 20% Obligatorio -->
+    <div class="section-header">3. Liquidación Económica y Habilitación de Reserva</div>
+    <table class="data-table">
+        <thead>
             <tr>
-                <td style="width: 50%;">
-                    @if(!empty($logoBase64))
-                        <img src="{{ $logoBase64 }}" class="logo-img" alt="Campo Ferial Chuquiago Marka">
-                    @else
-                        <div style="font-size: 16px; font-weight: 900; color: #06352c; letter-spacing: 1px;">
-                            CAMPO FERIAL<br><span style="color: #d97706;">Chuquiago Marka</span>
-                        </div>
-                    @endif
-                </td>
-                <td style="width: 50%;" class="company-header-info">
-                    <h2>Unidad de Coordinación de Programas y Proyectos</h2>
-                    <span>www.chuquiagomarka.com.bo &bull; www.ucpp.gob.bo</span><br>
-                    <div class="ejecutivo-tag">
-                        Ejecutivo Comercial: <strong>{{ $datos['ejecutivo_comercial'] }}</strong>
-                    </div>
-                </td>
+                <th style="width: 35%;">Concepto</th>
+                <th style="width: 20%;" class="text-right">Porcentaje</th>
+                <th style="width: 25%;" class="text-right">Monto (Bs)</th>
+                <th style="width: 20%;" class="text-right">Estado</th>
             </tr>
-        </table>
-
-        <!-- 1. DATOS DE LA RESERVA -->
-        <div class="section-bar">DATOS DE LA RESERVA</div>
-        <table class="info-grid-table">
+        </thead>
+        <tbody>
             <tr>
-                <td>
-                    <div class="field-label">N° RESERVA</div>
-                    <div class="field-value">{{ $datos['codigo_reserva'] }}</div>
-                </td>
-                <td>
-                    <div class="field-label">COTIZACIÓN</div>
-                    <div class="field-value">{{ $datos['codigo_cotizacion'] }}</div>
-                </td>
+                <td><b>Anticipo de Reserva (Habilitación)</b><br><small style="color: #64748b;">{{ $datos['anticipo_comprobante'] ?? 'Comprobante verificado' }}</small></td>
+                <td class="text-right">{{ $datos['anticipo_porcentaje'] ?? 20 }}%</td>
+                <td class="text-right"><b>Bs {{ number_format($datos['anticipo_monto'] ?? 0, 2, ',', '.') }}</b></td>
+                <td class="text-right"><span class="badge-success">{{ strtoupper($datos['anticipo_estado'] ?? 'VERIFICADO') }}</span></td>
             </tr>
             <tr>
-                <td>
-                    <div class="field-label">CLIENTE</div>
-                    <div class="field-value">{{ $datos['cliente_nombre'] }}</div>
-                </td>
-                <td>
-                    <div class="field-label">NIT</div>
-                    <div class="field-value">{{ $datos['nit'] }}</div>
-                </td>
+                <td><b>Saldo Restante de Arrendamiento</b><br><small style="color: #64748b;">Previo al ingreso al campo ferial</small></td>
+                <td class="text-right">{{ $datos['saldo_porcentaje'] ?? 80 }}%</td>
+                <td class="text-right">Bs {{ number_format($datos['saldo_monto'] ?? 0, 2, ',', '.') }}</td>
+                <td class="text-right" style="color: #64748b;">{{ strtoupper($datos['saldo_estado'] ?? 'PENDIENTE') }}</td>
             </tr>
             <tr>
-                <td>
-                    <div class="field-label">CONTACTO</div>
-                    <div class="field-value">{{ $datos['contacto_nombre'] }}</div>
-                </td>
-                <td>
-                    <div class="field-label">TELÉFONO</div>
-                    <div class="field-value">{{ $datos['telefono'] }}</div>
-                </td>
+                <td><b>Depósito en Garantía (Custodia)</b><br><small style="color: #64748b;">Reembolsable post-evento</small></td>
+                <td class="text-right">20%</td>
+                <td class="text-right">Bs {{ number_format($datos['garantia_monto'] ?? 0, 2, ',', '.') }}</td>
+                <td class="text-right" style="color: #64748b;">REGLAMENTARIO</td>
             </tr>
-        </table>
-
-        <!-- 2. DATOS DEL EVENTO -->
-        <div class="section-bar">DATOS DEL EVENTO</div>
-        <table class="info-grid-table">
-            <tr>
-                <td>
-                    <div class="field-label">TIPO</div>
-                    <div class="field-value">{{ $datos['tipo_evento'] }}</div>
-                </td>
-                <td>
-                    <div class="field-label">FECHAS</div>
-                    <div class="field-value">{{ $datos['fechas_evento'] }}</div>
-                </td>
+            <tr style="background-color: #f1f5f9; font-weight: 800;">
+                <td colspan="2">TOTAL COTIZADO ARRENDAMIENTO</td>
+                <td class="text-right" style="color: #0b192c; font-size: 9pt;">Bs {{ number_format($datos['total_cotizacion'] ?? 0, 2, ',', '.') }}</td>
+                <td class="text-right" style="color: #15803d;">AUTORIZADO</td>
             </tr>
-            <tr>
-                <td colspan="2">
-                    <div class="field-label">ESPACIOS</div>
-                    <div class="field-value">{{ $datos['espacios'] }}</div>
-                </td>
-            </tr>
-        </table>
+        </tbody>
+    </table>
 
-        <!-- 3. ESTADO DE PAGOS -->
-        <div class="section-bar">ESTADO DE PAGOS</div>
-        <table class="payments-table">
-            <thead>
-                <tr>
-                    <th style="width: 25%;">Concepto</th>
-                    <th style="width: 22%;">Monto</th>
-                    <th style="width: 20%;">Estado</th>
-                    <th style="width: 33%;">Comprobante</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td style="font-weight: 700;">Anticipo ({{ $datos["anticipo_porcentaje"] ?? 20 }}%)</td>
-                    <td class="monto-col">Bs {{ number_format($datos['anticipo_monto'], 2, ',', '.') }}</td>
-                    <td>
-                        <span class="status-badge-pagado">&#x2714; {{ $datos['anticipo_estado'] }}</span>
-                    </td>
-                    <td>{{ $datos['anticipo_comprobante'] }}</td>
-                </tr>
-                <tr>
-                    <td style="font-weight: 700;">Saldo ({{ $datos["saldo_porcentaje"] ?? 80 }}%)</td>
-                    <td class="monto-col">Bs {{ number_format($datos['saldo_monto'], 2, ',', '.') }}</td>
-                    <td>
-                        @if(($datos["saldo_monto"] ?? 0) <= 0.01)
-                        <span class="status-badge-pagado">&#x2714; Cancelado</span>
-                    @else
-                        <span class="status-badge-pendiente">&#x23F3; Pendiente</span>
-                    @endif
-                    </td>
-                    <td>—</td>
-                </tr>
-                <tr>
-                    <td style="font-weight: 700;">Garantía 20%</td>
-                    <td class="monto-col">Bs {{ number_format($datos['garantia_monto'], 2, ',', '.') }}</td>
-                    <td>
-                        <span class="status-badge-pendiente">&#x23F3; Pendiente</span>
-                    </td>
-                    <td style="font-size: 8px;">Fdo.Rotativo N°10000041433686</td>
-                </tr>
-            </tbody>
-        </table>
+    <!-- Bloque de Firmas y Validación Institucional -->
+    <table class="signatures-table">
+        <tr>
+            <td>
+                <div style="height: 40px;"></div>
+                <div class="sign-line"></div>
+                <div class="sign-name">{{ $datos['ejecutivo_comercial'] ?? 'Patricia Castillo Santander' }}</div>
+                <div class="sign-cargo">Ejecutivo Comercial - UCFCM</div>
+            </td>
+            <td>
+                <div style="height: 40px;"></div>
+                <div class="sign-line"></div>
+                <div class="sign-name">{{ $datos['jefe_ucfchm'] ?? 'Sergio N. Rivera Céspedes' }}</div>
+                <div class="sign-cargo">Jefe de Unidad - UCFCM / UCPP</div>
+            </td>
+        </tr>
+    </table>
 
-        <!-- Barra de Total Cotización -->
-        <div class="total-bar">
-            <div class="total-bar-label">TOTAL COTIZACIÓN</div>
-            <div class="total-bar-amount">Bs {{ number_format($datos['total_cotizacion'], 2, '.', '') }}</div>
-        </div>
-
-        <!-- Cláusula Reglamentaria Art. 42 -->
-        <div class="warning-box">
-            <span class="warning-icon">&#x26A0;</span>
-            <strong>El incumplimiento en los plazos establecidos dejará sin efecto la presente reserva, sin derecho a devolución del anticipo (Art.42 Reglamento Operativo UCFCHM).</strong>
-        </div>
-
-        <!-- Firmas Institucionales -->
-        <table class="signatures-table">
-            <tr>
-                <td>
-                    <div class="signature-line"></div>
-                    <div class="signature-name">{{ $datos['ejecutivo_comercial'] }}</div>
-                    <div class="signature-title">Ejecutivo Comercial</div>
-                </td>
-                <td>
-                    <div class="signature-line"></div>
-                    <div class="signature-name">{{ $datos['jefe_ucfchm'] }}</div>
-                    <div class="signature-title">Jefe UCFCHM</div>
-                </td>
-                <td>
-                    <div class="signature-line"></div>
-                    <div class="signature-name">{{ $datos['contacto_nombre'] }}</div>
-                    <div class="signature-title">Representante del Cliente</div>
-                </td>
-            </tr>
-        </table>
-
-    </div>
-
-    <!-- Footer Fijo idéntico al PDF de cotizaciones -->
+    <!-- Pie de página fijo -->
     <div class="footer-fixed">
-        <table class="footer-table">
-            <tr>
-                <td>Campo Ferial Chuquiago Marka - Gestión {{ date('Y') }} &middot; Art. 40 Reglamento</td>
-                <td class="footer-center">www.chuquiagomarka.com.bo - www.ucpp.gob.bo</td>
-                <td class="footer-right">{{ $datos['codigo_reserva'] }}</td>
-            </tr>
-        </table>
+        <div class="footer-text">
+            <span class="footer-left">Campo Ferial Chuquiago Marka - Gestión {{ date('Y') }}</span>
+            <span class="footer-center">Ficha Oficial de Reserva • Documento Administrativo Interno</span>
+            <span class="footer-right">{{ $datos['codigo_reserva'] ?? 'RES' }}</span>
+        </div>
         <div class="brand-stripes">
             <div class="stripe stripe-red"></div>
             <div class="stripe stripe-yellow"></div>
             <div class="stripe stripe-green"></div>
         </div>
     </div>
-
 </body>
 </html>

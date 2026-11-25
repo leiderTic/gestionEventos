@@ -63,6 +63,8 @@ class ClienteController extends Controller
             'telefono' => 'nullable|string|max:30',
             'telefono_codigo' => 'nullable|string|max:10',
             'telefono_fijo' => 'nullable|string|max:30',
+            'direccion' => 'nullable|string|max:500',
+            'naturaleza_juridica' => 'nullable|string|max:100',
             'tipo_cliente_id' => 'required|exists:tipo_clientes,id',
             'cliente_id' => 'nullable|exists:clientes,id',
         ]);
@@ -88,6 +90,8 @@ class ClienteController extends Controller
             'telefono' => 'nullable|string|max:30',
             'telefono_codigo' => 'nullable|string|max:10',
             'telefono_fijo' => 'nullable|string|max:30',
+            'direccion' => 'nullable|string|max:500',
+            'naturaleza_juridica' => 'nullable|string|max:100',
             'tipo_cliente_id' => 'required|exists:tipo_clientes,id',
             'cliente_id' => 'nullable|exists:clientes,id',
         ]);
@@ -256,5 +260,9 @@ class ClienteController extends Controller
     public function clienteIntitucionesContactos($id)
     {
         return $this->clienteInstitucionesContactos($id);
+    }
+    public function naturalezasJuridicas()
+    {
+        return response()->json(Cliente::NATURALEZAS_JURIDICAS);
     }
 }

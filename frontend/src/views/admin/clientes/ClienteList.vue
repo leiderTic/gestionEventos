@@ -76,6 +76,8 @@ const clientesFiltrados = computed(() => {
             c.ci_nit?.toLowerCase().includes(q) ||
             c.correo?.toLowerCase().includes(q) ||
             c.telefono?.toLowerCase().includes(q) ||
+            c.direccion?.toLowerCase().includes(q) ||
+            c.naturaleza_juridica?.toLowerCase().includes(q) ||
             c.institucion?.nombre?.toLowerCase().includes(q)
         );
     });
@@ -277,10 +279,15 @@ function confirmarEliminarCliente(c) {
                         </div>
                         <div>
                             <span class="font-bold text-surface-900 dark:text-surface-0 block leading-tight">{{ data.nombre }}</span>
-                            <span class="text-xs text-surface-500 font-mono flex items-center gap-1 mt-0.5">
-                                <i class="pi pi-id-card text-[10px]"></i>
-                                CI: {{ data.ci_nit || 'Sin CI' }}
-                            </span>
+                            <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span class="text-xs text-surface-500 font-mono flex items-center gap-1">
+                                    <i class="pi pi-id-card text-[10px]"></i>
+                                    CI: {{ data.ci_nit || 'Sin CI' }}
+                                </span>
+                                <span v-if="data.naturaleza_juridica" class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-medium">
+                                    {{ data.naturaleza_juridica }}
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </template>
@@ -329,14 +336,20 @@ function confirmarEliminarCliente(c) {
                 </template>
             </Column>
 
-            <!-- Correo Electrónico -->
-            <Column header="CORREO ELECTRÓNICO">
+            <!-- Correo y Ubicación -->
+            <Column header="CORREO Y UBICACIÓN">
                 <template #body="{ data }">
-                    <div v-if="data.correo" class="flex items-center gap-1.5 text-xs text-surface-700 dark:text-surface-300 truncate max-w-xs">
-                        <i class="pi pi-envelope text-surface-400 text-xs"></i>
-                        <a :href="`mailto:${data.correo}`" class="hover:underline text-primary truncate">{{ data.correo }}</a>
+                    <div class="text-xs space-y-0.5 max-w-xs">
+                        <div v-if="data.correo" class="flex items-center gap-1.5 text-surface-700 dark:text-surface-300 truncate">
+                            <i class="pi pi-envelope text-surface-400 text-xs"></i>
+                            <a :href="`mailto:${data.correo}`" class="hover:underline text-primary truncate">{{ data.correo }}</a>
+                        </div>
+                        <div v-if="data.direccion" class="flex items-center gap-1.5 text-surface-500 truncate" :title="data.direccion">
+                            <i class="pi pi-map-marker text-surface-400 text-xs"></i>
+                            <span class="truncate">{{ data.direccion }}</span>
+                        </div>
+                        <span v-if="!data.correo && !data.direccion" class="text-xs text-surface-400 italic">No registrado</span>
                     </div>
-                    <span v-else class="text-xs text-surface-400 italic">No registrado</span>
                 </template>
             </Column>
 

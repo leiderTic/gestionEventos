@@ -12,6 +12,15 @@ class Cliente extends Model
 
     protected $table = 'clientes';
 
+    public const NATURALEZAS_JURIDICAS = [
+        'Persona Natural',
+        'Persona natural o jurídica dedicada al comercio',
+        'Representación diplomática',
+        'Fundación y/o asociación',
+        'Sociedad Civil',
+        'Otros solicitantes',
+    ];
+
     protected $fillable = [
         'ci_nit',
         'nombre',
@@ -19,6 +28,8 @@ class Cliente extends Model
         'telefono',
         'telefono_codigo',
         'telefono_fijo',
+        'direccion',
+        'naturaleza_juridica',
         'tipo_cliente_id',
         'cliente_id',
     ];

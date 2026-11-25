@@ -3,14 +3,24 @@ defineProps({
     approvalCards: {
         type: Array,
         default: () => []
+    },
+    inDrawer: {
+        type: Boolean,
+        default: false
     }
 });
 </script>
 
 <template>
-    <div class="bg-surface-0 dark:bg-surface-900 rounded-xl shadow-xs border border-surface-200 dark:border-surface-800 p-5 sticky top-20">
-        <!-- Encabezado del Flujo -->
-        <div class="flex items-center justify-between pb-3.5 mb-4 border-b border-surface-200 dark:border-surface-800">
+    <div
+        :class="[
+            inDrawer
+                ? 'space-y-2.5'
+                : 'bg-surface-0 dark:bg-surface-900 rounded-xl shadow-xs border border-surface-200 dark:border-surface-800 p-5 sticky top-20'
+        ]"
+    >
+        <!-- Encabezado del Flujo (solo si no está dentro del Drawer) -->
+        <div v-if="!inDrawer" class="flex items-center justify-between pb-3.5 mb-4 border-b border-surface-200 dark:border-surface-800">
             <div class="flex items-center gap-2">
                 <i class="pi pi-list-check text-primary text-base"></i>
                 <h3 class="text-base font-bold text-surface-900 dark:text-surface-0 m-0 tracking-tight">

@@ -70,6 +70,8 @@ export default {
     },
     obtenerCotizacionesTramite: (id) => {
         return Api().get(`cliente/${id}/cotizaciones-tramite`);
+    },
+    naturalezasJuridicas: () => {
+        return Api().get('cliente/naturalezas-juridicas');
     }
 }
-

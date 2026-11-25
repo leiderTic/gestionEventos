@@ -52,7 +52,7 @@
 </div>
 
 <div style="text-align: right; margin: 8px 0 12px 0; font-weight: bold; line-height: 1.15;">
-    <span style="text-decoration: underline;">REF.: RESPUESTA A SOLICITUD DE COTIZACIÓN SERVICIOS ADICIONALES</span>
+    <span style="text-decoration: underline;">REF.: RESPUESTA A SOLICITUD DE COTIZACIÓN SERVICIOS ADICIONALES - <span class="uppercase">{{ $evento_nombre }}</span></span>
 </div>
 
 <p class="text-justify" style="margin-bottom: 8px;">De mi consideración,</p>

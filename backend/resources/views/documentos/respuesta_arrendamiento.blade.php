@@ -57,7 +57,7 @@
 </p>
 
 <div class="seccion-inciso" style="margin-bottom: 2px;">
-    <b>A. Servicio de arrendamiento:</b> Depósito bancario original o comprobante de transferencia electrónica por el <b>{{ $porcentaje_anticipo }}% del monto total cotizado</b> de arrendamiento por concepto de <b>ANTICIPO</b> a la Cuenta corriente fiscal del Banco Unión S.A. N° {{ $cuenta_anticipo_numero }} “{{ $cuenta_anticipo_titular }}”, consignando en la glosa el nombre de su evento.
+    <b>A. Servicio de arrendamiento:</b> Depósito bancario original o comprobante de transferencia electrónica por el <b>{{ $porcentaje_anticipo }}% del monto total cotizado</b> de arrendamiento por concepto de <b>ANTICIPO</b> a la Cuenta corriente fiscal del Banco Unión S.A. N° {{ $cuenta_anticipo_numero }} “{{ $cuenta_anticipo_titular }}”, consignando en la glosa: “ANTICIPO – <span class="uppercase">{{ $evento_nombre }}</span>”.
 </div>
 
 <div class="seccion-inciso" style="margin-bottom: 0;">
@@ -135,11 +135,11 @@
 </p>
 
 <div class="seccion-inciso" style="margin-top: 0; margin-bottom: 4px;">
-    <b>A) Servicio de arrendamiento:</b> Depósito bancario original o comprobante de transferencia electrónica del <b>{{ $porcentaje_saldo }}% del monto total cotizado</b> de arrendamiento, por concepto del <b>SALDO</b> restante a la Cuenta Corriente Fiscal del Banco Unión S.A. N° {{ $cuenta_anticipo_numero }} “{{ $cuenta_anticipo_titular }}”, consignando en la glosa el nombre de su evento, a fin de contar con el pago del 100% del costo total del servicio.
+    <b>A) Servicio de arrendamiento:</b> Depósito bancario original o comprobante de transferencia electrónica del <b>{{ $porcentaje_saldo }}% del monto total cotizado</b> de arrendamiento, por concepto del <b>SALDO</b> restante a la Cuenta Corriente Fiscal del Banco Unión S.A. N° {{ $cuenta_anticipo_numero }} “{{ $cuenta_anticipo_titular }}”, consignando en la glosa: “SALDO – <span class="uppercase">{{ $evento_nombre }}</span>”, a fin de contar con el pago del 100% del costo total del servicio.
 </div>
 
 <div class="seccion-inciso" style="margin-bottom: 5px;">
-    <b>B) Garantía:</b> Depósito bancario original o comprobante de transferencia electrónica correspondiente al <b>{{ $porcentaje_garantia }}% del monto total cotizado</b> de arrendamiento, por concepto de <b>GARANTÍA</b>, a la Cuenta Corriente Fiscal del Banco Unión S.A. N° {{ $cuenta_garantia_numero }} “{{ $cuenta_garantia_titular }}”, consignando en la glosa el nombre de su evento. Este pago no forma parte del anticipo señalado precedentemente.
+    <b>B) Garantía:</b> Depósito bancario original o comprobante de transferencia electrónica correspondiente al <b>{{ $porcentaje_garantia }}% del monto total cotizado</b> de arrendamiento, por concepto de <b>GARANTÍA</b>, a la Cuenta Corriente Fiscal del Banco Unión S.A. N° {{ $cuenta_garantia_numero }} “{{ $cuenta_garantia_titular }}”, consignando en la glosa: “GARANTÍA – <span class="uppercase">{{ $evento_nombre }}</span>”. Este pago no forma parte del anticipo señalado precedentemente.
 </div>
 
 <p class="text-justify" style="margin-bottom: 5px;">

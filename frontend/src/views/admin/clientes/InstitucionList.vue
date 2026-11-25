@@ -75,7 +75,8 @@ const institucionesFiltradas = computed(() => {
         i.ci_nit?.toLowerCase().includes(q) ||
         i.correo?.toLowerCase().includes(q) ||
         i.telefono?.toLowerCase().includes(q) ||
-        i.direccion?.toLowerCase().includes(q)
+        i.direccion?.toLowerCase().includes(q) ||
+        i.naturaleza_juridica?.toLowerCase().includes(q)
     );
 });
 
@@ -318,10 +319,15 @@ function toggleExpansion(inst) {
                         </div>
                         <div>
                             <span class="font-bold text-surface-900 dark:text-surface-0 block leading-tight">{{ data.nombre }}</span>
-                            <span class="text-xs text-surface-500 font-mono flex items-center gap-1 mt-0.5">
-                                <i class="pi pi-id-card text-[10px]"></i>
-                                NIT: {{ data.ci_nit || 'Sin NIT' }}
-                            </span>
+                            <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span class="text-xs text-surface-500 font-mono flex items-center gap-1">
+                                    <i class="pi pi-id-card text-[10px]"></i>
+                                    NIT: {{ data.ci_nit || 'Sin NIT' }}
+                                </span>
+                                <span v-if="data.naturaleza_juridica" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-medium">
+                                    {{ data.naturaleza_juridica }}
+                                </span>
+                            </div>
                         </div>
                     </div>
                 </template>

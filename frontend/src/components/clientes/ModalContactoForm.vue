@@ -93,6 +93,20 @@
                 </div>
             </div>
 
+            <!-- Naturaleza Jurídica -->
+            <div>
+                <label class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
+                    Naturaleza Jurídica
+                </label>
+                <Select
+                    v-model="form.naturaleza_juridica"
+                    :options="naturalezasJuridicas"
+                    placeholder="Seleccione la naturaleza jurídica..."
+                    fluid
+                    class="text-sm"
+                />
+            </div>
+
             <!-- Datos de Contacto -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <!-- Celular / WhatsApp con selector de país -->
@@ -122,7 +136,7 @@
                         </Select>
                         <InputText
                             v-model="form.telefono"
-                            placeholder="77234567"
+                            placeholder="70000000"
                             class="flex-1 min-w-0 w-full text-sm !rounded-l-none focus:z-10 relative"
                             type="tel"
                             inputmode="numeric"
@@ -191,6 +205,19 @@
                     </span>
                 </div>
             </div>
+
+            <!-- Dirección Física -->
+            <div>
+                <label class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
+                    Dirección Física / Domicilio <span class="text-surface-400 font-normal normal-case">(Opcional)</span>
+                </label>
+                <InputText
+                    v-model="form.direccion"
+                    fluid
+                    class="text-sm"
+                    placeholder="Ej: Av. Costanera #123, Calacoto"
+                />
+            </div>
         </div>
 
         <template #footer>
@@ -217,6 +244,16 @@ import { useCountryCodes } from '@/composables/useCountryCodes';
 import clienteServices from '@/services/cliente.services';
 
 const { countryCodes, defaultCode } = useCountryCodes();
+const naturalezasJuridicas = ref([]);
+const cargarNaturalezas = async () => {
+    try {
+        const { data } = await clienteServices.naturalezasJuridicas();
+        naturalezasJuridicas.value = Array.isArray(data) ? data : [];
+    } catch (e) {
+        console.error(e);
+    }
+};
+cargarNaturalezas();
 
 const props = defineProps({
     visible: {
@@ -254,6 +291,8 @@ const form = reactive({
     telefono: '',
     telefono_codigo: defaultCode,
     telefono_fijo: '',
+    direccion: '',
+    naturaleza_juridica: 'Persona Natural',
     tipo_cliente_id: 2,
     cliente_id: null
 });
@@ -271,6 +310,8 @@ watch(
                 form.telefono_codigo = props.contacto.telefono_codigo || defaultCode;
                 form.telefono_fijo = props.contacto.telefono_fijo || '';
                 form.cliente_id = props.contacto.cliente_id || null;
+                form.direccion = props.contacto.direccion || '';
+                form.naturaleza_juridica = props.contacto.naturaleza_juridica || 'Persona Natural';
             } else {
                 form.id = null;
                 form.nombre = '';
@@ -279,6 +320,8 @@ watch(
                 form.telefono = '';
                 form.telefono_codigo = defaultCode;
                 form.telefono_fijo = '';
+                form.direccion = '';
+                form.naturaleza_juridica = 'Persona Natural';
                 if (props.modo === 'responsable' && props.institucionPreseleccionadaId) {
                     form.cliente_id = props.institucionPreseleccionadaId;
                 } else {
@@ -312,6 +355,8 @@ const guardar = async () => {
             telefono: form.telefono ? form.telefono.trim() : null,
             telefono_codigo: form.telefono_codigo || defaultCode,
             telefono_fijo: form.telefono_fijo ? form.telefono_fijo.trim() : null,
+            direccion: form.direccion ? form.direccion.trim() : null,
+            naturaleza_juridica: form.naturaleza_juridica || 'Persona Natural',
             tipo_cliente_id: 2,
             cliente_id: form.cliente_id || null
         };

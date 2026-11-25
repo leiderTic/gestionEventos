@@ -36,6 +36,21 @@
                 />
             </div>
 
+            <!-- Naturaleza Jurídica -->
+            <div>
+                <label class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
+                    Naturaleza Jurídica
+                </label>
+                <Select
+                    v-model="form.naturaleza_juridica"
+                    :options="naturalezasJuridicas"
+                    placeholder="Seleccione la naturaleza jurídica..."
+                    showClear
+                    fluid
+                    class="text-sm"
+                />
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <!-- NIT / Documento Fiscal -->
                 <div>
@@ -151,6 +166,16 @@ import { useCountryCodes } from '@/composables/useCountryCodes';
 import clienteServices from '@/services/cliente.services';
 
 const { countryCodes, defaultCode } = useCountryCodes();
+const naturalezasJuridicas = ref([]);
+const cargarNaturalezas = async () => {
+    try {
+        const { data } = await clienteServices.naturalezasJuridicas();
+        naturalezasJuridicas.value = Array.isArray(data) ? data : [];
+    } catch (e) {
+        console.error(e);
+    }
+};
+cargarNaturalezas();
 
 const props = defineProps({
     visible: {
@@ -177,6 +202,7 @@ const form = reactive({
     telefono_codigo: defaultCode,
     telefono_fijo: '',
     direccion: '',
+    naturaleza_juridica: '',
     tipo_cliente_id: 1,
     cliente_id: null
 });
@@ -194,6 +220,7 @@ watch(
                 form.telefono_codigo = props.institucion.telefono_codigo || defaultCode;
                 form.telefono_fijo = props.institucion.telefono_fijo || '';
                 form.direccion = props.institucion.direccion || '';
+                form.naturaleza_juridica = props.institucion.naturaleza_juridica || '';
             } else {
                 form.id = null;
                 form.nombre = '';
@@ -203,6 +230,7 @@ watch(
                 form.telefono_codigo = defaultCode;
                 form.telefono_fijo = '';
                 form.direccion = '';
+                form.naturaleza_juridica = '';
             }
         }
     }
@@ -224,6 +252,7 @@ const guardar = async () => {
             telefono_codigo: form.telefono_codigo || defaultCode,
             telefono_fijo: form.telefono_fijo ? form.telefono_fijo.trim() : null,
             direccion: form.direccion ? form.direccion.trim() : null,
+            naturaleza_juridica: form.naturaleza_juridica || null,
             tipo_cliente_id: 1,
             cliente_id: null
         };

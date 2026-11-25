@@ -32,7 +32,15 @@ class ServicioSeeder extends Seeder
         ];
 
         foreach ($servicios as $servicio) {
-            Servicio::updateOrCreate(['codigo' => $servicio['codigo']], $servicio);
+            $record = Servicio::where('codigo', $servicio['codigo'])
+                ->orWhere('nombre', $servicio['nombre'])
+                ->first();
+
+            if ($record) {
+                $record->update($servicio);
+            } else {
+                Servicio::create($servicio);
+            }
         }
     }
 }

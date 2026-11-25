@@ -42,6 +42,7 @@ Route::prefix('/v1/auth')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     // Clientes
+    Route::get('/cliente/naturalezas-juridicas', [ClienteController::class, 'naturalezasJuridicas']);
     Route::get('/cliente/instituciones', [ClienteController::class, 'clienteInstituciones']);
     Route::get('/cliente/contactos', [ClienteController::class, 'clienteContactos']);
     Route::get('/cliente/instituciones/{id}/contactos', [ClienteController::class, 'clienteInstitucionesContactos']);

@@ -123,10 +123,12 @@ class ServicioController extends Controller
             ->where('c.vencido', false)
             ->where('cs.estado', true)
             ->where(function ($q) {
-                // Condición de ocupación oficial: reserva confirmada O pago verificado O paso >= 2
+                // Condición de ocupación oficial: Reserva confirmada O Pago verificado del 20% o superior
                 $q->where('r.estado', 'confirmada')
-                  ->orWhere('p.estado', 'verificado')
-                  ->orWhere('c.paso', '>=', 2);
+                  ->orWhere(function ($sub) {
+                      $sub->where('p.estado', 'verificado')
+                          ->whereRaw('c.monto_total_pagado >= (c.monto_total * 0.20)');
+                  });
             })
             ->where(function ($q) use ($ventanaIni, $ventanaFin) {
                 // Solapamiento en PostgreSQL con fecha_ini - 1 día y fecha_fin + 1 día

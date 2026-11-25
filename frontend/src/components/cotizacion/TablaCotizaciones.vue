@@ -129,14 +129,17 @@ const getEspaciosTexto = (data) => {
                 </template>
             </Column>
 
-            <!-- Tipo de Evento -->
-            <Column field="evento.descripcion" header="TIPO DE EVENTO" style="min-width: 11rem">
+            <!-- Evento -->
+            <Column header="EVENTO" style="min-width: 13rem">
                 <template #body="{ data }">
-                    <span
-                        class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700"
-                    >
-                        {{ data.evento?.descripcion || 'Evento General' }}
-                    </span>
+                    <div class="flex flex-col">
+                        <span class="text-xs font-bold text-surface-900 dark:text-surface-100 truncate max-w-[14rem]" :title="data.nombre_evento || data.descripcion">
+                            {{ data.nombre_evento || data.descripcion || 'Sin nombre' }}
+                        </span>
+                        <span class="text-[11px] text-surface-500 font-medium">
+                            {{ data.evento?.descripcion || 'Evento General' }}
+                        </span>
+                    </div>
                 </template>
             </Column>
 

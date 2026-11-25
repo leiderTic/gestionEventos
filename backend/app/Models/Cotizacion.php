@@ -14,6 +14,7 @@ class Cotizacion extends Model
         "codigo",
         "correlativo",
         "descripcion",
+        "nombre_evento",
         "fecha_ini",
         "fecha_fin",
         "paso",

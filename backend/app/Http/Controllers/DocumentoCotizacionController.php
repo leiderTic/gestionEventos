@@ -134,7 +134,7 @@ class DocumentoCotizacionController extends Controller
             'cotizacion' => [
                 'id' => $cotizacion->id,
                 'codigo' => $cotizacion->codigo,
-                'evento_nombre' => $cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : 'EVENTO'),
+                'evento_nombre' => $cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : 'EVENTO')),
             ],
             'valores_defecto' => [
                 'fecha' => $docExistente ? $docExistente->fecha->format('Y-m-d') : Carbon::today()->format('Y-m-d'),
@@ -155,7 +155,7 @@ class DocumentoCotizacionController extends Controller
                 'fecha_montaje_texto' => $snapshot['fecha_montaje_texto'] ?? $fechaMontajeTexto,
                 'fecha_desmontaje_texto' => $snapshot['fecha_desmontaje_texto'] ?? $fechaDesmontajeTexto,
                 'espacios_texto' => $espacios,
-                'evento_nombre' => $snapshot['evento_nombre'] ?? ($cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : 'EVENTO')),
+                'evento_nombre' => $snapshot['evento_nombre'] ?? ($cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : 'EVENTO'))),
                 'prefijo_cite' => $prefijoCite,
             ],
             'documento_guardado' => $docExistente ? [
@@ -237,7 +237,7 @@ class DocumentoCotizacionController extends Controller
         }
 
         $qrTitulo = self::TIPOS_DOCUMENTO[$codigoTipo]['qr_titulo'] ?? 'RESPUESTA COTIZACION';
-        $eventoNom = $request->input('evento_nombre') ?: ($cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : 'EVENTO'));
+        $eventoNom = $request->input('evento_nombre') ?: ($cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : 'EVENTO')));
         $qrTexto = "DOC: {$qrTitulo}\nCITE: {$prefijoCite} {$cite}/{$anio}\nEVENTO: {$eventoNom}\nFECHA: {$fechaFormateada}";
         $qrBase64 = base64_encode(QrCode::format('svg')->size(120)->generate($qrTexto));
 
@@ -251,7 +251,7 @@ class DocumentoCotizacionController extends Controller
             'del_texto' => $delTexto,
             'destinatario_nombre' => $request->input('destinatario_nombre'),
             'destinatario_cargo_institucion' => $request->input('destinatario_cargo_institucion'),
-            'evento_nombre' => $request->input('evento_nombre', $cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : '')),
+            'evento_nombre' => $request->input('evento_nombre', $cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : ''))),
             'fecha_evento_ini' => $fechaIniObj->format('Y-m-d'),
             'fecha_evento_fin' => $fechaFinObj->format('Y-m-d'),
             'fecha_montaje' => $fechaMontajeObj->format('Y-m-d'),

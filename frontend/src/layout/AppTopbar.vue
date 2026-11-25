@@ -2,18 +2,24 @@
 import { useLayout } from "@/layout/composables/layout";
 import logoCfchm from "@/assets/logo-cfchm.png";
 import AppNotificaciones from "@/components/layout/AppNotificaciones.vue";
+import AppConfigurator from "./AppConfigurator.vue";
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 
-const { toggleMenu } = useLayout();
+const { toggleMenu, toggleDarkMode, isDarkTheme } = useLayout();
 const router = useRouter();
 const authStore = useAuthStore();
 const op = ref();
+const configPopover = ref();
+
+const toggleConfigPopover = (event) => {
+    configPopover.value?.toggle(event);
+};
 
 const userInitials = computed(() => {
     if (authStore.user?.alias) return authStore.user.alias.toUpperCase();
-    if (!authStore.user?.name) return 'U';
+    if (!authStore.user?.name) return "U";
     const parts = authStore.user.name.trim().split(/\s+/);
     if (parts.length >= 2) {
         return (parts[0][0] + parts[1][0]).toUpperCase();
@@ -49,10 +55,20 @@ const onLogout = () => {
 
         <!-- Acciones del Topbar a la derecha -->
         <div class="layout-topbar-actions flex items-center gap-2">
-            <!-- 1. Campana de Notificaciones y Aprobaciones Pendientes -->
+            <!-- 1. Interruptor Modo Claro / Modo Oscuro Rápido (1 clic ejecutivo) -->
+            <button
+                type="button"
+                class="layout-topbar-action"
+                @click="toggleDarkMode"
+                :title="isDarkTheme ? 'Cambiar a Modo Claro' : 'Cambiar a Modo Oscuro'"
+            >
+                <i :class="['pi text-base transition-transform', isDarkTheme ? 'pi-moon text-indigo-400 rotate-12' : 'pi-sun text-amber-500 hover:rotate-45']"></i>
+            </button>
+
+            <!-- 2. Campana de Notificaciones y Aprobaciones Pendientes -->
             <AppNotificaciones />
 
-            <!-- 2. Botón de Usuario Ejecutivo (Icono/Avatar + Nombre a su lado) -->
+            <!-- 3. Botón de Usuario Ejecutivo (Icono/Avatar + Nombre a su lado) -->
             <button
                 type="button"
                 class="flex items-center gap-2.5 p-1 sm:px-3 sm:py-1.5 rounded-full hover:bg-surface-100 dark:hover:bg-surface-800 transition-all cursor-pointer border border-surface-200 dark:border-surface-700/80 select-none group shadow-2xs"
@@ -105,6 +121,27 @@ const onLogout = () => {
                             </span>
                             <span v-if="!authStore.roles || authStore.roles.length === 0" class="text-xs text-muted-color italic">Sin rol</span>
                         </div>
+                    </div>
+
+                    <!-- Personalización de Tema y Paleta (Exclusivo Administrador) -->
+                    <div v-if="authStore.isAdmin" class="border-t border-surface-200 dark:border-surface-700 pt-3">
+                        <button
+                            type="button"
+                            @click="toggleConfigPopover"
+                            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition-all bg-primary/10 hover:bg-primary/20 text-primary dark:text-primary-400 cursor-pointer border border-primary/20 shadow-2xs"
+                            title="Personalización de Tema (Exclusivo Administrador)"
+                        >
+                            <span class="flex items-center gap-2">
+                                <i class="pi pi-palette text-sm"></i>
+                                <span>Paleta y Tema</span>
+                            </span>
+                            <span class="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/20 text-primary dark:text-primary-300">
+                                Admin
+                            </span>
+                        </button>
+                        <Popover ref="configPopover" class="!p-0 !border-none !shadow-2xl">
+                            <AppConfigurator />
+                        </Popover>
                     </div>
 
                     <div class="flex border-t border-surface-200 dark:border-surface-700 pt-3 gap-2">

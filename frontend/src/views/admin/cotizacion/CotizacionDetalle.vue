@@ -13,21 +13,26 @@
                 />
             </router-link>
 
-            <!-- Acceso rápido a datos completos -->
+            <!-- Acceso al Flujo de Aprobación Completo (14 Pasos) -->
             <Button
-                label="Ficha de Expediente"
-                icon="pi pi-info-circle"
-                text
+                severity="primary"
+                outlined
                 size="small"
-                severity="secondary"
-                class="!text-xs"
+                class="!text-xs font-bold shadow-2xs hover:shadow-xs transition-all cursor-pointer"
                 @click="drawerVisible = true"
-            />
+                title="Abrir Flujo de Aprobación Institucional"
+            >
+                <div class="flex items-center gap-2">
+                    <i class="pi pi-list-check text-xs text-primary" />
+                    <span>Flujo de Aprobación</span>
+                    <span class="bg-primary/10 text-primary text-[10px] font-black px-1.5 py-0.5 rounded-full border border-primary/20">
+                        Etapa {{ cotizacion.paso || 1 }}/14
+                    </span>
+                </div>
+            </Button>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <!-- COLUMNA IZQUIERDA: Contenido Principal del Expediente -->
-            <div class="lg:col-span-9 space-y-6">
+        <div class="w-full space-y-6">
                 <!-- TARJETA PRINCIPAL DEL EXPEDIENTE -->
                 <div class="bg-surface-0 dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 shadow-xs p-6 md:p-7 relative">
                     <!-- ENCABEZADO INSTITUCIONAL -->
@@ -118,15 +123,21 @@
                                     class="font-semibold"
                                     @click="abrirModalEdicion"
                                 />
-                                <Button
+                                <span
                                     v-if="puedeConfirmarReserva"
-                                    label="Confirmar Reserva / Anticipo"
-                                    icon="pi pi-check-circle"
-                                    size="small"
-                                    severity="primary"
-                                    class="font-bold shadow-xs"
-                                    @click="abrirModalReserva"
-                                />
+                                    v-tooltip.bottom="tooltipConfirmarReserva"
+                                    class="inline-block"
+                                >
+                                    <Button
+                                        label="Confirmar Reserva / Anticipo"
+                                        icon="pi pi-check-circle"
+                                        size="small"
+                                        severity="primary"
+                                        class="font-bold shadow-xs"
+                                        :disabled="!tieneDocumentosCompletosParaReserva"
+                                        @click="abrirModalReserva"
+                                    />
+                                </span>
                             </template>
 
                             <!-- Acciones para Paso >= 2 (Reserva confirmada en adelante) -->
@@ -200,10 +211,13 @@
 
                         <div class="p-3.5 rounded-lg border border-surface-200 dark:border-surface-800 bg-surface-50/60 dark:bg-surface-800/40">
                             <span class="text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider block mb-1.5">
-                                Glosa / Descripción
+                                Nombre del Evento
                             </span>
-                            <span class="text-sm text-surface-700 dark:text-surface-300 line-clamp-2" :title="cotizacion.descripcion || 'Sin descripción'">
-                                {{ cotizacion.descripcion || 'Sin descripción registrada.' }}
+                            <span class="font-bold text-surface-900 dark:text-surface-0 text-sm block truncate" :title="cotizacion.nombre_evento || cotizacion.descripcion">
+                                {{ cotizacion.nombre_evento || cotizacion.descripcion || 'Sin nombre asignado' }}
+                            </span>
+                            <span v-if="cotizacion.descripcion" class="text-xs text-surface-500 line-clamp-1 mt-0.5" :title="cotizacion.descripcion">
+                                {{ cotizacion.descripcion }}
                             </span>
                         </div>
                     </div>
@@ -214,7 +228,7 @@
                         :docRespuestaArrendamiento="docRespuestaArrendamiento"
                         :docRespuestaServicios="docRespuestaServicios"
                         :canEditar="puedeEditar"
-                        @abrir-documentos-base="showModalDocumentosBase = true"
+                        @abrir-documentos-base="abrirModalDocumentosBase"
                         @abrir-respuesta-arrendamiento="abrirModalDocumento('respuesta-arrendamiento')"
                         @abrir-respuesta-servicios="abrirModalDocumento('respuesta-servicios-adicionales')"
                         @abrir-subir-firmado="abrirModalSubirFirmado"
@@ -397,130 +411,30 @@
                 </div>
             </div>
 
-            <!-- COLUMNA DERECHA: Flujo de Aprobación Institucional (Componente Modular) -->
-            <div class="lg:col-span-3">
-                <DetalleFlujoAprobacion :approvalCards="approvalCards" />
-            </div>
-        </div>
-
-        <!-- Sidebar Drawer Detalles -->
-        <Drawer v-model:visible="drawerVisible" position="right" style="width: 24rem"
+        <!-- Sidebar Drawer: Flujo de Aprobación Institucional (14 Pasos) -->
+        <Drawer v-model:visible="drawerVisible" position="right" style="width: 28rem"
             class="p-0 border-l border-surface-200 dark:border-surface-800"
-            :pt="{ header: { class: 'bg-surface-900 text-surface-0 border-b border-surface-800' }, closeButton: { class: 'text-surface-400 hover:text-surface-0 hover:bg-surface-800', style: 'right: 1.5rem; position: absolute;' } }">
+            :pt="{
+                header: { class: 'bg-surface-900 text-surface-0 border-b border-surface-800 py-3.5 px-5' },
+                content: { class: 'p-0 dark:bg-surface-900 overflow-y-auto' },
+                closeButton: { class: 'text-surface-400 hover:text-surface-0 hover:bg-surface-800', style: 'right: 1.5rem; position: absolute;' }
+            }">
             <template #header>
                 <div class="flex items-center gap-3">
                     <div class="bg-primary/20 text-primary-300 p-2 rounded-lg flex items-center justify-center">
-                        <i class="pi pi-file text-lg"></i>
+                        <i class="pi pi-list-check text-lg"></i>
                     </div>
                     <div>
-                        <h2 class="text-sm font-bold m-0 leading-tight text-surface-0">Expediente Institucional</h2>
+                        <h2 class="text-sm font-bold m-0 leading-tight text-surface-0">Flujo de Aprobación</h2>
                         <span class="text-xs text-surface-400 font-medium">
-                            {{ cotizacion.codigo }}
+                            {{ cotizacion.codigo }} · 14 Etapas Institucionales
                         </span>
                     </div>
                 </div>
             </template>
 
-            <div class="p-6 text-sm dark:bg-surface-900 h-full">
-                <h4
-                    class="font-bold text-surface-500 dark:text-surface-400 text-[10px] mt-2 mb-4 uppercase tracking-widest border-b border-surface-200 dark:border-surface-800 pb-2">
-                    DATOS DE LA COTIZACIÓN
-                </h4>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">ID Cotización</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">{{
-                        cotizacion.codigo
-                        }}</span>
-                </div>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">Cliente</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">{{
-                        getInstitucionNombre()
-                    }}</span>
-                </div>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">NIT</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">{{
-                        getInstitucionNit()
-                    }}</span>
-                </div>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">Contacto</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">{{
-                        getContactoNombre() }}
-                        - {{
-                            getContactoTelefono() }}</span>
-                </div>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">Correo</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">{{
-                        getContactoEmail()
-                    }}</span>
-                </div>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">Tipo de Evento</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">{{
-                        cotizacion.evento?.descripcion
-                    }}</span>
-                </div>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">Fecha Inicio</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">{{
-                        formatDateShort(cotizacion.fecha_ini)
-                        }}</span>
-                </div>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">Fecha Fin</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">{{
-                        formatDateShort(cotizacion.fecha_fin)
-                        }}</span>
-                </div>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-start">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400 pt-0.5">Descripción</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">{{
-                        cotizacion.descripcion
-                        || '-'
-                    }}</span>
-                </div>
-
-                <h4
-                    class="font-bold text-surface-500 dark:text-surface-400 text-[10px] mt-8 mb-4 uppercase tracking-widest border-b border-surface-200 dark:border-surface-800 pb-2">
-                    ESPACIOS COTIZADOS
-                </h4>
-                <div v-for="t in cotizacion.tarifas" :key="t.id"
-                    class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-8 font-bold text-surface-900 dark:text-surface-0 truncate">{{
-                        t.espacio?.nombre
-                    }}</span>
-                    <span
-                        class="col-span-4 text-surface-400 dark:text-surface-500 text-right uppercase text-[10px] truncate">{{
-                            t.evento?.descripcion
-                            || t.tipo_tarifa?.nombre || 'Tarifa' }}</span>
-                </div>
-
-                <h4
-                    class="font-bold text-surface-500 dark:text-surface-400 text-[10px] mt-8 mb-4 uppercase tracking-widest border-b border-surface-200 dark:border-surface-800 pb-2">
-                    EJECUTIVO ASIGNADO
-                </h4>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">Nombre</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">{{
-                        cotizacion.user?.name
-                        || 'Sistema'
-                    }}</span>
-                </div>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">Cargo</span>
-                    <span
-                        class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0 truncate">Responsable
-                        Planificación...</span>
-                </div>
-                <div class="grid grid-cols-12 border-b border-surface-100 dark:border-surface-800 py-3 items-center">
-                    <span class="col-span-4 text-surface-500 dark:text-surface-400">Monto Cotizado</span>
-                    <span class="col-span-8 font-bold text-right text-surface-900 dark:text-surface-0">Bs {{
-                        formatCurrency(cotizacion.monto_total)
-                    }}</span>
-                </div>
+            <div class="p-4 sm:p-5">
+                <DetalleFlujoAprobacion :approvalCards="approvalCards" :inDrawer="true" />
             </div>
         </Drawer>
     </div>
@@ -592,8 +506,12 @@
                             :disabled="editandoTipoEvento" />
                     </div>
                     <div class="flex flex-col gap-2">
-                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Descripción</label>
-                        <InputText v-model="formEdit.descripcion" placeholder="Descripción del evento" class="w-full" />
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Nombre del Evento *</label>
+                        <InputText v-model="formEdit.nombre_evento" placeholder="Ej. Feria Internacional del Libro 2026" class="w-full" maxlength="150" />
+                    </div>
+                    <div class="flex flex-col gap-2 md:col-span-2">
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Descripción / Observaciones Técnicas</label>
+                        <InputText v-model="formEdit.descripcion" placeholder="Notas de montaje, requerimientos..." class="w-full" maxlength="1000" />
                     </div>
                     <div class="flex flex-col gap-2">
                         <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Fecha Inicio</label>
@@ -1437,6 +1355,7 @@
     <!-- MODALES MODULARES DE DOCUMENTOS E IMPRESIÓN EN PÁGINA -->
     <ModalDocumentosBase
         v-model:visible="showModalDocumentosBase"
+        :tipo="tipoDocumentoBase"
         :cotizacion="cotizacion"
         @saved="onDocumentosBaseGuardados"
     />
@@ -1507,6 +1426,44 @@ const puedeEditar = computed(() => {
 const puedeConfirmarReserva = computed(() => {
     if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
     return authStore.can('reservas.confirmar') && (cotizacion.value?.paso < 2);
+});
+
+// Documentos obligatorios para habilitar el botón de Confirmar Reserva
+const documentosPendientesParaReserva = computed(() => {
+    if (!cotizacion.value) return [];
+    const faltantes = [];
+
+    // 1. Documentos base del expediente
+    if (!cotizacion.value.solicitud_arrendamiento_path) {
+        faltantes.push('Solicitud de Arrendamiento');
+    }
+    if (!cotizacion.value.verificacion_habilitacion_path) {
+        faltantes.push('Verificación de Habilitación');
+    }
+
+    // 2. Respuesta a Solicitud de Arrendamiento firmada
+    if (!docRespuestaArrendamiento.value || !docRespuestaArrendamiento.value.pdf_firmado_path) {
+        faltantes.push('Respuesta Arrendamiento (PDF firmado)');
+    }
+
+    // 3. Respuesta a Solicitud de Servicios Adicionales firmada (si tiene servicios)
+    const tieneServicios = Array.isArray(cotizacion.value.servicios) && cotizacion.value.servicios.length > 0;
+    if (tieneServicios && (!docRespuestaServicios.value || !docRespuestaServicios.value.pdf_firmado_path)) {
+        faltantes.push('Respuesta Servicios (PDF firmado)');
+    }
+
+    return faltantes;
+});
+
+const tieneDocumentosCompletosParaReserva = computed(() => {
+    return documentosPendientesParaReserva.value.length === 0;
+});
+
+const tooltipConfirmarReserva = computed(() => {
+    if (tieneDocumentosCompletosParaReserva.value) {
+        return 'Habilitado: Registrar comprobante del 20% y confirmar reserva';
+    }
+    return `Debe subir primero: ${documentosPendientesParaReserva.value.join(', ')}`;
 });
 
 const puedeSubirActa = computed(() => {
@@ -1583,6 +1540,12 @@ const pdfUrl = ref(null);
 // ESTADO PARA MODALES DE DOCUMENTOS (PASO 1) Y VISOR PDF
 // ============================================================================
 const showModalDocumentosBase = ref(false);
+const tipoDocumentoBase = ref('todos');
+
+const abrirModalDocumentosBase = (tipo = 'todos') => {
+    tipoDocumentoBase.value = tipo || 'todos';
+    showModalDocumentosBase.value = true;
+};
 const showModalRespuestaArrendamiento = ref(false);
 const tipoDocumentoActivo = ref('respuesta-arrendamiento');
 const showModalSubirFirmado = ref(false);
@@ -1688,22 +1651,12 @@ const loadCatalogosReserva = async () => {
 const abrirModalReserva = () => {
     if (!cotizacion.value) return;
 
-    // Validar que los documentos de respuesta requeridos hayan sido generados y sus PDFs firmados hayan sido subidos
-    const faltantes = [];
-    if (!docRespuestaArrendamiento.value || !docRespuestaArrendamiento.value.pdf_firmado_path) {
-        faltantes.push('Respuesta a Solicitud por Arrendamiento (PDF firmado)');
-    }
-
-    const tieneServicios = Array.isArray(cotizacion.value.servicios) && cotizacion.value.servicios.length > 0;
-    if (tieneServicios && (!docRespuestaServicios.value || !docRespuestaServicios.value.pdf_firmado_path)) {
-        faltantes.push('Respuesta a Solicitud de Servicios Adicionales (PDF firmado)');
-    }
-
-    if (faltantes.length > 0) {
+    // Validar que todos los documentos requeridos hayan sido subidos antes de abrir el modal de reserva
+    if (!tieneDocumentosCompletosParaReserva.value) {
         toast.add({
             severity: 'warn',
             summary: 'Requisitos Pendientes para Confirmar Reserva',
-            detail: `Antes de confirmar la reserva debe generar, hacer firmar y subir en el sistema: ${faltantes.join(' y ')}.`,
+            detail: `Debe subir primero en el expediente: ${documentosPendientesParaReserva.value.join(', ')}.`,
             life: 6000
         });
         return;
@@ -1741,6 +1694,20 @@ const onFileSelect = (event, field) => {
 
 const confirmarReserva = async () => {
     submittedReserva.value = true;
+
+    // Validar que existan los documentos base obligatorios
+    if (!cotizacion.value.solicitud_arrendamiento_path || !cotizacion.value.verificacion_habilitacion_path) {
+        toast.add({
+            severity: "error",
+            summary: "Documentos Base Pendientes",
+            detail: "Debe adjuntar la Solicitud de Arrendamiento y la Verificación de Habilitación antes de confirmar la reserva.",
+            life: 6000
+        });
+        showModalReserva.value = false;
+        tipoDocumentoBase.value = 'todos';
+        showModalDocumentosBase.value = true;
+        return;
+    }
 
     // Validaciones básicas requeridas por reglamento
     if (!formReserva.tipo_respaldo_id || !formReserva.archivo_respaldo ||
@@ -1885,6 +1852,7 @@ const fechaLimitePago = computed(() => {
 const formEdit = reactive({
     codigo: '',
     tipo_evento_id: null,
+    nombre_evento: '',
     descripcion: '',
     fecha_ini: null,
     fecha_fin: null,
@@ -2350,6 +2318,7 @@ const abrirModalEdicion = async () => {
     // Preparar formEdit desde los datos actuales
     formEdit.codigo = cotizacion.value.codigo || `COT-${String(cotizacion.value.id).padStart(3, '0')}`;
     formEdit.tipo_evento_id = cotizacion.value.evento?.id || cotizacion.value.evento_id;
+    formEdit.nombre_evento = cotizacion.value.nombre_evento || cotizacion.value.descripcion || '';
     formEdit.descripcion = cotizacion.value.descripcion || '';
     formEdit.fecha_ini = cotizacion.value.fecha_ini ? new Date(cotizacion.value.fecha_ini) : null;
     formEdit.fecha_fin = cotizacion.value.fecha_fin ? new Date(cotizacion.value.fecha_fin) : null;
@@ -2657,6 +2626,7 @@ const guardarVersionEditada = async () => {
 
         // Construir payload para actualización
         const payload = {
+            nombre_evento: formEdit.nombre_evento,
             descripcion: formEdit.descripcion,
             fecha_ini: formatFechaYMD(formEdit.fecha_ini),
             fecha_fin: formatFechaYMD(formEdit.fecha_fin),

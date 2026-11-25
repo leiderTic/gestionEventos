@@ -53,67 +53,67 @@ class DataSeeder extends Seeder
             [
                 'id' => 'SPO', 'nombre' => 'Salón Potosí', 'bloque' => 'ROJO', 'tipo' => 'Salón', 
                 'm2' => 2013, 'aforo' => 0, 'incluye' => 'Oficina organizador, depósito y 2 baterías de baños',
-                'precios' => [10000, 11800, 9800, 11600, 9400, 10200, 10000, 12000]
+                'precios' => [12400, 14600, 12100, 14300, 11600, 12600, 12400, 14800]
             ],
             [
                 'id' => 'SCH', 'nombre' => 'Salón Chuquisaca', 'bloque' => 'ROJO', 'tipo' => 'Salón', 
                 'm2' => 2425, 'aforo' => 0, 'incluye' => 'Batería de baños y acceso a depósito compartido',
-                'precios' => [8000, 9400, 7900, 9100, 7200, 7800, 8200, 9600]
+                'precios' => [12700, 15000, 12500, 14800, 11900, 13000, 12700, 15200]
             ],
             [
                 'id' => 'SLP', 'nombre' => 'Salón La Paz', 'bloque' => 'AMARILLO', 'tipo' => 'Salón', 
                 'm2' => 2405, 'aforo' => 0, 'incluye' => 'Batería de baños integrada',
-                'precios' => [6400, 7700, 6200, 7400, 5800, 6400, 6500, 7800]
+                'precios' => [13600, 16000, 13300, 15700, 12700, 13800, 13600, 16200]
             ],
             [
                 'id' => 'SCO', 'nombre' => 'Salón Cochabamba', 'bloque' => 'AMARILLO', 'tipo' => 'Salón', 
                 'm2' => 2366, 'aforo' => 0, 'incluye' => 'Acceso a baños del bloque',
-                'precios' => [5600, 6900, 5500, 6700, 5100, 5600, 5700, 6900]
+                'precios' => [12400, 14500, 12000, 14300, 11600, 12600, 12400, 14800]
             ],
             [
                 'id' => 'SCR', 'nombre' => 'Salón Santa Cruz', 'bloque' => 'VERDE', 'tipo' => 'Salón', 
                 'm2' => 1671, 'aforo' => 0, 'incluye' => 'Baños compartidos bloque verde',
-                'precios' => [4800, 6100, 4600, 5800, 4200, 4800, 4900, 6000]
+                'precios' => [8500, 10000, 8300, 9700, 7900, 8600, 8500, 10100]
             ],
             [
                 'id' => 'PIN', 'nombre' => 'Plaza Integración', 'bloque' => 'AMARILLO', 'tipo' => 'Plaza', 
                 'm2' => 1409, 'aforo' => 0, 'incluye' => 'Área de maniobra, acceso vehicular y servicios básicos',
-                'precios' => [16000, 19000, 14000, 17000, 12000, 13000, 14000, 17000]
+                'precios' => [3100, 3700, 3000, 3600, 2900, 3100, 1900, 3700]
             ],
             [
                 'id' => 'PEN', 'nombre' => 'Plaza Encuentro', 'bloque' => 'AMARILLO', 'tipo' => 'Plaza', 
                 'm2' => 1105, 'aforo' => 0, 'incluye' => 'Área techada parcial, acceso vehicular',
-                'precios' => [13500, 16000, 12000, 14500, 10500, 11500, 12000, 14500]
+                'precios' => [2600, 3100, 2600, 3500, 2400, 2700, 2600, 3100]
             ],
             [
                 'id' => 'SPDM', 'nombre' => 'Salón Pedro Domingo Murillo', 'bloque' => 'VERDE', 'tipo' => 'Salón', 
                 'm2' => 439, 'aforo' => 250, 'incluye' => 'Baños propios y acceso independiente',
-                'precios' => [4800, 5800, 4500, 5500, 4200, 4700, 4500, 5500]
+                'precios' => [4700, 5500, 4700, 5500, 2400, 2500, 4700, 5600]
             ],
             [
                 'id' => 'AIL', 'nombre' => 'Teatro Auditorio Illimani', 'bloque' => 'VERDE', 'tipo' => 'Teatro', 
                 'm2' => 1218, 'aforo' => 800, 'incluye' => 'Equipo de sonido básico, proyector, camerinos y baños',
-                'precios' => [6400, 7800, 6000, 7200, 5800, 6400, 6400, 7600]
+                'precios' => [8500, 9900, 8300, 9800, null, null, 8500, 10100]
             ],
             [
                 'id' => 'SBE', 'nombre' => 'Sala Beni', 'bloque' => 'AMARILLO', 'tipo' => 'Sala', 
                 'm2' => 219, 'aforo' => 0, 'incluye' => 'Baños compartidos',
-                'precios' => [3600, 4400, 3400, 4200, 3200, 3500, 3500, 4200]
+                'precios' => [800, 900, 800, 900, null, null, null, null]
             ],
             [
                 'id' => 'SOR', 'nombre' => 'Sala Oruro', 'bloque' => 'AMARILLO', 'tipo' => 'Sala', 
                 'm2' => 467, 'aforo' => 0, 'incluye' => 'Baños compartidos',
-                'precios' => [3200, 4000, 3000, 3800, 2900, 3200, 3200, 3800]
+                'precios' => [2000, 2300, 1900, 2200, null, null, null, null]
             ],
             [
                 'id' => 'SLI', 'nombre' => 'Sala Litoral', 'bloque' => 'AMARILLO', 'tipo' => 'Sala', 
                 'm2' => 372, 'aforo' => 0, 'incluye' => 'Baños compartidos',
-                'precios' => [2800, 3500, 2600, 3300, 2600, 2900, 2800, 3400]
+                'precios' => [1400, 1750, 1400, 1750, null, null, null, null]
             ],
             [
                 'id' => 'STA', 'nombre' => 'Sala Tarija', 'bloque' => 'VERDE', 'tipo' => 'Sala', 
                 'm2' => 315, 'aforo' => 0, 'incluye' => 'Baños compartidos',
-                'precios' => [2500, 3200, 2300, 3000, 2300, 2600, 2500, 3100]
+                'precios' => [1400, 1700, 1400, 1700, 2300, 2600, 2500, 3100]
             ],
         ];
 
@@ -129,24 +129,31 @@ class DataSeeder extends Seeder
                 ]
             );
 
-            // Crear las 4 tarifas (8 precios) basándose en los Eventos creados
+            // Crear las tarifas basándose en los Eventos y precios definidos (omitiendo nulls)
             foreach ($eventosData as $index => $nombreEvento) {
                 $eventoId = $eventos[$nombreEvento];
                 
                 // Baja
-                Tarifa::create([
-                    'evento_id' => $eventoId,
-                    'precio_dia' => $data['precios'][$index * 2],
-                    'temporada_id' => $tempBaja,
-                    'espacio_id' => $espacio->id,
-                ]);
+                $precioBaja = $data['precios'][$index * 2] ?? null;
+                if ($precioBaja !== null) {
+                    Tarifa::create([
+                        'evento_id' => $eventoId,
+                        'precio_dia' => $precioBaja,
+                        'temporada_id' => $tempBaja,
+                        'espacio_id' => $espacio->id,
+                    ]);
+                }
+
                 // Alta
-                Tarifa::create([
-                    'evento_id' => $eventoId,
-                    'precio_dia' => $data['precios'][$index * 2 + 1],
-                    'temporada_id' => $tempAlta,
-                    'espacio_id' => $espacio->id,
-                ]);
+                $precioAlta = $data['precios'][$index * 2 + 1] ?? null;
+                if ($precioAlta !== null) {
+                    Tarifa::create([
+                        'evento_id' => $eventoId,
+                        'precio_dia' => $precioAlta,
+                        'temporada_id' => $tempAlta,
+                        'espacio_id' => $espacio->id,
+                    ]);
+                }
             }
         }
     }

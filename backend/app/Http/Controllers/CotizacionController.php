@@ -57,7 +57,8 @@ class CotizacionController extends Controller
         }
 
         $validationRules = [
-            'descripcion' => 'required|string|max:255',
+            'nombre_evento' => 'required|string|max:200',
+            'descripcion' => 'nullable|string|max:1000',
             'fecha_ini' => 'required|date',
             'fecha_fin' => 'required|date|after_or_equal:fecha_ini',
             'evento_id' => 'required|exists:eventos,id',
@@ -139,8 +140,10 @@ class CotizacionController extends Controller
                 ->whereIn('t.espacio_id', $espacioIds)
                 ->where(function ($q) {
                     $q->where('r.estado', 'confirmada')
-                      ->orWhere('p.estado', 'verificado')
-                      ->orWhere('c.paso', '>=', 2);
+                      ->orWhere(function ($sub) {
+                          $sub->where('p.estado', 'verificado')
+                              ->whereRaw('c.monto_total_pagado >= (c.monto_total * 0.20)');
+                      });
                 })
                 ->where(function ($q) use ($ventanaIni, $ventanaFin) {
                     $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
@@ -240,6 +243,7 @@ class CotizacionController extends Controller
             $cotizacion = new Cotizacion([
                 'codigo' => $codigo,
                 'correlativo' => $siguienteCorrelativo,
+                'nombre_evento' => $request->nombre_evento,
                 'descripcion' => $request->descripcion,
                 'fecha_ini' => $request->fecha_ini,
                 'fecha_fin' => $request->fecha_fin,
@@ -259,16 +263,35 @@ class CotizacionController extends Controller
             if ($request->has('clientes')) {
                 $syncData = [];
                 $nuevaInstitucionId = null;
+                $tempIdToRealId = [];
 
-                foreach ($request->clientes as $cliente) {
+                // Ordenar para procesar primero instituciones (tipo_cliente_id = 1) y luego contactos (tipo_cliente_id = 2)
+                $clientesList = is_array($request->clientes) ? $request->clientes : [];
+                usort($clientesList, function ($a, $b) {
+                    $tipoA = ($a['tipo'] ?? '') === 'institucion' ? 1 : 2;
+                    $tipoB = ($b['tipo'] ?? '') === 'institucion' ? 1 : 2;
+                    return $tipoA <=> $tipoB;
+                });
+
+                foreach ($clientesList as $cliente) {
                     $isNew = !empty($cliente['is_new']) || (isset($cliente['id']) && str_starts_with((string)$cliente['id'], 'temp_'));
                     if ($isNew) {
                         $tipoId = ($cliente['tipo'] ?? '') === 'institucion' ? 1 : 2;
                         $correo = !empty($cliente['email']) ? strtolower(trim($cliente['email'])) : (!empty($cliente['correo']) ? strtolower(trim($cliente['correo'])) : null);
                         
                         $padreId = $cliente['cliente_id'] ?? null;
-                        if ($tipoId === 2 && !$padreId && $nuevaInstitucionId) {
+                        // Si el padreId es un ID temporal de frontend (ej: temp_1795566023788), resolverlo al ID real creado
+                        if ($padreId && isset($tempIdToRealId[$padreId])) {
+                            $padreId = $tempIdToRealId[$padreId];
+                        } elseif ($padreId && is_string($padreId) && str_starts_with($padreId, 'temp_')) {
+                            $padreId = $nuevaInstitucionId ?? null;
+                        } elseif ($tipoId === 2 && !$padreId && $nuevaInstitucionId) {
                             $padreId = $nuevaInstitucionId;
+                        }
+
+                        // Asegurar que cliente_id sea un número entero o null (evitar SyntaxError de bigint en PostgreSQL)
+                        if ($padreId !== null && !is_numeric($padreId)) {
+                            $padreId = null;
                         }
 
                         $nuevoCli = Cliente::create([
@@ -278,9 +301,15 @@ class CotizacionController extends Controller
                             'telefono' => $cliente['telefono'] ?? null,
                             'telefono_codigo' => $cliente['telefono_codigo'] ?? '591',
                             'telefono_fijo' => $cliente['telefono_fijo'] ?? null,
+                            'direccion' => $cliente['direccion'] ?? null,
+                            'naturaleza_juridica' => $cliente['naturaleza_juridica'] ?? null,
                             'tipo_cliente_id' => $tipoId,
-                            'cliente_id' => $padreId
+                            'cliente_id' => $padreId ? (int) $padreId : null
                         ]);
+
+                        if (!empty($cliente['id'])) {
+                            $tempIdToRealId[$cliente['id']] = $nuevoCli->id;
+                        }
 
                         if ($tipoId === 1) {
                             $nuevaInstitucionId = $nuevoCli->id;
@@ -342,7 +371,8 @@ class CotizacionController extends Controller
         $cotizacion = Cotizacion::findOrFail($id);
 
         $request->validate([
-            'descripcion' => 'sometimes|required|string|max:255',
+            'nombre_evento' => 'sometimes|required|string|max:200',
+            'descripcion' => 'nullable|string|max:1000',
             'fecha_ini' => 'sometimes|required|date',
             'fecha_fin' => 'sometimes|required|date|after_or_equal:fecha_ini',
             'evento_id' => 'sometimes|required|exists:eventos,id',
@@ -379,8 +409,10 @@ class CotizacionController extends Controller
                     ->whereIn('t.espacio_id', $espacioIds)
                     ->where(function ($q) {
                         $q->where('r.estado', 'confirmada')
-                          ->orWhere('p.estado', 'verificado')
-                          ->orWhere('c.paso', '>=', 2);
+                          ->orWhere(function ($sub) {
+                              $sub->where('p.estado', 'verificado')
+                                  ->whereRaw('c.monto_total_pagado >= (c.monto_total * 0.20)');
+                          });
                     })
                     ->where(function ($q) use ($ventanaIni, $ventanaFin) {
                         $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
@@ -404,7 +436,7 @@ class CotizacionController extends Controller
             // Guardamos los cambios realizados (opcionalmente)
             $oldData = $cotizacion->toArray();
             
-            $cotizacion->update($request->only(['descripcion', 'fecha_ini', 'fecha_fin', 'paso', 'vencido', 'evento_id']));
+            $cotizacion->update($request->only(['nombre_evento', 'descripcion', 'fecha_ini', 'fecha_fin', 'paso', 'vencido', 'evento_id']));
 
             if ($request->has('clientes')) {
                 $syncData = [];
@@ -482,6 +514,7 @@ class CotizacionController extends Controller
             // 1. Hidratar Evento
             $evento = Evento::find($cotizacion['evento_id'] ?? null);
             $cotizacion['tipo_evento_nombre'] = $evento ? $evento->descripcion : 'Evento Desconocido';
+            $cotizacion['nombre_evento'] = $cotizacion['nombre_evento'] ?? ($cotizacion['descripcion'] ?? 'Evento');
             
             // Rango de fechas
             $fIni = isset($cotizacion['fecha_ini']) ? Carbon::parse($cotizacion['fecha_ini'])->translatedFormat('d \d\e F \d\e Y') : date('d \d\e F \d\e Y');
@@ -628,6 +661,7 @@ class CotizacionController extends Controller
             $cotizacion = [
                 'codigo' => $cotModel->codigo,
                 'is_preview' => false,
+                'nombre_evento' => $cotModel->nombre_evento ?: $cotModel->descripcion,
                 'tipo_evento_nombre' => $cotModel->evento ? $cotModel->evento->descripcion : 'Evento Desconocido',
                 'temporada_label' => 'Cotización Oficial',
                 'descripcion' => $cotModel->descripcion,

@@ -181,8 +181,9 @@
                     <div class="meta-sub">{{ $cotizacion['telefono'] ?? '-' }}</div>
                 </td>
                 <td>
-                    <div class="meta-label">Tipo de Evento</div>
-                    <div class="meta-value">{{ $cotizacion['tipo_evento_nombre'] ?? '-' }}</div>
+                    <div class="meta-label">Evento</div>
+                    <div class="meta-value" style="font-weight: bold; color: #0b192c;">{{ $cotizacion['nombre_evento'] ?? ($cotizacion['descripcion'] ?? '-') }}</div>
+                    <div class="meta-sub">{{ $cotizacion['tipo_evento_nombre'] ?? '-' }}</div>
                 </td>
                 <td>
                     <div class="meta-label">Fecha(s)</div>
@@ -271,6 +272,13 @@
             <div class="total-box-label">Total Cotización</div>
             <div class="total-box-value">Bs {{ number_format($cotizacion['total'] ?? 0, 2, ',', '.') }}</div>
         </div>
+
+        @if(!empty($cotizacion['descripcion']))
+        <div style="margin-top: 8px; margin-bottom: 8px; padding: 6px 10px; background-color: #f8fafc; border-left: 3px solid #134b70; border-radius: 4px; font-size: 8pt; color: #334155;">
+            <b style="color: #0b192c;">Observaciones y Requerimientos Técnicos:</b>
+            <div style="margin-top: 2px; white-space: pre-line;">{{ $cotizacion['descripcion'] }}</div>
+        </div>
+        @endif
 
         <div class="legal">
             Es importante coordinar previamente con el personal dependiente del Campo Ferial Chuquiago Marka, la fecha y horario de instalación y adecuación de los ambientes (si corresponde).<br>

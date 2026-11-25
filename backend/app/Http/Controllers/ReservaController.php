@@ -20,6 +20,19 @@ class ReservaController extends Controller
     {
         $cotizacion = Cotizacion::with(['documentos', 'servicios'])->findOrFail($cotizacionId);
 
+        // Validar que los documentos base hayan sido adjuntados
+        if (empty($cotizacion->solicitud_arrendamiento_path)) {
+            return response()->json([
+                'message' => 'Requisito pendiente: Debe adjuntar la Solicitud de Arrendamiento (documento base) antes de confirmar la reserva.'
+            ], 422);
+        }
+
+        if (empty($cotizacion->verificacion_habilitacion_path)) {
+            return response()->json([
+                'message' => 'Requisito pendiente: Debe adjuntar la Verificación de Habilitación (documento base) antes de confirmar la reserva.'
+            ], 422);
+        }
+
         $docArrendamiento = $cotizacion->documentos->firstWhere('codigo_tipo', 'RESPUESTA_ARRENDAMIENTO');
         $docServicios = $cotizacion->documentos->firstWhere('codigo_tipo', 'RESPUESTA_SERVICIOS_ADICIONALES');
 
@@ -174,7 +187,9 @@ class ReservaController extends Controller
                 'nit' => $clientePrincipal ? ($clientePrincipal->ci_nit ?? $clientePrincipal->nit ?? '-') : '-',
                 'contacto_nombre' => $contactoInfo ? $contactoInfo->nombre : ($clientePrincipal ? $clientePrincipal->nombre : '-'),
                 'telefono' => $tel ?: '-',
+                'nombre_evento' => $cotModel->nombre_evento ?: ($cotModel->descripcion ?: 'Sin especificar'),
                 'tipo_evento' => $cotModel->evento ? $cotModel->evento->descripcion : 'Evento Corporativo',
+                'descripcion' => $cotModel->descripcion,
                 'fechas_evento' => $fechasEvento,
                 'espacios' => $espaciosNombres ?: 'Espacios según cotización',
                 'anticipo_monto' => $montoAnticipoPagado,

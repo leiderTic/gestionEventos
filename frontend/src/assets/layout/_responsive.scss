@@ -41,7 +41,7 @@
 
         &.layout-static {
             .layout-main-container {
-                margin-left: 22rem;
+                margin-left: 18.5rem;
             }
 
             &.layout-static-inactive {
@@ -75,6 +75,7 @@
         }
 
         .layout-sidebar {
+            width: 17rem;
             transform: translateX(-100%);
             left: 0;
             top: 0;
