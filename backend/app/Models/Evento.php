@@ -14,6 +14,11 @@ class Evento extends Model
 
     protected $fillable = [
         'descripcion',
+        'plazo_formalizacion_dias',
+    ];
+
+    protected $casts = [
+        'plazo_formalizacion_dias' => 'integer',
     ];
 
     public function cotizaciones()

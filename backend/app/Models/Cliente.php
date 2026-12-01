@@ -30,9 +30,32 @@ class Cliente extends Model
         'telefono_fijo',
         'direccion',
         'naturaleza_juridica',
+        'naturaleza_juridica_id',
         'tipo_cliente_id',
         'cliente_id',
     ];
+
+    public function naturalezaJuridicaCatalogo()
+    {
+        return $this->belongsTo(NaturalezaJuridica::class, 'naturaleza_juridica_id');
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Cliente $cliente) {
+            if ($cliente->naturaleza_juridica_id && empty($cliente->naturaleza_juridica)) {
+                $nat = NaturalezaJuridica::find($cliente->naturaleza_juridica_id);
+                if ($nat) {
+                    $cliente->naturaleza_juridica = $nat->nombre;
+                }
+            } elseif (!empty($cliente->naturaleza_juridica) && empty($cliente->naturaleza_juridica_id)) {
+                $nat = NaturalezaJuridica::where('nombre', $cliente->naturaleza_juridica)->first();
+                if ($nat) {
+                    $cliente->naturaleza_juridica_id = $nat->id;
+                }
+            }
+        });
+    }
 
     public function tipoCliente()
     {

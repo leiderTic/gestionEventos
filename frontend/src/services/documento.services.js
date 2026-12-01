@@ -2,6 +2,20 @@ import { Api } from './ApiService';
 
 export default {
     /**
+     * Obtiene datos prellenados de la cotización y plantilla para el Formulario de Verificación de Habilitación
+     */
+    getFormularioVerificacion: (cotizacionId) => {
+        return Api().get(`cotizaciones/${cotizacionId}/verificacion-habilitacion/formulario`);
+    },
+
+    /**
+     * Guarda el Formulario de Verificación de Habilitación en verificaciones_habilitacion y cotizacion_documentos
+     */
+    guardarVerificacion: (cotizacionId, datos) => {
+        return Api().post(`cotizaciones/${cotizacionId}/verificacion-habilitacion`, datos);
+    },
+
+    /**
      * Sube o actualiza los documentos base en PDF (Solicitud de Arrendamiento y Verificación de Habilitación)
      */
     subirDocumentosBase: (cotizacionId, formData) => {

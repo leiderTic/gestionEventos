@@ -225,10 +225,12 @@
                     <!-- DOCUMENTOS BASE Y NOTAS INSTITUCIONALES (PASO 1) -->
                     <SeccionDocumentosPaso1
                         :cotizacion="cotizacion"
+                        :docVerificacionHabilitacion="docVerificacionHabilitacion"
                         :docRespuestaArrendamiento="docRespuestaArrendamiento"
                         :docRespuestaServicios="docRespuestaServicios"
                         :canEditar="puedeEditar"
                         @abrir-documentos-base="abrirModalDocumentosBase"
+                        @abrir-verificacion-habilitacion="abrirModalVerificacion"
                         @abrir-respuesta-arrendamiento="abrirModalDocumento('respuesta-arrendamiento')"
                         @abrir-respuesta-servicios="abrirModalDocumento('respuesta-servicios-adicionales')"
                         @abrir-subir-firmado="abrirModalSubirFirmado"
@@ -627,7 +629,7 @@
                                 <span v-if="espacio.aforo"> &bull; {{ espacio.aforo }} pax</span>
                             </div>
                             <div class="font-bold text-primary text-sm">
-                                Bs {{ getSpaceMinPriceEdit(espacio.id) }}/día
+                                Bs {{ getSpaceMinPriceEdit(espacio.id).toLocaleString() }}/día
                             </div>
                         </div>
 
@@ -1360,7 +1362,13 @@
         @saved="onDocumentosBaseGuardados"
     />
 
-    <ModalRespuestaArrendamiento
+    <ModalVerificacionHabilitacion
+            v-model:visible="showModalVerificacion"
+            :cotizacion="cotizacion"
+            @saved="fetchCotizacion"
+        />
+
+        <ModalRespuestaArrendamiento
         v-model:visible="showModalRespuestaArrendamiento"
         :cotizacion="cotizacion"
         :tipoDocumento="tipoDocumentoActivo"
@@ -1407,6 +1415,7 @@ import crmServices from '@/services/crm.services';
 import { obtenerEstadoPaso } from '@/utils/cotizacionProcesos';
 import ModalDocumentosBase from '@/components/cotizacion/ModalDocumentosBase.vue';
 import ModalRespuestaArrendamiento from '@/components/cotizacion/ModalRespuestaArrendamiento.vue';
+import ModalVerificacionHabilitacion from '@/components/cotizacion/ModalVerificacionHabilitacion.vue';
 import ModalSubirDocumentoFirmado from '@/components/cotizacion/ModalSubirDocumentoFirmado.vue';
 import ModalVisorPdf from '@/components/cotizacion/ModalVisorPdf.vue';
 import { useToast } from 'primevue/usetoast';
@@ -1438,7 +1447,11 @@ const documentosPendientesParaReserva = computed(() => {
         faltantes.push('Solicitud de Arrendamiento');
     }
     if (!cotizacion.value.verificacion_habilitacion_path) {
-        faltantes.push('Verificación de Habilitación');
+        faltantes.push('Verificación de Habilitación (PDF)');
+    }
+    const resVerif = cotizacion.value.verificacion_habilitacion?.resultado;
+    if (resVerif && resVerif !== 'HABILITADO') {
+        faltantes.push(`Verificación en estado ${resVerif} (debe ser HABILITADO)`);
     }
 
     // 2. Respuesta a Solicitud de Arrendamiento firmada
@@ -1540,6 +1553,7 @@ const pdfUrl = ref(null);
 // ESTADO PARA MODALES DE DOCUMENTOS (PASO 1) Y VISOR PDF
 // ============================================================================
 const showModalDocumentosBase = ref(false);
+const showModalVerificacion = ref(false);
 const tipoDocumentoBase = ref('todos');
 
 const abrirModalDocumentosBase = (tipo = 'todos') => {
@@ -1577,6 +1591,29 @@ const abrirModalSubirFirmado = ({ tipo, doc }) => {
     showModalSubirFirmado.value = true;
 };
 
+const docVerificacionHabilitacion = computed(() => {
+    if (!cotizacion.value || !cotizacion.value.documentos) return null;
+    return cotizacion.value.documentos.find(d => d.codigo_tipo === 'VERIFICACION_HABILITACION') || null;
+});
+
+const abrirModalVerificacion = () => {
+    const firmado = Boolean(
+        docVerificacionHabilitacion.value?.pdf_firmado_path ||
+        docVerificacionHabilitacion.value?.bloqueado ||
+        cotizacion.value?.verificacion_habilitacion?.bloqueado
+    );
+    if (firmado) {
+        toast.add({
+            severity: 'info',
+            summary: 'Documento Firmado y Bloqueado',
+            detail: 'La Verificación de Habilitación ya cuenta con respaldo firmado y no puede editarse ni reabrirse.',
+            life: 4000
+        });
+        return;
+    }
+    showModalVerificacion.value = true;
+};
+
 const docRespuestaArrendamiento = computed(() => {
     if (!cotizacion.value || !cotizacion.value.documentos) return null;
     return cotizacion.value.documentos.find(d => d.codigo_tipo === 'RESPUESTA_ARRENDAMIENTO') || null;
@@ -1602,6 +1639,7 @@ const onDocumentosBaseGuardados = (data) => {
     }
     if (data?.verificacion_habilitacion_path) {
         cotizacion.value.verificacion_habilitacion_path = data.verificacion_habilitacion_path;
+        fetchCotizacion();
     }
 };
 
@@ -1694,6 +1732,19 @@ const onFileSelect = (event, field) => {
 
 const confirmarReserva = async () => {
     submittedReserva.value = true;
+
+    // Bloquear si el formulario de verificación tiene estado INHABILITADO u OBSERVADO
+    const resVerifActual = cotizacion.value.verificacion_habilitacion?.resultado;
+    if (resVerifActual && resVerifActual !== 'HABILITADO') {
+        toast.add({
+            severity: 'error',
+            summary: `Arrendatario ${resVerifActual}`,
+            detail: `No se puede confirmar la reserva mientras la Verificación de Habilitación figure como ${resVerifActual}.`,
+            life: 6000
+        });
+        showModalReserva.value = false;
+        return;
+    }
 
     // Validar que existan los documentos base obligatorios
     if (!cotizacion.value.solicitud_arrendamiento_path || !cotizacion.value.verificacion_habilitacion_path) {
@@ -2279,10 +2330,16 @@ const getEspacioNombre = (espacioId) => {
     return s?.nombre || 'Espacio';
 };
 
-const getSpaceMinPriceEdit = (espacioId) => {
-    if (!tarifasPorEspacioEdit.value[espacioId]) return 0;
-    const t = tarifasPorEspacioEdit.value[espacioId];
+const getSpaceMinPriceEdit = (espacioOrId) => {
+    const espacioId = typeof espacioOrId === 'object' ? espacioOrId.id : espacioOrId;
+    const espacioObj = typeof espacioOrId === 'object' ? espacioOrId : espaciosDisponibles.value.find(e => Number(e.id) === Number(espacioId));
+    let t = tarifasPorEspacioEdit.value[espacioId] || espacioObj?.tarifas || [];
     if (!t.length) return 0;
+    const eventoId = formEdit.tipo_evento_id;
+    if (eventoId) {
+        const tEvento = t.filter(item => Number(item.evento_id) === Number(eventoId));
+        if (tEvento.length > 0) t = tEvento;
+    }
     return Math.min(...t.map(item => Number(item.precio_dia || 0)));
 };
 

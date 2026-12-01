@@ -9,7 +9,7 @@ import CotizacionDetalle from '@/views/admin/cotizacion/CotizacionDetalle.vue';
 import UsuarioList from '@/views/admin/usuarios/UsuarioList.vue';
 import EspacioList from '@/views/admin/espacios/EspacioList.vue';
 import ServicioList from '@/views/admin/servicios/ServicioList.vue';
-import PlantillaDocumentoList from '@/views/admin/plantillas/PlantillaDocumentoList.vue';
+import PlantillaDocumentoStudio from '@/views/admin/plantillas/PlantillaDocumentoStudio.vue';
 import CalendarioEspacios from '@/views/admin/espacios/CalendarioEspacios.vue';
 import BandejaUaf from '@/views/admin/financiera/BandejaUaf.vue';
 import BandejaLegal from '@/views/admin/juridica/BandejaLegal.vue';
@@ -124,7 +124,7 @@ const routes = [
             {
                 path: 'plantillas-documentos',
                 name: 'plantillasDocumentos',
-                component: PlantillaDocumentoList,
+                component: PlantillaDocumentoStudio,
                 meta: {
                     permission: 'catalogos.gestionar'
                 }

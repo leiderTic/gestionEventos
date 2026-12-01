@@ -18,7 +18,7 @@ class ReservaController extends Controller
      */
     public function confirmarReserva(Request $request, $cotizacionId)
     {
-        $cotizacion = Cotizacion::with(['documentos', 'servicios'])->findOrFail($cotizacionId);
+        $cotizacion = Cotizacion::with(['documentos', 'servicios', 'verificacionHabilitacion'])->findOrFail($cotizacionId);
 
         // Validar que los documentos base hayan sido adjuntados
         if (empty($cotizacion->solicitud_arrendamiento_path)) {
@@ -30,6 +30,13 @@ class ReservaController extends Controller
         if (empty($cotizacion->verificacion_habilitacion_path)) {
             return response()->json([
                 'message' => 'Requisito pendiente: Debe adjuntar la Verificación de Habilitación (documento base) antes de confirmar la reserva.'
+            ], 422);
+        }
+
+        // Bloquear avance a Reserva si la verificación registrada resultó INHABILITADO u OBSERVADO
+        if ($cotizacion->verificacionHabilitacion && in_array($cotizacion->verificacionHabilitacion->resultado, ['INHABILITADO', 'OBSERVADO'], true)) {
+            return response()->json([
+                'message' => "No es posible confirmar la reserva: la Verificación de Habilitación tiene resultado {$cotizacion->verificacionHabilitacion->resultado}. Debe regularizarla y obtener estado HABILITADO."
             ], 422);
         }
 

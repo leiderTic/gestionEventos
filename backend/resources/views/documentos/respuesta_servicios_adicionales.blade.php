@@ -79,64 +79,65 @@
 
 <div class="seccion-inciso" style="margin-bottom: 0;">
     <div style="margin-left: 4px;">
-        <b>a) Para personas naturales:</b>
-        <div class="sub-inciso">
-            i. &nbsp;&nbsp;Cédula de identidad vigente en formato digital.
-        </div>
+        @if(isset($requisitos_filtrados) && !empty($requisitos_filtrados))
+            <b>{{ $requisitos_filtrados['inciso'] ?? 'a)' }} {{ $requisitos_filtrados['titulo'] }}</b>
+            <div class="sub-inciso" style="margin-top: 2px;">
+                @php
+                    $romanos = ['i.', 'ii.', 'iii.', 'iv.', 'v.', 'vi.'];
+                @endphp
+                @foreach($requisitos_filtrados['requisitos'] as $reqIdx => $reqItem)
+                    {{ $romanos[$reqIdx] ?? ($reqIdx + 1) . '.' }} &nbsp;{{ $reqItem }}<br>
+                @endforeach
+            </div>
+        @else
+            <b>a) Para personas naturales:</b>
+            <div class="sub-inciso">
+                i. &nbsp;&nbsp;Cédula de identidad vigente en formato digital.
+            </div>
 
-        <b style="display: block; margin-top: 4px;">b) Para personas naturales o jurídicas dedicadas al comercio:</b>
+            <b style="display: block; margin-top: 4px;">b) Para personas naturales o jurídicas dedicadas al comercio:</b>
+            <div class="sub-inciso" style="margin-top: 0;">
+                i. &nbsp;&nbsp;&nbsp;Copia del Registro de Comercio emitido por el Servicio Plurinacional de Registro de Comercio (SEPREC) vigente.<br>
+                ii. &nbsp;&nbsp;Certificación Electrónica del Número de Identificación Tributaria (NIT).<br>
+                iii. &nbsp;Copia del Testimonio de Poder del representante legal y/o apoderado con facultades expresas para suscribir contratos y/o contraer obligaciones a nombre del mandante.<br>
+                iv. &nbsp;Copia de cédula de identidad del representante legal y/o apoderado en formato digital.
+            </div>
+
+            <b style="display: block; margin-top: 6px;">c) Para representaciones diplomáticas:</b>
+            <div class="sub-inciso">
+                i. &nbsp;&nbsp;&nbsp;Copia Credenciales emitidas por el Ministerio de Relaciones Exteriores del Estado Plurinacional de Bolivia.<br>
+                ii. &nbsp;&nbsp;Certificación Electrónica del Número de Identificación Tributaria (NIT), (cuando corresponda).<br>
+                iii. &nbsp;Copia de documento de identidad del representante diplomático.
+            </div>
+
+            <b style="display: block; margin-top: 6px;">d) Para fundaciones y/o asociaciones:</b>
+            <div class="sub-inciso">
+                i. &nbsp;&nbsp;&nbsp;Copia de Resolución de otorgación de personería jurídica.<br>
+                ii. &nbsp;&nbsp;Certificación Electrónica del Número de Identificación Tributaria (NIT).<br>
+                iii. &nbsp;Copia del Testimonio de Poder del representante legal y/o apoderado con facultades expresas para suscribir contratos y/o contraer obligaciones a nombre del mandante.<br>
+                iv. &nbsp;Copia de cédula de identidad del representante legal y/o apoderado en formato digital.
+            </div>
+
+            <b style="display: block; margin-top: 6px;">e) Para sociedades civiles:</b>
+            <div class="sub-inciso">
+                i. &nbsp;&nbsp;&nbsp;Testimonio de constitución.<br>
+                ii. &nbsp;&nbsp;Certificación Electrónica del Número de Identificación Tributaria (NIT).<br>
+                iii. &nbsp;Copia del Testimonio de Poder del representante legal y/o apoderado con facultades expresas para suscribir contratos y/o contraer obligaciones a nombre del mandante.<br>
+                iv. &nbsp;Copia de cédula de identidad del representante legal y/o apoderado en formato digital.
+            </div>
+
+            <b style="display: block; margin-top: 6px;">f) Para otros solicitantes:</b>
+            <div class="sub-inciso">
+                i. &nbsp;&nbsp;&nbsp;Documento que acredite capacidad jurídica para contraer obligaciones de acuerdo a su naturaleza jurídica.<br>
+                ii. &nbsp;&nbsp;Certificación Electrónica del Número de Identificación Tributaria (NIT).<br>
+                iii. &nbsp;Copia del Testimonio de Poder del representante legal y/o apoderado con facultades expresas para suscribir contratos y/o contraer obligaciones a nombre del mandante.<br>
+                iv. &nbsp;Copia de cédula de identidad del representante legal y/o apoderado en formato digital.
+            </div>
+        @endif
     </div>
 </div>
 
-{{-- PÁGINA 2 --}}
-<div style="page-break-before: always;"></div>
-
-<div class="seccion-inciso" style="margin-top: 0;">
-    <div style="margin-left: 4px;">
-        <div class="sub-inciso" style="margin-top: 0;">
-            i. &nbsp;&nbsp;&nbsp;Copia del Registro de Comercio emitido por el Servicio Plurinacional de Registro de Comercio (SEPREC) vigente.<br>
-            ii. &nbsp;&nbsp;Certificación Electrónica del Número de Identificación Tributaria (NIT).<br>
-            iii. &nbsp;Copia del Testimonio de Poder del representante legal y/o apoderado con facultades expresas para suscribir contratos y/o contraer obligaciones a nombre del mandante.<br>
-            iv. &nbsp;Copia de cédula de identidad del representante legal y/o apoderado en formato digital.
-        </div>
-
-        <b style="display: block; margin-top: 6px;">c) Para representaciones diplomáticas:</b>
-        <div class="sub-inciso">
-            i. &nbsp;&nbsp;&nbsp;Copia Credenciales emitidas por el Ministerio de Relaciones Exteriores del Estado Plurinacional de Bolivia.<br>
-            ii. &nbsp;&nbsp;Certificación Electrónica del Número de Identificación Tributaria (NIT), (cuando corresponda).<br>
-            iii. &nbsp;Copia de documento de identidad del representante diplomático.
-        </div>
-
-        <b style="display: block; margin-top: 6px;">d) Para fundaciones y/o asociaciones:</b>
-        <div class="sub-inciso">
-            i. &nbsp;&nbsp;&nbsp;Copia de Resolución de otorgación de personería jurídica.<br>
-            ii. &nbsp;&nbsp;Certificación Electrónica del Número de Identificación Tributaria (NIT).<br>
-            iii. &nbsp;Copia del Testimonio de Poder del representante legal y/o apoderado con facultades expresas para suscribir contratos y/o contraer obligaciones a nombre del mandante.<br>
-            iv. &nbsp;Copia de cédula de identidad del representante legal y/o apoderado en formato digital.
-        </div>
-
-        <b style="display: block; margin-top: 6px;">e) Para sociedades civiles:</b>
-        <div class="sub-inciso">
-            i. &nbsp;&nbsp;&nbsp;Testimonio de constitución.<br>
-            ii. &nbsp;&nbsp;Certificación Electrónica del Número de Identificación Tributaria (NIT).<br>
-            iii. &nbsp;Copia del Testimonio de Poder del representante legal y/o apoderado con facultades expresas para suscribir contratos y/o contraer obligaciones a nombre del mandante.<br>
-            iv. &nbsp;Copia de cédula de identidad del representante legal y/o apoderado en formato digital.
-        </div>
-
-        <b style="display: block; margin-top: 6px;">f) Para otros solicitantes:</b>
-        <div class="sub-inciso">
-            i. &nbsp;&nbsp;&nbsp;Documento que acredite capacidad jurídica para contraer obligaciones de acuerdo a su naturaleza jurídica.<br>
-            ii. &nbsp;&nbsp;Certificación Electrónica del Número de Identificación Tributaria (NIT).<br>
-            iii. &nbsp;Copia del Testimonio de Poder del representante legal y/o apoderado con facultades expresas para suscribir contratos y/o contraer obligaciones a nombre del mandante.<br>
-            iv. &nbsp;Copia de cédula de identidad del representante legal y/o apoderado en formato digital.
-        </div>
-    </div>
-</div>
-
-{{-- PÁGINA 3 --}}
-<div style="page-break-before: always;"></div>
-
-<p class="text-justify" style="margin-top: 0; margin-bottom: 10px;">
+<p class="text-justify" style="margin-top: 10px; margin-bottom: 8px;">
     Para la coordinación de los aspectos operativos y administrativos relacionados con el desarrollo del evento, se encuentran habilitados los siguientes canales oficiales:
 </p>
 
@@ -149,7 +150,7 @@
     {{ $despedida ?? 'Sin otro particular, reitero a usted las seguridades de mi consideración y estima.' }}
 </p>
 
-<p style="margin-bottom: 35px;">Atentamente,</p>
+<p style="margin-bottom: 60px;">Atentamente,</p>
 
 <div style="margin-top: 20px;">
     <table style="width: 100%; border-collapse: collapse;">

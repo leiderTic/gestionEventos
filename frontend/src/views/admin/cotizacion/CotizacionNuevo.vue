@@ -607,7 +607,7 @@
                                         <span>{{ espacio.aforo ? espacio.aforo + ' pax' : 'aforo libre' }}</span>
                                     </div>
                                     <div class="font-bold text-primary mb-2">
-                                        Bs {{ getSpaceMinPrice(espacio.id).toLocaleString() }}/día
+                                        {{ getSpacePriceLabel(espacio) }}
                                     </div>
 
                                     <p class="text-xs text-muted-color">Incluye: {{ espacio.descripcion }}.</p>
@@ -1921,13 +1921,55 @@ const calculateSubtotal = (espacioId) => {
     return subBaja + subAlta;
 };
 
-// Obtener el precio más bajo "desde" de las tarifas asociadas a un espacio
-const getSpaceMinPrice = (espacioId) => {
-    // Tarifas generales para obtener el precio MINIMO en la visual inicial (Card Grid)
-    const t = tarifas.value.filter(tariff => Number(tariff.espacio_id) === Number(espacioId));
-    if (!t || t.length === 0) return 0;
-    // Buscar la menor
-    return Math.min(...t.map(item => Number(item.precio_dia || 0)));
+// Obtener el precio contextual de la tarifa asociada a un espacio según evento y temporada desde la BD
+const getSpacePriceLabel = (espacioOrId) => {
+    const espacioId = typeof espacioOrId === 'object' ? espacioOrId.id : espacioOrId;
+    const espacioObj = typeof espacioOrId === 'object' ? espacioOrId : espacios.value.find(e => Number(e.id) === Number(espacioId));
+    const eventoId = cotizacion.value.tipo_evento;
+    const sp = cotizacion.value.espacios?.find(e => Number(e.espacio_id) === Number(espacioId));
+
+    // 1. Si el espacio ya está seleccionado, usa los precios de la BD calculados en autoSeleccionarTarifa
+    if (sp) {
+        if (conteoTemporadas.value.alta.count > 0 && conteoTemporadas.value.baja.count === 0 && sp.precio_alta) {
+            return `Bs ${Number(sp.precio_alta).toLocaleString()}/día`;
+        }
+        if (conteoTemporadas.value.baja.count > 0 && conteoTemporadas.value.alta.count === 0 && sp.precio_baja) {
+            return `Bs ${Number(sp.precio_baja).toLocaleString()}/día`;
+        }
+        if (conteoTemporadas.value.alta.count > 0 && conteoTemporadas.value.baja.count > 0 && sp.precio_baja && sp.precio_alta) {
+            return `Bs ${Number(sp.precio_baja).toLocaleString()} (Baja) / ${Number(sp.precio_alta).toLocaleString()} (Alta)`;
+        }
+        if (sp.precio_alta || sp.precio_baja) {
+            return `Bs ${Number(sp.precio_alta || sp.precio_baja).toLocaleString()}/día`;
+        }
+    }
+
+    // 2. Si aún no está seleccionado, tomar las tarifas registradas del espacio en la base de datos (espacio.tarifas)
+    let t = (espacioObj?.tarifas && espacioObj.tarifas.length > 0)
+        ? espacioObj.tarifas
+        : (tarifas.value || []).filter(tariff => Number(tariff.espacio_id) === Number(espacioId));
+
+    if (eventoId) {
+        const tEvento = t.filter(tariff => Number(tariff.evento_id) === Number(eventoId));
+        if (tEvento.length > 0) t = tEvento;
+    }
+    if (!t || t.length === 0) return 'Sin tarifa';
+
+    const tAlta = conteoTemporadas.value.alta.id ? t.find(tariff => Number(tariff.temporada_id) === Number(conteoTemporadas.value.alta.id)) : null;
+    const tBaja = conteoTemporadas.value.baja.id ? t.find(tariff => Number(tariff.temporada_id) === Number(conteoTemporadas.value.baja.id)) : null;
+
+    if (conteoTemporadas.value.alta.count > 0 && conteoTemporadas.value.baja.count === 0 && tAlta) {
+        return `Bs ${Number(tAlta.precio_dia).toLocaleString()}/día`;
+    }
+    if (conteoTemporadas.value.baja.count > 0 && conteoTemporadas.value.alta.count === 0 && tBaja) {
+        return `Bs ${Number(tBaja.precio_dia).toLocaleString()}/día`;
+    }
+    if (conteoTemporadas.value.alta.count > 0 && conteoTemporadas.value.baja.count > 0 && tBaja && tAlta) {
+        return `Bs ${Number(tBaja.precio_dia).toLocaleString()} (Baja) / ${Number(tAlta.precio_dia).toLocaleString()} (Alta)`;
+    }
+
+    const min = Math.min(...t.map(item => Number(item.precio_dia || 0)));
+    return `Bs ${min.toLocaleString()}/día`;
 };
 
 // Determina el color del bloque buscando por ID

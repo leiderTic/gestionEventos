@@ -11,11 +11,17 @@ import ToastService from 'primevue/toastservice';
 import '@/assets/tailwind.css';
 import '@/assets/styles.scss';
 import canDirective from '@/directives/can';
+import trimDirective from '@/directives/trim';
+import { initGlobalTrimOnBlur } from '@/utils/trimInterceptor';
 
 const app = createApp(App);
 const pinia = createPinia();
 
 app.directive('can', canDirective);
+app.directive('trim', trimDirective);
+
+// Auto-trim global en eventos focusout (al presionar TAB o salir de cualquier campo de texto)
+initGlobalTrimOnBlur();
 
 app.use(pinia);
 app.use(router);

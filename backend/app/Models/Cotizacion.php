@@ -74,6 +74,11 @@ class Cotizacion extends Model
                     ->withTimestamps();
     }
 
+    public function verificacionHabilitacion()
+    {
+        return $this->hasOne(VerificacionHabilitacion::class, 'cotizacion_id');
+    }
+
     public function documentos()
     {
         return $this->hasMany(CotizacionDocumento::class, 'cotizacion_id');

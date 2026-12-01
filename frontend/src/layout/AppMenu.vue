@@ -122,7 +122,7 @@ const seccionesColapsables = computed(() => {
     if (authStore.can('catalogos.gestionar')) {
         recintoItems.push({ label: 'Espacios y Tarifas', icon: 'pi pi-fw pi-building', to: '/admin/espacios' });
         recintoItems.push({ label: 'Servicios Adicionales', icon: 'pi pi-fw pi-box', to: '/admin/servicios' });
-        recintoItems.push({ label: 'Plantillas de Documentos', icon: 'pi pi-fw pi-file-word', to: '/admin/plantillas-documentos' });
+        recintoItems.push({ label: 'Diseñador de Plantillas', icon: 'pi pi-fw pi-palette', to: '/admin/plantillas-documentos' });
     }
     if (recintoItems.length > 0) {
         secciones.push({

@@ -357,7 +357,8 @@ class CotizacionController extends Controller
             'crms.tipoCrm',
             'crms.user',
             'reserva.user',
-            'documentos'
+            'documentos',
+            'verificacionHabilitacion.usuario'
         ])->visiblePara(Auth::user())->find($id);
 
         if (!$cotizacion) {
@@ -808,11 +809,24 @@ class CotizacionController extends Controller
             $cotizacion->update($updates);
         }
 
+        // Si se subió el PDF firmado de Verificación de Habilitación, bloquear edición del formulario
+        if (!empty($updates['verificacion_habilitacion_path'])) {
+            \App\Models\VerificacionHabilitacion::where('cotizacion_id', $cotizacion->id)
+                ->update(['bloqueado' => true]);
+            \App\Models\CotizacionDocumento::where('cotizacion_id', $cotizacion->id)
+                ->where('codigo_tipo', 'VERIFICACION_HABILITACION')
+                ->update([
+                    'pdf_firmado_path' => $updates['verificacion_habilitacion_path'],
+                    'fecha_firma' => \Carbon\Carbon::now(),
+                    'bloqueado' => true,
+                ]);
+        }
+
         return response()->json([
             'message' => 'Documentos base actualizados exitosamente.',
             'solicitud_arrendamiento_path' => $cotizacion->solicitud_arrendamiento_path,
             'verificacion_habilitacion_path' => $cotizacion->verificacion_habilitacion_path,
-            'cotizacion' => $cotizacion->fresh(['user', 'evento', 'clientes', 'servicios', 'tarifas.evento', 'tarifas.espacio'])
+            'cotizacion' => $cotizacion->fresh(['user', 'evento', 'clientes', 'servicios', 'tarifas.evento', 'tarifas.espacio', 'documentos', 'verificacionHabilitacion.usuario'])
         ]);
     }
 }

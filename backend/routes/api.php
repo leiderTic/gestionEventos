@@ -60,8 +60,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('bloques', BloqueController::class);
     Route::apiResource('tipo-espacios', TipoEspacioController::class);
 
+    // Conversión HTML Canvas a PDF (disponible para usuarios autenticados en Studio y Cotizaciones)
+    Route::post('plantillas-documentos/html-a-pdf', [PlantillaDocumentoController::class, 'htmlAPdf']);
+
     // Plantillas de Documentos (solo Administrador)
     Route::middleware('permission:catalogos.gestionar')->group(function () {
+        Route::get('plantillas-documentos/galeria-imagenes', [PlantillaDocumentoController::class, 'galeriaImagenes']);
+        Route::post('plantillas-documentos/upload-imagen', [PlantillaDocumentoController::class, 'uploadImagen']);
+        Route::post('plantillas-documentos/{id}/preview-pdf', [PlantillaDocumentoController::class, 'previewPdf']);
         Route::apiResource('plantillas-documentos', PlantillaDocumentoController::class);
     });
 
@@ -104,6 +110,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // CRM
         Route::post('crms', [CrmController::class, 'store'])
+            ->middleware('permission:cotizaciones.editar');
+
+        // Formulario estructurado de Verificación de Habilitación / Inhabilitación
+        Route::get('verificacion-habilitacion/formulario', [DocumentoCotizacionController::class, 'formularioVerificacionHabilitacion']);
+        Route::post('verificacion-habilitacion', [DocumentoCotizacionController::class, 'guardarVerificacionHabilitacion'])
             ->middleware('permission:cotizaciones.editar');
 
         // Documentos base (Solicitud de Arrendamiento y Verificación de Habilitación)

@@ -9,11 +9,12 @@
             </div>
             <Button
                 v-if="canEditar"
-                label="Adjuntar / Actualizar"
+                :label="(cotizacion?.solicitud_arrendamiento_path || verifPdfPath) ? 'Adjuntar / Actualizar' : 'Adjuntar Documentos'"
                 icon="pi pi-upload"
                 text
                 size="small"
                 class="font-bold text-xs text-primary"
+                title="Adjuntar o reemplazar documentos base en PDF"
                 @click="$emit('abrir-documentos-base', 'todos')"
             />
         </div>
@@ -84,13 +85,22 @@
                         @click="$emit('ver-pdf', { titulo: 'Solicitud de Arrendamiento', subtitulo: 'Formulario del cliente con requerimientos y borrador del evento', path: cotizacion.solicitud_arrendamiento_path })"
                     />
                     <Button
-                        v-if="canEditar"
+                        v-if="canEditar && !cotizacion?.solicitud_arrendamiento_path"
+                        label="Subir PDF"
+                        icon="pi pi-upload"
+                        severity="primary"
+                        class="!py-1.5 !px-3 text-xs font-bold flex-1"
+                        title="Subir archivo PDF de Solicitud de Arrendamiento"
+                        @click="$emit('abrir-documentos-base', 'solicitud')"
+                    />
+                    <Button
+                        v-else-if="canEditar"
                         label="Actualizar"
                         icon="pi pi-upload"
                         severity="secondary"
                         outlined
                         class="!py-1.5 !px-3 text-xs font-semibold flex-1"
-                        title="Actualizar o cambiar archivo"
+                        title="Reemplazar archivo PDF adjunto"
                         @click="$emit('abrir-documentos-base', 'solicitud')"
                     />
                     <a
@@ -111,8 +121,15 @@
                 <!-- Encabezado de la Tarjeta -->
                 <div class="flex items-start justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
-                        <div class="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-                            <i class="pi pi-shield text-base"></i>
+                        <div
+                            :class="[
+                                'w-8 h-8 rounded-lg flex items-center justify-center shrink-0',
+                                verifEstaFirmada
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400'
+                                    : 'bg-teal-50 dark:bg-teal-950/40 text-teal-600 dark:text-teal-400'
+                            ]"
+                        >
+                            <i :class="['text-base', verifEstaFirmada ? 'pi pi-lock' : 'pi pi-shield']" />
                         </div>
                         <div class="min-w-0">
                             <p class="text-xs font-bold text-surface-900 dark:text-surface-0 truncate m-0">
@@ -123,73 +140,206 @@
                             </p>
                         </div>
                     </div>
-                    <Tag
-                        :value="cotizacion?.verificacion_habilitacion_path ? 'Adjunto' : 'Pendiente'"
-                        :severity="cotizacion?.verificacion_habilitacion_path ? 'success' : 'warn'"
-                        class="text-xs px-2 py-0.5 shrink-0"
-                    />
+                    <div class="flex items-center gap-1 shrink-0">
+                        <Tag
+                            v-if="cotizacion?.verificacion_habilitacion?.resultado"
+                            :value="cotizacion.verificacion_habilitacion.resultado"
+                            :severity="cotizacion.verificacion_habilitacion.resultado === 'HABILITADO' ? 'success' : (cotizacion.verificacion_habilitacion.resultado === 'INHABILITADO' ? 'danger' : 'warn')"
+                            class="text-[10px] px-2 py-0.5"
+                        />
+                        <Tag
+                            v-if="verifEstaFirmada"
+                            value="Firmado"
+                            severity="success"
+                            icon="pi pi-check-circle"
+                            class="text-[10px] px-2 py-0.5"
+                        />
+                        <Tag
+                            v-else-if="cotizacion?.verificacion_habilitacion"
+                            value="Pendiente Firma"
+                            severity="warn"
+                            class="text-[10px] px-2 py-0.5"
+                        />
+                        <Tag
+                            v-else
+                            value="Pendiente"
+                            severity="warn"
+                            class="text-xs px-2 py-0.5"
+                        />
+                    </div>
                 </div>
 
-                <!-- Previsualización Nativa o Zona Vacía -->
-                <div v-if="cotizacion?.verificacion_habilitacion_path" class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]">
+                <!-- Alerta si el resultado bloquea avance a Reserva -->
+                <div
+                    v-if="cotizacion?.verificacion_habilitacion && cotizacion.verificacion_habilitacion.resultado !== 'HABILITADO'"
+                    class="px-2.5 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] flex items-start gap-2"
+                >
+                    <i class="pi pi-exclamation-triangle mt-0.5 shrink-0"></i>
+                    <span>Resultado <b>{{ cotizacion.verificacion_habilitacion.resultado }}</b>: paso a Reserva bloqueado hasta obtener habilitación.</span>
+                </div>
+
+                <!-- 1) SI YA ESTÁ FIRMADO: Miniatura del PDF firmado (SIN acceso al formulario) -->
+                <div
+                    v-if="verifEstaFirmada && verifPdfPath"
+                    class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]"
+                >
                     <iframe
-                        :src="getStorageUrl(cotizacion.verificacion_habilitacion_path) + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
+                        :src="getStorageUrl(verifPdfPath) + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
                         class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
                         loading="lazy"
                     />
                     <div
                         class="absolute inset-0 cursor-pointer"
-                        title="Click para ver documento en pantalla completa"
-                        @click="$emit('ver-pdf', { titulo: 'Verificación de Habilitación', subtitulo: 'Certificación administrativa de habilitación y buen expediente', path: cotizacion.verificacion_habilitacion_path })"
+                        title="Click para ver documento firmado en pantalla completa"
+                        @click="$emit('ver-pdf', { titulo: 'Verificación de Habilitación (FIRMADO)', subtitulo: 'Certificación administrativa firmada y bloqueada', path: verifPdfPath })"
                     />
                     <div class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
                         <span class="text-xs text-white font-bold truncate max-w-[50%]">
-                            Verificación de Habilitación
+                            Verificación Firmada
                         </span>
                         <span class="text-xs text-emerald-300 font-bold flex items-center gap-1 shrink-0">
-                            <i class="pi pi-search-plus text-xs" /> Click en la imagen para ampliar
+                            <i class="pi pi-search-plus text-xs" /> Click para ampliar
                         </span>
                     </div>
                 </div>
 
-                <div v-else class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-700 bg-surface-0/50 dark:bg-surface-800/40 p-3 text-center gap-2">
-                    <i class="pi pi-file-pdf text-2xl text-surface-400"></i>
-                    <span class="text-xs font-semibold text-surface-500">Documento no adjunto</span>
-                    <Button v-if="canEditar" label="Adjuntar PDF" icon="pi pi-upload" size="small" text class="!text-xs font-bold text-primary" @click="$emit('abrir-documentos-base', 'habilitacion')" />
+                <!-- 2) SI EL FORMULARIO FUE LLENADO (PENDIENTE DE FIRMA): Miniatura real del PDF generado -->
+                <div
+                    v-else-if="cotizacion?.verificacion_habilitacion"
+                    class="relative group rounded-xl overflow-hidden border-2 border-sky-400/40 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]"
+                >
+                    <iframe
+                        v-if="verifPreviewBlobUrl"
+                        :src="verifPreviewBlobUrl + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
+                        class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                    />
+                    <div
+                        v-else
+                        class="flex flex-col items-center justify-center w-full h-[140px] text-center gap-1.5 bg-sky-50/30 dark:bg-sky-950/20"
+                    >
+                        <i :class="cargandoMiniaturaVerif ? 'pi pi-spin pi-spinner text-sky-500' : 'pi pi-file-pdf text-sky-500'" class="text-2xl"></i>
+                        <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">
+                            {{ cargandoMiniaturaVerif ? 'Generando vista previa...' : `Formulario registrado (${cotizacion.verificacion_habilitacion.resultado})` }}
+                        </span>
+                    </div>
+                    <div
+                        v-if="docVerificacionHabilitacion"
+                        class="absolute inset-0 cursor-pointer"
+                        title="Click para ver documento en pantalla completa"
+                        @click="verPdfSinFirmar(docVerificacionHabilitacion, 'Verificación de Habilitación (Sin Firmar)')"
+                    />
+                    <div class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
+                        <span class="text-xs text-white font-bold truncate max-w-[55%]">
+                            Pendiente de firma
+                        </span>
+                        <span class="text-xs text-sky-300 font-bold flex items-center gap-1 shrink-0">
+                            <i class="pi pi-search-plus text-xs" /> Click para ampliar
+                        </span>
+                    </div>
                 </div>
 
-                <!-- Botonera de Acciones (3 botones) -->
+                <!-- 3) SI NO HAY FORMULARIO NI PDF -->
+                <div v-else class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-700 bg-surface-0/50 dark:bg-surface-800/40 p-3 text-center gap-1.5">
+                    <i class="pi pi-file-edit text-2xl text-primary/70"></i>
+                    <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">Formulario pendiente de llenado</span>
+                    <span class="text-[11px] text-surface-400">Complete la plantilla para generar y subir el documento firmado</span>
+                </div>
+
+                <!-- Botonera de Acciones (unificada para los 3 documentos con plantilla) -->
                 <div class="flex items-center gap-2 pt-1 border-t border-surface-100 dark:border-surface-700/60">
-                    <Button
-                        v-if="cotizacion?.verificacion_habilitacion_path"
-                        label="Ver PDF"
-                        icon="pi pi-eye"
-                        severity="secondary"
-                        outlined
-                        class="!py-1.5 !px-3 text-xs font-semibold flex-1"
-                        title="Visualizar documento en pantalla completa"
-                        @click="$emit('ver-pdf', { titulo: 'Verificación de Habilitación', subtitulo: 'Certificación administrativa de habilitación y buen expediente', path: cotizacion.verificacion_habilitacion_path })"
-                    />
-                    <Button
-                        v-if="canEditar"
-                        label="Actualizar"
-                        icon="pi pi-upload"
-                        severity="secondary"
-                        outlined
-                        class="!py-1.5 !px-3 text-xs font-semibold flex-1"
-                        title="Actualizar o cambiar archivo"
-                        @click="$emit('abrir-documentos-base', 'habilitacion')"
-                    />
-                    <a
-                        v-if="cotizacion?.verificacion_habilitacion_path"
-                        :href="getStorageUrl(cotizacion.verificacion_habilitacion_path)"
-                        target="_blank"
-                        download
-                        class="p-button p-component p-button-sm p-button-outlined p-button-secondary !py-1.5 !px-2.5 text-xs font-semibold shrink-0 flex items-center justify-center no-underline"
-                        title="Descargar archivo PDF"
-                    >
-                        <i class="pi pi-download text-xs" />
-                    </a>
+                    <template v-if="verifEstaFirmada && verifPdfPath">
+                        <Button
+                            label="Ver Firmado"
+                            icon="pi pi-verified"
+                            severity="success"
+                            class="!py-1.5 !px-3 text-xs font-semibold flex-1 shadow-xs"
+                            @click="$emit('ver-pdf', { titulo: 'Verificación de Habilitación (FIRMADO)', subtitulo: 'Certificación administrativa firmada y bloqueada', path: verifPdfPath })"
+                        />
+                        <Button
+                            v-if="docVerificacionHabilitacion"
+                            label="Original"
+                            icon="pi pi-eye"
+                            severity="secondary"
+                            outlined
+                            :loading="cargandoPdfId === docVerificacionHabilitacion.id"
+                            class="!py-1.5 !px-2.5 text-xs font-semibold shrink-0"
+                            title="Ver documento original sin firmar"
+                            @click="verPdfSinFirmar(docVerificacionHabilitacion, 'Verificación de Habilitación (Original Sin Firmar)')"
+                        />
+                        <a
+                            :href="getStorageUrl(verifPdfPath)"
+                            target="_blank"
+                            download
+                            class="p-button p-component p-button-sm p-button-outlined p-button-secondary !py-1.5 !px-2.5 text-xs font-semibold shrink-0 flex items-center justify-center no-underline"
+                            title="Descargar PDF firmado"
+                        >
+                            <i class="pi pi-download text-xs" />
+                        </a>
+                    </template>
+
+                    <template v-else-if="cotizacion?.verificacion_habilitacion">
+                        <Button
+                            v-if="docVerificacionHabilitacion"
+                            label="Ver / Imprimir"
+                            icon="pi pi-print"
+                            severity="secondary"
+                            outlined
+                            :loading="cargandoPdfId === docVerificacionHabilitacion.id"
+                            class="!py-1.5 !px-2.5 text-xs font-semibold flex-1"
+                            title="Ver documento completo sin firmar"
+                            @click="verPdfSinFirmar(docVerificacionHabilitacion, 'Verificación de Habilitación (Sin Firmar)')"
+                        />
+                        <Button
+                            v-if="canEditar && docVerificacionHabilitacion"
+                            label="Subir Firmado"
+                            icon="pi pi-upload"
+                            severity="success"
+                            outlined
+                            class="!py-1.5 !px-2.5 text-xs font-semibold flex-1"
+                            title="Subir PDF escaneado con firmas (bloquea edición)"
+                            @click="$emit('abrir-subir-firmado', { tipo: 'verificacion-habilitacion', doc: docVerificacionHabilitacion })"
+                        />
+                        <Button
+                            v-else-if="canEditar"
+                            label="Subir Firmado"
+                            icon="pi pi-upload"
+                            severity="success"
+                            outlined
+                            class="!py-1.5 !px-2.5 text-xs font-semibold flex-1"
+                            title="Subir PDF escaneado con firmas (bloquea edición)"
+                            @click="$emit('abrir-documentos-base', 'habilitacion')"
+                        />
+                        <Button
+                            icon="pi pi-download"
+                            severity="secondary"
+                            outlined
+                            :loading="descargandoDocId === (docVerificacionHabilitacion?.id || 'verif')"
+                            class="!py-1.5 !px-2.5 text-xs font-semibold shrink-0"
+                            title="Descargar PDF sin firmar"
+                            @click="descargarPdfVerificacion"
+                        />
+                        <Button
+                            v-if="canEditar"
+                            icon="pi pi-pencil"
+                            severity="secondary"
+                            text
+                            class="!py-1.5 !px-2 text-xs shrink-0"
+                            title="Editar documento"
+                            @click="$emit('abrir-verificacion-habilitacion')"
+                        />
+                    </template>
+
+                    <template v-else>
+                        <Button
+                            v-if="canEditar"
+                            label="Generar Documento"
+                            icon="pi pi-file-edit"
+                            severity="primary"
+                            class="!py-1.5 !px-3 text-xs font-bold flex-1"
+                            title="Completar formulario y generar documento"
+                            @click="$emit('abrir-verificacion-habilitacion')"
+                        />
+                    </template>
                 </div>
             </div>
         </div>
@@ -275,15 +425,33 @@
 
                     <div
                         v-else
-                        class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-sky-300 dark:border-sky-800/60 bg-sky-50/30 dark:bg-sky-950/20 p-3 text-center gap-2"
+                        class="relative group rounded-xl overflow-hidden border-2 border-sky-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]"
                     >
-                        <i class="pi pi-file-edit text-2xl text-sky-500"></i>
-                        <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">
-                            Documento oficial emitido (CITE: {{ docRespuestaArrendamiento.cite }})
-                        </span>
-                        <span class="text-[11px] text-surface-400">
-                            Pendiente de firma y digitalización
-                        </span>
+                        <iframe
+                            v-if="respArrPreviewBlobUrl"
+                            :src="respArrPreviewBlobUrl + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
+                            class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                            loading="lazy"
+                        />
+                        <div v-else class="flex flex-col items-center justify-center w-full h-[140px] p-3 text-center gap-2">
+                            <i :class="cargandoMiniaturaArr ? 'pi pi-spin pi-spinner text-sky-500' : 'pi pi-file-pdf text-sky-500'" class="text-2xl"></i>
+                            <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">
+                                {{ cargandoMiniaturaArr ? 'Generando vista previa...' : 'Documento oficial emitido (CITE: ' + docRespuestaArrendamiento.cite + ')' }}
+                            </span>
+                        </div>
+                        <div
+                            class="absolute inset-0 cursor-pointer"
+                            title="Click para ver documento sin firmar en pantalla completa"
+                            @click="verPdfSinFirmar(docRespuestaArrendamiento, 'Respuesta a Solicitud de Cotización por Arrendamiento')"
+                        />
+                        <div class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
+                            <span class="text-xs text-white font-bold truncate max-w-[55%]">
+                                CITE: {{ docRespuestaArrendamiento.cite }} · Pendiente firma
+                            </span>
+                            <span class="text-xs text-sky-300 font-bold flex items-center gap-1 shrink-0">
+                                <i class="pi pi-search-plus text-xs" /> Click para ampliar
+                            </span>
+                        </div>
                     </div>
 
                     <!-- Botonera de Acciones -->
@@ -330,6 +498,7 @@
                                 outlined
                                 :loading="cargandoPdfId === docRespuestaArrendamiento.id"
                                 class="!py-1.5 !px-2.5 text-xs font-semibold flex-1"
+                                title="Ver documento completo sin firmar"
                                 @click="verPdfSinFirmar(docRespuestaArrendamiento, 'Respuesta a Solicitud de Cotización por Arrendamiento')"
                             />
                             <Button
@@ -339,7 +508,17 @@
                                 severity="success"
                                 outlined
                                 class="!py-1.5 !px-2.5 text-xs font-semibold flex-1"
+                                title="Subir PDF escaneado con firmas (bloquea edición)"
                                 @click="$emit('abrir-subir-firmado', { tipo: 'respuesta-arrendamiento', doc: docRespuestaArrendamiento })"
+                            />
+                            <Button
+                                icon="pi pi-download"
+                                severity="secondary"
+                                outlined
+                                :loading="descargandoDocId === docRespuestaArrendamiento.id"
+                                class="!py-1.5 !px-2.5 text-xs font-semibold shrink-0"
+                                title="Descargar PDF sin firmar"
+                                @click="descargarPdfSinFirmar(docRespuestaArrendamiento, 'Respuesta_Arrendamiento')"
                             />
                             <Button
                                 v-if="canEditar"
@@ -466,15 +645,33 @@
 
                     <div
                         v-else
-                        class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-indigo-300 dark:border-indigo-800/60 bg-indigo-50/30 dark:bg-indigo-950/20 p-3 text-center gap-2"
+                        class="relative group rounded-xl overflow-hidden border-2 border-indigo-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]"
                     >
-                        <i class="pi pi-file-edit text-2xl text-indigo-500"></i>
-                        <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">
-                            Documento oficial emitido (CITE: {{ docRespuestaServicios.cite }})
-                        </span>
-                        <span class="text-[11px] text-surface-400">
-                            Pendiente de firma y digitalización
-                        </span>
+                        <iframe
+                            v-if="respServPreviewBlobUrl"
+                            :src="respServPreviewBlobUrl + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
+                            class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                            loading="lazy"
+                        />
+                        <div v-else class="flex flex-col items-center justify-center w-full h-[140px] p-3 text-center gap-2">
+                            <i :class="cargandoMiniaturaServ ? 'pi pi-spin pi-spinner text-indigo-500' : 'pi pi-file-pdf text-indigo-500'" class="text-2xl"></i>
+                            <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">
+                                {{ cargandoMiniaturaServ ? 'Generando vista previa...' : 'Documento oficial emitido (CITE: ' + docRespuestaServicios.cite + ')' }}
+                            </span>
+                        </div>
+                        <div
+                            class="absolute inset-0 cursor-pointer"
+                            title="Click para ver documento sin firmar en pantalla completa"
+                            @click="verPdfSinFirmar(docRespuestaServicios, 'Respuesta a Solicitud de Cotización Servicios Adicionales')"
+                        />
+                        <div class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
+                            <span class="text-xs text-white font-bold truncate max-w-[55%]">
+                                CITE: {{ docRespuestaServicios.cite }} · Pendiente firma
+                            </span>
+                            <span class="text-xs text-indigo-300 font-bold flex items-center gap-1 shrink-0">
+                                <i class="pi pi-search-plus text-xs" /> Click para ampliar
+                            </span>
+                        </div>
                     </div>
 
                     <!-- Botonera de Acciones -->
@@ -521,6 +718,7 @@
                                 outlined
                                 :loading="cargandoPdfId === docRespuestaServicios.id"
                                 class="!py-1.5 !px-2.5 text-xs font-semibold flex-1"
+                                title="Ver documento completo sin firmar"
                                 @click="verPdfSinFirmar(docRespuestaServicios, 'Respuesta a Solicitud de Cotización Servicios Adicionales')"
                             />
                             <Button
@@ -530,7 +728,17 @@
                                 severity="success"
                                 outlined
                                 class="!py-1.5 !px-2.5 text-xs font-semibold flex-1"
+                                title="Subir PDF escaneado con firmas (bloquea edición)"
                                 @click="$emit('abrir-subir-firmado', { tipo: 'respuesta-servicios-adicionales', doc: docRespuestaServicios })"
+                            />
+                            <Button
+                                icon="pi pi-download"
+                                severity="secondary"
+                                outlined
+                                :loading="descargandoDocId === docRespuestaServicios.id"
+                                class="!py-1.5 !px-2.5 text-xs font-semibold shrink-0"
+                                title="Descargar PDF sin firmar"
+                                @click="descargarPdfSinFirmar(docRespuestaServicios, 'Respuesta_Servicios_Adicionales')"
                             />
                             <Button
                                 v-if="canEditar"
@@ -769,14 +977,19 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, watch, onUnmounted } from 'vue';
 import { useToast } from 'primevue/usetoast';
 import { useAuthStore } from '@/stores/auth';
 import documentoServices from '@/services/documento.services';
+import plantillaDocumentoServices from '@/services/plantillaDocumento.services';
 import pagoServices from '@/services/pago.services';
 
 const props = defineProps({
     cotizacion: {
+        type: Object,
+        default: null
+    },
+    docVerificacionHabilitacion: {
         type: Object,
         default: null
     },
@@ -883,9 +1096,181 @@ const formatMoney = (val) => {
     return num.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
+
+const descargandoVerifPdf = ref(false);
+const verifPreviewBlobUrl = ref(null);
+const respArrPreviewBlobUrl = ref(null);
+const cargandoMiniaturaArr = ref(false);
+const respServPreviewBlobUrl = ref(null);
+const cargandoMiniaturaServ = ref(false);
+const cargandoMiniaturaVerif = ref(false);
+
+const verifPdfPath = computed(() => {
+    return props.docVerificacionHabilitacion?.pdf_firmado_path || props.cotizacion?.verificacion_habilitacion_path || null;
+});
+
+const verifEstaFirmada = computed(() => {
+    if (
+        props.docVerificacionHabilitacion?.pdf_firmado_path ||
+        props.docVerificacionHabilitacion?.bloqueado ||
+        props.cotizacion?.verificacion_habilitacion?.bloqueado
+    ) {
+        return true;
+    }
+    if (!props.cotizacion?.verificacion_habilitacion && props.cotizacion?.verificacion_habilitacion_path) {
+        return true;
+    }
+    return false;
+});
+
+const cargarMiniaturaVerif = async () => {
+    if (verifEstaFirmada.value || !props.cotizacion?.id || !props.docVerificacionHabilitacion?.id) {
+        return;
+    }
+    try {
+        cargandoMiniaturaVerif.value = true;
+        const res = await documentoServices.getDocumentoPdf(props.cotizacion.id, props.docVerificacionHabilitacion.id);
+        const blob = new Blob([res.data], { type: 'application/pdf' });
+        if (verifPreviewBlobUrl.value) {
+            URL.revokeObjectURL(verifPreviewBlobUrl.value);
+        }
+        verifPreviewBlobUrl.value = URL.createObjectURL(blob);
+    } catch (e) {
+        console.warn('No se pudo cargar la miniatura de verificación:', e);
+    } finally {
+        cargandoMiniaturaVerif.value = false;
+    }
+};
+
+watch(
+    () => [props.cotizacion?.id, props.docVerificacionHabilitacion?.id, props.docVerificacionHabilitacion?.updated_at, verifEstaFirmada.value],
+    () => {
+        if (!verifEstaFirmada.value && props.docVerificacionHabilitacion?.id) {
+            cargarMiniaturaVerif();
+        }
+    },
+    { immediate: true }
+);
+
 const esFirmado = (doc) => {
     return !!(doc && (doc.bloqueado || doc.pdf_firmado_path));
 };
+
+const cargarMiniaturaDocumento = async (doc, targetUrlRef, loadingRef) => {
+    if (!props.cotizacion?.id || !doc?.id || esFirmado(doc)) return;
+    try {
+        loadingRef.value = true;
+        const res = await documentoServices.getDocumentoPdf(props.cotizacion.id, doc.id);
+        const blob = new Blob([res.data], { type: 'application/pdf' });
+        if (targetUrlRef.value) URL.revokeObjectURL(targetUrlRef.value);
+        targetUrlRef.value = URL.createObjectURL(blob);
+    } catch (e) {
+        console.warn('No se pudo cargar la miniatura del documento:', e);
+    } finally {
+        loadingRef.value = false;
+    }
+};
+
+watch(
+    () => [props.cotizacion?.id, props.docRespuestaArrendamiento?.id, props.docRespuestaArrendamiento?.updated_at, esFirmado(props.docRespuestaArrendamiento)],
+    () => {
+        if (props.docRespuestaArrendamiento?.id && !esFirmado(props.docRespuestaArrendamiento)) {
+            cargarMiniaturaDocumento(props.docRespuestaArrendamiento, respArrPreviewBlobUrl, cargandoMiniaturaArr);
+        }
+    },
+    { immediate: true }
+);
+
+watch(
+    () => [props.cotizacion?.id, props.docRespuestaServicios?.id, props.docRespuestaServicios?.updated_at, esFirmado(props.docRespuestaServicios)],
+    () => {
+        if (props.docRespuestaServicios?.id && !esFirmado(props.docRespuestaServicios)) {
+            cargarMiniaturaDocumento(props.docRespuestaServicios, respServPreviewBlobUrl, cargandoMiniaturaServ);
+        }
+    },
+    { immediate: true }
+);
+
+onUnmounted(() => {
+    if (verifPreviewBlobUrl.value) URL.revokeObjectURL(verifPreviewBlobUrl.value);
+    if (respArrPreviewBlobUrl.value) URL.revokeObjectURL(respArrPreviewBlobUrl.value);
+    if (respServPreviewBlobUrl.value) URL.revokeObjectURL(respServPreviewBlobUrl.value);
+});
+
+const descargandoDocId = ref(null);
+
+const descargarPdfSinFirmar = async (doc, prefijo) => {
+    if (!props.cotizacion?.id || !doc?.id) return;
+    const codigo = props.cotizacion?.codigo || props.cotizacion?.id || 'CFCHM';
+    const nombreArchivo = `${prefijo}_${codigo}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    try {
+        descargandoDocId.value = doc.id;
+        const htmlCanvas = doc?.snapshot_datos?.html_canvas;
+        const res = htmlCanvas
+            ? await plantillaDocumentoServices.htmlAPdf({ html: htmlCanvas, titulo: nombreArchivo })
+            : await documentoServices.getDocumentoPdf(props.cotizacion.id, doc.id);
+
+        const blob = new Blob([res.data], { type: 'application/pdf' });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${nombreArchivo}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+        console.error('Error al descargar PDF sin firmar', e);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'No se pudo descargar el PDF del documento.',
+            life: 4000
+        });
+    } finally {
+        descargandoDocId.value = null;
+    }
+};
+
+const descargarPdfVerificacion = async () => {
+    const htmlCanvas = props.docVerificacionHabilitacion?.snapshot_datos?.html_canvas;
+    const titulo = `Verificacion_Habilitacion_${props.cotizacion?.codigo || props.cotizacion?.id || 'CFCHM'}`;
+
+    try {
+        descargandoVerifPdf.value = true;
+        let res;
+        if (htmlCanvas) {
+            res = await plantillaDocumentoServices.htmlAPdf({ html: htmlCanvas, titulo });
+        } else if (props.docVerificacionHabilitacion?.id && props.cotizacion?.id) {
+            res = await documentoServices.getDocumentoPdf(props.cotizacion.id, props.docVerificacionHabilitacion.id);
+        } else {
+            emit('abrir-verificacion-habilitacion');
+            return;
+        }
+        const blob = new Blob([res.data], { type: 'application/pdf' });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${titulo.replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+        console.error('Error al descargar PDF de verificación', e);
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'No se pudo descargar el PDF de verificación.',
+            life: 4000
+        });
+    } finally {
+        descargandoVerifPdf.value = false;
+    }
+};
+
+
 
 const verPdfSinFirmar = async (doc, titulo) => {
     if (!props.cotizacion?.id || !doc?.id) return;

@@ -82,12 +82,20 @@ const guardando = ref(false);
 const archivoSolicitud = ref(null);
 const archivoHabilitacion = ref(null);
 
+const tieneVerifLlenada = computed(() => Boolean(props.cotizacion?.verificacion_habilitacion));
 const mostrarSolicitud = computed(() => props.tipo === 'todos' || props.tipo === 'solicitud');
-const mostrarHabilitacion = computed(() => props.tipo === 'todos' || props.tipo === 'habilitacion');
+const mostrarHabilitacion = computed(() =>
+    (props.tipo === 'todos' && tieneVerifLlenada.value) ||
+    (props.tipo === 'habilitacion' && tieneVerifLlenada.value)
+);
 
 const tituloModal = computed(() => {
-    if (props.tipo === 'solicitud') return 'Actualizar Solicitud de Arrendamiento';
-    if (props.tipo === 'habilitacion') return 'Actualizar Verificación de Habilitación';
+    if (props.tipo === 'solicitud') {
+        return props.cotizacion?.solicitud_arrendamiento_path
+            ? 'Actualizar Solicitud de Arrendamiento'
+            : 'Subir Solicitud de Arrendamiento';
+    }
+    if (props.tipo === 'habilitacion') return 'Subir Verificación de Habilitación Firmada';
     return 'Documentos Base de la Cotización';
 });
 
