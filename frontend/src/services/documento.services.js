@@ -94,4 +94,25 @@ export default {
             responseType: 'blob'
         });
     }
+    ,
+    getDocumentosLegales(cotizacionId) {
+        return Api().get(`/cotizaciones/${cotizacionId}/documentos-legales`);
+    },
+
+    subirDocumentoLegal(cotizacionId, formData) {
+        return Api().post(`/cotizaciones/${cotizacionId}/documentos-legales`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
+    },
+
+    eliminarDocumentoLegal(cotizacionId, docLegalId) {
+        return Api().delete(`/cotizaciones/${cotizacionId}/documentos-legales/${docLegalId}`);
+    },
+    getFormularioEmisionFactura(cotizacionId) {
+        return Api().get(`/cotizaciones/${cotizacionId}/emision-factura/formulario`);
+    },
+
+    guardarEmisionFactura(cotizacionId, data) {
+        return Api().post(`/cotizaciones/${cotizacionId}/emision-factura`, data);
+    },
 };

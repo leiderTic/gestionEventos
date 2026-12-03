@@ -15,7 +15,7 @@ class PlantillaDocumentoSeeder extends Seeder
                 'titulo' => 'Respuesta a Solicitud de Cotización por Arrendamiento de Espacios',
                 'prefijo_cite' => 'MEFP/UCPP/ UCFCM/NE N°',
                 'parametros_default' => [
-                    'plazo_anticipo' => 'tres (3) días hábiles',
+                    'plazo_anticipo' => 'cinco (5) días hábiles',
                     'porcentaje_anticipo' => 20,
                     'cuenta_anticipo_banco' => 'Banco Unión S.A.',
                     'cuenta_anticipo_numero' => '10000041434220',
@@ -109,7 +109,7 @@ class PlantillaDocumentoSeeder extends Seeder
                 'titulo' => 'Respuesta a Solicitud de Cotización Servicios Adicionales',
                 'prefijo_cite' => 'MEFP/UCPP/ UCFCM/NE N°',
                 'parametros_default' => [
-                    'plazo_anticipo' => 'tres (3) días hábiles',
+                    'plazo_anticipo' => 'cinco (5) días hábiles',
                     'porcentaje_pago_total' => 100,
                     'cuenta_pago_banco' => 'Banco Unión S.A.',
                     'cuenta_pago_numero' => '10000041434220',
@@ -236,6 +236,49 @@ class PlantillaDocumentoSeeder extends Seeder
                     'nota_legal' => 'La habilitación consignada en el presente formulario constituye una verificación previa para la continuidad del trámite y no implica reserva definitiva del espacio, aprobación del evento ni perfeccionamiento de la relación contractual. Cualquier incumplimiento o antecedente identificado posteriormente podrá dar lugar a la revisión de la habilitación, conforme al Reglamento Operativo y demás normativa aplicable.',
                 ],
                 'activo' => true,
+            ]
+        );
+        // 4. NOTA INTERNA: REMISIÓN DE DEPÓSITO Y SOLICITUD DE EMISIÓN DE FACTURA
+        PlantillaDocumento::updateOrCreate(
+            ['codigo' => 'EMISION_FACTURA'],
+            [
+                'titulo' => 'Nota Interna - Remisión de Depósito y Emisión de Factura',
+                'prefijo_cite' => 'MEFP/UCPP/UCFCM/NI Nº',
+                'activo' => true,
+                'parametros_default' => [
+                    'cite' => '0683',
+                    'destinatario_nombre' => 'Humberto Nina Apaza',
+                    'destinatario_cargo_institucion' => 'JEFE DE LA UNIDAD ADMINISTRATIVA FINANCIERA',
+                    'via_personas' => [
+                        [
+                            'nombre' => 'Riery Mauricio Rodríguez Reynal',
+                            'cargo' => 'JEFE DE LA UNIDAD CAMPO FERIAL CHUQUIAGO MARKA',
+                        ],
+                        [
+                            'nombre' => 'José Luis Justiniano Castro',
+                            'cargo' => 'ENCARGADO DE COMERCIALIZACIÓN Y VENTAS',
+                        ],
+                    ],
+                    'remitente_nombre' => 'Heidy Alicia Burgoa Beltrán',
+                    'remitente_cargo' => 'PROFESIONAL EN COMERCIALIZACIÓN Y VENTAS',
+                    'hoja_ruta' => '2026-45040-R',
+                    'moscas' => 'HNA/RMRR/JLJC/HABB',
+                    'adjuntos' => 'Adj. Boucher de Deposito Bancario',
+                    'copia' => 'CC: Arch',
+                ],
+                'contenido_estatico' => [
+                    'tipo_estructura' => 'emision_factura',
+                    'logo_url' => '/image/plantilla/logo-ucpp-oficial.png',
+                    'fondo_agua_url' => '/image/plantilla/fondo-agua.png',
+                    'fondo_agua_opacidad' => 25,
+                    'mostrar_fondo_agua' => true,
+                    'titulo_superior' => 'UNIDAD DE COORDINACIÓN DE PROGRAMAS Y PROYECTOS',
+                    'subtitulo_documento' => 'NOTA INTERNA',
+                    'referencia_titulo' => 'REMISIÓN DE DEPÓSITO Y SOLICITUD DE EMISIÓN DE FACTURA',
+                    'parrafo_intro' => 'Mediante la presente, me dirijo a usted, en cumplimiento del Reglamento Operativo del Campo Ferial Chuquiago Marka, con el propósito de remitir los comprobantes de depósitos bancarios correspondientes al evento de referencia',
+                    'parrafo_factura' => 'Asimismo, se le solicita la emisión de factura según el siguiente detalle:',
+                    'formula_cierre' => 'Es cuanto se informa para fines consiguientes.',
+                ],
             ]
         );
     }

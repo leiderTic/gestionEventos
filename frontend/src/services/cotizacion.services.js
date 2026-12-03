@@ -39,7 +39,11 @@ export default {
         return Api().get(`cotizaciones/${id}/ficha-reserva-pdf`, { responseType: 'blob' });
     },
     confirmarReserva: (id, datos = {}) => {
-        return Api().post(`cotizaciones/${id}/confirmar-reserva`, datos);
+        const config = datos instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : {};
+        return Api().post(`cotizaciones/${id}/confirmar-reserva`, datos, config);
+    },
+    finalizarPaso1: (id) => {
+        return Api().post(`cotizaciones/${id}/finalizar-paso-1`);
     },
     subirDocumentosBase: (id, formData) => {
         return Api().post(`cotizaciones/${id}/documentos-base`, formData, {

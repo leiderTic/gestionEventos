@@ -30,4 +30,9 @@ class NaturalezaJuridica extends Model
     {
         return $this->hasMany(Cliente::class, 'naturaleza_juridica_id');
     }
+
+    public function requisitosLegales()
+    {
+        return $this->hasMany(RequisitoLegalNaturaleza::class, 'naturaleza_juridica_id')->orderBy('orden');
+    }
 }

@@ -7,6 +7,8 @@ use App\Models\CotizacionDocumento;
 use App\Models\PlantillaDocumento;
 use App\Models\NaturalezaJuridica;
 use App\Models\VerificacionHabilitacion;
+use App\Models\DocumentoLegalCotizacion;
+use App\Models\RequisitoLegalNaturaleza;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -39,6 +41,12 @@ class DocumentoCotizacionController extends Controller
             'mensaje_exito' => 'Formulario de Verificación de Habilitación registrado exitosamente.',
             'qr_titulo' => 'VERIFICACION DE HABILITACION',
         ],
+        'EMISION_FACTURA' => [
+            'vista' => 'documentos.documento_generico',
+            'prefijo_archivo' => 'emision_factura',
+            'mensaje_exito' => 'Nota Interna de Emisión de Factura generada exitosamente.',
+            'qr_titulo' => 'SOLICITUD DE EMISION DE FACTURA',
+        ],
     ];
 
     /**
@@ -50,6 +58,7 @@ class DocumentoCotizacionController extends Controller
             'respuesta-arrendamiento', 'respuesta_arrendamiento' => 'RESPUESTA_ARRENDAMIENTO',
             'respuesta-servicios-adicionales', 'respuesta_servicios_adicionales' => 'RESPUESTA_SERVICIOS_ADICIONALES',
             'verificacion-habilitacion', 'verificacion_habilitacion' => 'VERIFICACION_HABILITACION',
+            'emision-factura', 'emision_factura' => 'EMISION_FACTURA',
             default => abort(404, 'Tipo de documento no soportado.'),
         };
     }
@@ -59,7 +68,7 @@ class DocumentoCotizacionController extends Controller
      */
     private function resolverPlazoEvento(Cotizacion $cotizacion): array
     {
-        $dias = (int) ($cotizacion->evento?->plazo_formalizacion_dias ?: 3);
+        $dias = (int) ($cotizacion->evento?->plazo_formalizacion_dias ?: 5);
         $palabras = [
             1 => 'un (1) día hábil',
             2 => 'dos (2) días hábiles',
@@ -822,6 +831,367 @@ class DocumentoCotizacionController extends Controller
             'message' => 'Formulario de Verificación de Habilitación registrado exitosamente.',
             'verificacion' => $result['verificacion'],
             'documento' => $result['documento'],
+        ]);
+    }
+
+    /**
+     * Lista los requisitos legales según la naturaleza jurídica del cliente
+     * y los archivos ya subidos para la cotización.
+     */
+    /**
+     * Determina el sujeto jurídico responsable de la solicitud:
+     * - Si la cotización tiene Institución (directa o vía contacto->institucion), usa la Institución.
+     * - Si es una Persona sin Institución, usa la Persona (por defecto Persona Natural si no tiene naturaleza asignada).
+     */
+    private function resolverSujetoJuridico(Cotizacion $cotizacion): array
+    {
+        $cotizacion->loadMissing([
+            'clientes.institucion.naturalezaJuridicaCatalogo',
+            'clientes.naturalezaJuridicaCatalogo',
+        ]);
+
+        $institucionDirecta = $cotizacion->clientes->firstWhere('tipo_cliente_id', 1);
+        $contacto = $cotizacion->clientes->firstWhere('tipo_cliente_id', 2);
+        $primerCliente = $cotizacion->clientes->first();
+
+        $institucion = $institucionDirecta ?: $contacto?->institucion;
+
+        if ($institucion) {
+            $natObj = $institucion->naturalezaJuridicaCatalogo;
+            if (!$natObj && !empty($institucion->naturaleza_juridica)) {
+                $natObj = NaturalezaJuridica::where('nombre', $institucion->naturaleza_juridica)->first();
+            }
+            return [
+                'es_institucion' => true,
+                'solicitante_tipo' => 'INSTITUCION',
+                'solicitante_nombre' => $institucion->nombre,
+                'cliente' => $institucion,
+                'naturaleza' => $natObj,
+                'naturaleza_nombre' => $natObj?->nombre ?: ($institucion->naturaleza_juridica ?? null),
+            ];
+        }
+
+        $persona = $contacto ?: $primerCliente;
+        $natObj = $persona?->naturalezaJuridicaCatalogo;
+        if (!$natObj && !empty($persona?->naturaleza_juridica)) {
+            $natObj = NaturalezaJuridica::where('nombre', $persona->naturaleza_juridica)->first();
+        }
+        if (!$natObj) {
+            $natObj = NaturalezaJuridica::where('codigo', 'PERSONA_NATURAL')->first();
+        }
+
+        return [
+            'es_institucion' => false,
+            'solicitante_tipo' => 'PERSONA',
+            'solicitante_nombre' => $persona?->nombre ?? 'Solicitante',
+            'cliente' => $persona,
+            'naturaleza' => $natObj,
+            'naturaleza_nombre' => $natObj?->nombre ?: ($persona?->naturaleza_juridica ?? 'Persona Natural'),
+        ];
+    }
+    public function documentosLegales($cotizacionId)
+    {
+        $cotizacion = Cotizacion::with(['documentosLegales'])->findOrFail($cotizacionId);
+        $sujeto = $this->resolverSujetoJuridico($cotizacion);
+        $naturalezaObj = $sujeto['naturaleza'];
+
+        $requisitosDb = collect();
+        if ($naturalezaObj) {
+            $requisitosDb = RequisitoLegalNaturaleza::where('naturaleza_juridica_id', $naturalezaObj->id)
+                ->where('activo', true)
+                ->orderBy('orden')
+                ->get();
+        }
+
+        $requisitosLista = $requisitosDb->map(fn($r) => [
+            'id' => $r->id,
+            'codigo' => $r->codigo,
+            'nombre' => $r->nombre,
+            'descripcion' => $r->descripcion,
+            'obligatorio' => (bool) $r->obligatorio,
+            'orden' => $r->orden,
+        ])->values();
+
+        if ($requisitosLista->isEmpty()) {
+            $requisitosLista = collect([[
+                'id' => null,
+                'codigo' => 'GENERAL_1',
+                'nombre' => 'Capacidad jurídica para contraer obligaciones',
+                'descripcion' => 'Documento que acredite capacidad jurídica para contraer obligaciones de acuerdo a su naturaleza jurídica.',
+                'obligatorio' => true,
+                'orden' => 1,
+            ]]);
+        }
+
+        return response()->json([
+            'es_institucion' => $sujeto['es_institucion'],
+            'solicitante_tipo' => $sujeto['solicitante_tipo'],
+            'solicitante_nombre' => $sujeto['solicitante_nombre'],
+            'naturaleza_juridica_id' => $naturalezaObj?->id,
+            'naturaleza_juridica' => $sujeto['naturaleza_nombre'] ?? 'General',
+            'titulo_requisitos' => $naturalezaObj?->titulo_documento ?: 'Documentación Legal Requerida',
+            'requisitos' => $requisitosLista,
+            'subidos' => $cotizacion->documentosLegales->map(fn($d) => [
+                'id' => $d->id,
+                'requisito_legal_id' => $d->requisito_legal_id,
+                'requisito_nombre' => $d->requisito_nombre,
+                'nombre_archivo_original' => $d->nombre_archivo_original,
+                'archivo_path' => $d->archivo_path,
+                'estado' => $d->estado ?? 'CARGADO',
+                'created_at' => $d->created_at?->toIso8601String(),
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Sube o reemplaza un documento legal requerido para la cotización.
+     */
+    public function subirDocumentoLegal(Request $request, $cotizacionId)
+    {
+        $cotizacion = Cotizacion::findOrFail($cotizacionId);
+
+        $validated = $request->validate([
+            'requisito_legal_id' => 'nullable|integer|exists:requisitos_legales_naturaleza,id',
+            'requisito_nombre' => 'required_without:requisito_legal_id|string|max:500',
+            'naturaleza_juridica_id' => 'nullable|integer|exists:naturalezas_juridicas,id',
+            'archivo' => 'required|file|mimes:pdf,jpg,jpeg,png|max:10240',
+        ]);
+
+        $requisitoObj = !empty($validated['requisito_legal_id'])
+            ? RequisitoLegalNaturaleza::find($validated['requisito_legal_id'])
+            : null;
+
+        $file = $request->file('archivo');
+        $path = $file->store("expedientes/{$cotizacion->id}/documentos-legales", 'public');
+        $requisitoNombre = $requisitoObj ? $requisitoObj->descripcion : trim($validated['requisito_nombre']);
+
+        $matchKeys = $requisitoObj
+            ? ['cotizacion_id' => $cotizacion->id, 'requisito_legal_id' => $requisitoObj->id]
+            : ['cotizacion_id' => $cotizacion->id, 'requisito_nombre' => $requisitoNombre];
+
+        $doc = DocumentoLegalCotizacion::updateOrCreate(
+            $matchKeys,
+            [
+                'naturaleza_juridica_id' => $requisitoObj?->naturaleza_juridica_id ?? ($validated['naturaleza_juridica_id'] ?? null),
+                'requisito_legal_id' => $requisitoObj?->id,
+                'requisito_nombre' => $requisitoNombre,
+                'archivo_path' => $path,
+                'nombre_archivo_original' => $file->getClientOriginalName(),
+                'estado' => 'CARGADO',
+                'user_id' => Auth::id(),
+            ]
+        );
+
+        return response()->json([
+            'message' => 'Documento legal cargado correctamente.',
+            'documento_legal' => $doc,
+        ], 201);
+    }
+    public function eliminarDocumentoLegal($cotizacionId, $docLegalId)
+    {
+        $doc = DocumentoLegalCotizacion::where('cotizacion_id', $cotizacionId)->findOrFail($docLegalId);
+        if ($doc->archivo_path && Storage::disk('public')->exists($doc->archivo_path)) {
+            Storage::disk('public')->delete($doc->archivo_path);
+        }
+        $doc->delete();
+
+        return response()->json(['message' => 'Documento legal eliminado.']);
+    }
+
+    /**
+     * Obtiene datos precargados para el formulario de Nota Interna de Emisión de Factura.
+     */
+    public function formularioEmisionFactura($cotizacionId)
+    {
+        $cotizacion = Cotizacion::with([
+            'evento',
+            'tarifas.espacio',
+            'servicios',
+            'pagos.banco',
+            'clientes.institucion',
+        ])->findOrFail($cotizacionId);
+
+        $plantilla = PlantillaDocumento::where('codigo', 'EMISION_FACTURA')->first();
+        $params = $plantilla?->parametros_default ?? [];
+        $estatico = $plantilla?->contenido_estatico ?? [];
+        $sujeto = $this->resolverSujetoJuridico($cotizacion);
+
+        $docExistente = CotizacionDocumento::where('cotizacion_id', $cotizacion->id)
+            ->where('codigo_tipo', 'EMISION_FACTURA')
+            ->latest()
+            ->first();
+        $snapshot = $docExistente?->snapshot_datos ?? [];
+
+        Carbon::setLocale('es');
+        $fechaIni = Carbon::parse($cotizacion->fecha_ini);
+        $fechaFin = Carbon::parse($cotizacion->fecha_fin ?: $cotizacion->fecha_ini);
+        if ($fechaIni->equalTo($fechaFin)) {
+            $fechasEventoTexto = $fechaIni->translatedFormat('d \d\e F \d\e\l Y');
+        } else {
+            $fechasEventoTexto = 'del ' . $fechaIni->translatedFormat('d \d\e F') . ' al ' . $fechaFin->translatedFormat('d \d\e F \d\e\l Y');
+        }
+
+        $espacios = $cotizacion->tarifas
+            ->map(fn($t) => $t->espacio?->nombre)
+            ->filter()
+            ->unique()
+            ->values()
+            ->implode(', ');
+        if (empty($espacios)) {
+            $espacios = 'las instalaciones solicitadas';
+        }
+
+        $montoTotal = (float) ($cotizacion->monto_total ?? 0);
+        $montoCotizadoTexto = number_format($montoTotal, 0, ',', '.');
+
+        $depositosDefault = [];
+        $montoFacturable = 0;
+        foreach ($cotizacion->pagos as $idx => $pago) {
+            $tipo = strtoupper($pago->tipo_pago ?? 'ANTICIPO');
+            $montoNum = (float) $pago->monto_pagado;
+            $esGarantia = $tipo === 'GARANTIA';
+            if (!$esGarantia) {
+                $montoFacturable += $montoNum;
+            }
+            $porc = $montoTotal > 0 ? round(($montoNum / $montoTotal) * 100) : 0;
+            $conceptoDefault = $esGarantia
+                ? 'PAGO POR GARANTÍA'
+                : ($porc >= 99 ? 'PAGO POR 100% DE ARRENDAMIENTO DE ESPACIO' : "PAGO POR {$porc}% DE ARRENDAMIENTO DE ESPACIO");
+
+            $bancoCuenta = $esGarantia
+                ? '10000041433686 – MEFP-UCPP-FONDO ROTATIVO'
+                : '10000041434220 – MEFP-UCPP-RECURSOS PROPIOS';
+
+            $depositosDefault[] = [
+                'numero' => $idx + 1,
+                'tipo_pago' => $tipo,
+                'banco_cuenta' => $bancoCuenta,
+                'concepto' => $conceptoDefault,
+                'fecha' => $pago->fecha_deposito ? Carbon::parse($pago->fecha_deposito)->format('d/m/Y') : Carbon::today()->format('d/m/Y'),
+                'comprobante' => (string) ($pago->nro_comprobante ?? ''),
+                'monto' => number_format($montoNum, 2, ',', '.'),
+            ];
+        }
+
+        if ($montoFacturable <= 0) {
+            $montoFacturable = $montoTotal;
+        }
+        $porcFacturable = $montoTotal > 0 ? round(($montoFacturable / $montoTotal) * 100) : 100;
+        $conceptoFacturaDefault = $porcFacturable >= 99
+            ? 'PAGO POR 100% DEL ARRENDAMIENTO DE ESPACIO'
+            : "PAGO POR {$porcFacturable}% DEL ARRENDAMIENTO DE ESPACIO";
+
+        $clienteSujeto = $sujeto['cliente'];
+        $contacto = $cotizacion->clientes->firstWhere('tipo_cliente_id', 2) ?: $cotizacion->clientes->first();
+
+        $facturasDefault = [[
+            'nombre' => mb_strtoupper($clienteSujeto?->nombre ?? 'CLIENTE'),
+            'nit' => (string) ($clienteSujeto?->ci_nit ?? ''),
+            'monto' => number_format($montoFacturable, 2, ',', '.'),
+            'concepto' => $conceptoFacturaDefault,
+        ]];
+
+        $eventoNombre = $cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ($cotizacion->evento?->descripcion ?? 'EVENTO'));
+        $usuarioActual = Auth::user();
+
+        return response()->json([
+            'bloqueado' => (bool) ($docExistente && ($docExistente->bloqueado || !empty($docExistente->pdf_firmado_path))),
+            'documento' => $docExistente,
+            'plantilla' => [
+                'prefijo_cite' => $plantilla?->prefijo_cite ?: 'MEFP/UCPP/UCFCM/NI Nº',
+                'titulo_superior' => $estatico['titulo_superior'] ?? 'UNIDAD DE COORDINACIÓN DE PROGRAMAS Y PROYECTOS',
+                'subtitulo_documento' => $estatico['subtitulo_documento'] ?? 'NOTA INTERNA',
+                'referencia_titulo' => $estatico['referencia_titulo'] ?? 'REMISIÓN DE DEPÓSITO Y SOLICITUD DE EMISIÓN DE FACTURA',
+                'parrafo_intro' => $estatico['parrafo_intro'] ?? '',
+                'parrafo_factura' => $estatico['parrafo_factura'] ?? '',
+                'formula_cierre' => $estatico['formula_cierre'] ?? 'Es cuanto se informa para fines consiguientes.',
+                'destinatario_nombre' => $params['destinatario_nombre'] ?? 'Humberto Nina Apaza',
+                'destinatario_cargo_institucion' => $params['destinatario_cargo_institucion'] ?? 'JEFE DE LA UNIDAD ADMINISTRATIVA FINANCIERA',
+                'via_personas' => $params['via_personas'] ?? [],
+                'remitente_cargo' => $params['remitente_cargo'] ?? 'PROFESIONAL EN COMERCIALIZACIÓN Y VENTAS',
+                'adjuntos' => $params['adjuntos'] ?? 'Adj. Boucher de Deposito Bancario',
+                'copia' => $params['copia'] ?? 'CC: Arch',
+                'logo_url' => $estatico['logo_url'] ?? '/image/plantilla/logo-ucpp-oficial.png',
+                'fondo_agua_url' => $estatico['fondo_agua_url'] ?? '/image/plantilla/fondo-agua.png',
+                'fondo_agua_opacidad' => $estatico['fondo_agua_opacidad'] ?? 25,
+                'mostrar_fondo_agua' => $estatico['mostrar_fondo_agua'] ?? true,
+            ],
+            'valores_defecto' => [
+                'fecha' => $docExistente?->fecha ? $docExistente->fecha->format('Y-m-d') : Carbon::today()->format('Y-m-d'),
+                'cite' => $docExistente?->cite ?? '',
+                'hoja_ruta' => $docExistente?->hoja_ruta ?? ($params['hoja_ruta'] ?? ''),
+                'moscas' => $docExistente?->moscas ?? ($params['moscas'] ?? 'HNA/RMRR/JLJC/HABB'),
+                'remitente_nombre' => $snapshot['remitente_nombre'] ?? ($usuarioActual?->name ?? 'Usuario'),
+                'evento_nombre' => $eventoNombre,
+                'espacios_texto' => $espacios,
+                'fechas_evento_texto' => $fechasEventoTexto,
+                'monto_cotizado_texto' => $montoCotizadoTexto,
+                'depositos_detalle' => !empty($snapshot['depositos_detalle']) ? $snapshot['depositos_detalle'] : $depositosDefault,
+                'facturas_detalle' => !empty($snapshot['facturas_detalle']) ? $snapshot['facturas_detalle'] : $facturasDefault,
+                'contacto_entrega_nombre' => !empty($snapshot['contacto_entrega_nombre']) ? $snapshot['contacto_entrega_nombre'] : ($contacto?->nombre ? 'Sr(a). ' . $contacto->nombre : 'Sr. Cliente'),
+                'contacto_entrega_telefono' => !empty($snapshot['contacto_entrega_telefono']) ? $snapshot['contacto_entrega_telefono'] : ($contacto?->telefono ?? ''),
+            ],
+        ]);
+    }
+
+    /**
+     * Guarda / actualiza la Nota Interna de Emisión de Factura antes de su firma.
+     */
+    public function guardarEmisionFactura(Request $request, $cotizacionId)
+    {
+        $cotizacion = Cotizacion::findOrFail($cotizacionId);
+
+        $docExistente = CotizacionDocumento::where('cotizacion_id', $cotizacion->id)
+            ->where('codigo_tipo', 'EMISION_FACTURA')
+            ->first();
+
+        if ($docExistente && ($docExistente->bloqueado || !empty($docExistente->pdf_firmado_path))) {
+            return response()->json([
+                'message' => 'La Nota Interna de Emisión de Factura ya cuenta con su versión firmada y se encuentra bloqueada.',
+            ], 422);
+        }
+
+        $validated = $request->validate([
+            'fecha' => 'required|date',
+            'cite' => 'required|string|max:80',
+            'hoja_ruta' => 'nullable|string|max:120',
+            'moscas' => 'nullable|string|max:80',
+            'depositos_detalle' => 'required|array|min:1',
+            'facturas_detalle' => 'required|array|min:1',
+            'contacto_entrega_nombre' => 'required|string|max:200',
+            'contacto_entrega_telefono' => 'nullable|string|max:60',
+            'html_canvas' => 'nullable|string',
+        ]);
+
+        $plantilla = PlantillaDocumento::where('codigo', 'EMISION_FACTURA')->first();
+
+        $doc = CotizacionDocumento::updateOrCreate(
+            [
+                'cotizacion_id' => $cotizacion->id,
+                'codigo_tipo' => 'EMISION_FACTURA',
+            ],
+            [
+                'plantilla_id' => $plantilla?->id,
+                'fecha' => $validated['fecha'],
+                'cite' => trim($validated['cite']),
+                'hoja_ruta' => isset($validated['hoja_ruta']) ? trim($validated['hoja_ruta']) : null,
+                'moscas' => isset($validated['moscas']) ? mb_strtoupper(trim($validated['moscas'])) : null,
+                'snapshot_datos' => [
+                    'remitente_nombre' => Auth::user()?->name ?? 'Usuario',
+                    'depositos_detalle' => $validated['depositos_detalle'],
+                    'facturas_detalle' => $validated['facturas_detalle'],
+                    'contacto_entrega_nombre' => trim($validated['contacto_entrega_nombre']),
+                    'contacto_entrega_telefono' => isset($validated['contacto_entrega_telefono']) ? trim($validated['contacto_entrega_telefono']) : '',
+                    'html_canvas' => $validated['html_canvas'] ?? null,
+                ],
+                'pdf_path' => null,
+                'usuario_id' => Auth::id(),
+            ]
+        );
+
+        return response()->json([
+            'message' => 'Nota Interna de Emisión de Factura guardada exitosamente.',
+            'documento' => $doc,
         ]);
     }
 }

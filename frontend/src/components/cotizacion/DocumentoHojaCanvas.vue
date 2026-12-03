@@ -57,15 +57,16 @@
                     <span>{{ descargandoPdf ? 'Generando PDF...' : 'Descargar PDF' }}</span>
                 </button>
 
-                <!-- Botón de Imprimir Nativo (Multi-hoja Carta) -->
+                <!-- Botón de Imprimir PDF Oficial (DomPDF fiel) -->
                 <button
                     type="button"
                     @click="imprimirDocumento"
-                    class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border border-surface-200 dark:border-surface-700 hover:bg-surface-100 dark:hover:bg-surface-800 text-surface-700 dark:text-surface-200 flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                    title="Enviar a impresora física o virtual"
+                    :disabled="imprimiendoPdf || descargandoPdf"
+                    class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border border-surface-200 dark:border-surface-700 hover:bg-surface-100 dark:hover:bg-surface-800 text-surface-700 dark:text-surface-200 flex items-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-50"
+                    title="Imprimir el documento oficial en tamaño Carta"
                 >
-                    <i class="pi pi-print text-xs text-primary"></i>
-                    <span class="hidden sm:inline">Imprimir</span>
+                    <i :class="imprimiendoPdf ? 'pi pi-spin pi-spinner' : 'pi pi-print text-primary'" class="text-xs"></i>
+                    <span class="hidden sm:inline">{{ imprimiendoPdf ? 'Preparando...' : 'Imprimir' }}</span>
                 </button>
             </div>
         </div>
@@ -93,6 +94,7 @@
         <!-- ======================================================================= -->
         <div
             id="lienzo-impresion-documento"
+            ref="lienzoRef"
             class="flex flex-col items-center gap-8 py-4 transition-transform duration-200 origin-top"
             :style="{ transform: `scale(${zoomActual / 100})` }"
         >
@@ -165,6 +167,7 @@
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import DocumentoBloqueItem from './DocumentoBloqueItem.vue';
 import plantillaDocumentoServices from '@/services/plantillaDocumento.services';
+import { imprimirPdfBlob, imprimirLienzoHtmlAislado } from '@/utils/pdfPrinter';
 
 const props = defineProps({
     loading: {
@@ -190,6 +193,7 @@ defineEmits(['actualizar', 'descargar-pdf', 'imprimir-pdf']);
 const zoomActual = ref(95);
 const anioActual = new Date().getFullYear();
 const medidorRef = ref(null);
+const lienzoRef = ref(null);
 const paginas = ref([]);
 
 const fechaFormateada = computed(() => {
@@ -220,6 +224,7 @@ const esNotaInterna = computed(() => tipoEstructura.value === 'nota_interna');
 const esEstructuraTabular = computed(() => esInforme.value || esMemorandum.value || esNotaInterna.value);
 
 const esFormularioVerificacion = computed(() => tipoEstructura.value === 'formulario_verificacion');
+const esEmisionFactura = computed(() => tipoEstructura.value === 'emision_factura');
 const esArrendamiento = computed(() => Boolean(props.datos.esArrendamiento));
 const esServiciosAdicionales = computed(() => Boolean(props.datos.esServiciosAdicionales));
 
@@ -288,6 +293,18 @@ const listaBloques = computed(() => {
         b.push({ id: 'verif_resultado', tipo: 'verif_resultado' });
         b.push({ id: 'verif_justificacion', tipo: 'verif_justificacion' });
         b.push({ id: 'verif_nota', tipo: 'verif_nota' });
+        return b;
+    }
+
+    // CASO 0B: NOTA INTERNA DE REMISIÓN DE DEPÓSITO Y EMISIÓN DE FACTURA
+    if (esEmisionFactura.value) {
+        b.push({ id: 'factura_encabezado_ni', tipo: 'factura_encabezado_ni' });
+        b.push({ id: 'factura_tabla_cabecera', tipo: 'factura_tabla_cabecera' });
+        b.push({ id: 'factura_parrafo_depositos', tipo: 'factura_parrafo_depositos' });
+        b.push({ id: 'factura_tabla_depositos', tipo: 'factura_tabla_depositos' });
+        b.push({ id: 'factura_parrafo_solicitud', tipo: 'factura_parrafo_solicitud' });
+        b.push({ id: 'factura_tabla_detalle', tipo: 'factura_tabla_detalle' });
+        b.push({ id: 'factura_cierre_y_pie', tipo: 'factura_cierre_y_pie' });
         return b;
     }
 
@@ -515,33 +532,50 @@ onMounted(() => {
     }
 });
 
-function imprimirDocumento() {
-    // Activa la clase global de impresión en el documento
-    document.body.classList.add('imprimiendo-lienzo-oficial');
+const descargandoPdf = ref(false);
+const imprimiendoPdf = ref(false);
 
-    setTimeout(() => {
-        window.print();
-        setTimeout(() => {
-            document.body.classList.remove('imprimiendo-lienzo-oficial');
-        }, 1500);
-    }, 150);
+function capturarHtml() {
+    const scope = lienzoRef.value || document;
+    const hojasElements = scope.querySelectorAll('.hoja-carta-fisica');
+    if (!hojasElements || hojasElements.length === 0) {
+        return '';
+    }
+    return Array.from(hojasElements)
+        .map(el => el.outerHTML)
+        .join('\n');
 }
 
-const descargandoPdf = ref(false);
+async function imprimirDocumento() {
+    const htmlCompleto = capturarHtml();
+    if (!htmlCompleto) return;
+
+    const titulo = props.datos?.titulo || 'Documento_Oficial';
+    try {
+        imprimiendoPdf.value = true;
+        const res = await plantillaDocumentoServices.htmlAPdf({
+            html: htmlCompleto,
+            titulo
+        });
+        const blob = new Blob([res.data], { type: 'application/pdf' });
+        await imprimirPdfBlob(blob, titulo);
+    } catch (e) {
+        console.warn('Error al generar PDF para impresión, usando lienzo aislado:', e);
+        if (lienzoRef.value) {
+            imprimirLienzoHtmlAislado(lienzoRef.value, titulo);
+        }
+    } finally {
+        imprimiendoPdf.value = false;
+    }
+}
 
 async function descargarPdf() {
     try {
         descargandoPdf.value = true;
-        
-        // Extraer el HTML completo de todas las hojas físicas de la vista (encabezado, marca de agua, contenido y pie)
-        const hojasElements = document.querySelectorAll('#lienzo-impresion-documento .hoja-carta-fisica');
-        if (!hojasElements || hojasElements.length === 0) {
+        const htmlCompleto = capturarHtml();
+        if (!htmlCompleto) {
             return;
         }
-
-        const htmlCompleto = Array.from(hojasElements)
-            .map(el => el.outerHTML)
-            .join('\n');
 
         const payload = {
             html: htmlCompleto,
@@ -567,6 +601,7 @@ async function descargarPdf() {
 }
 
 defineExpose({
+    capturarHtml,
     descargarPdf,
     imprimirDocumento,
     repaginar
@@ -632,6 +667,29 @@ p {
 
 
 /* TABLAS OFICIALES DE VERIFICACIÓN DE HABILITACIÓN (PARIDAD 1:1 CON DOMPDF) */
+:deep(.tabla-nota-interna-oficial) {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    margin-top: 4pt;
+    margin-bottom: 6pt;
+    font-size: 8.5pt;
+    line-height: 1.12;
+}
+:deep(.tabla-nota-interna-oficial th),
+:deep(.tabla-nota-interna-oficial td) {
+    border: 1px solid #000000;
+    padding: 3px 5px;
+    vertical-align: middle;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+:deep(.tabla-nota-interna-oficial th) {
+    background-color: #d9d9d9;
+    font-weight: bold;
+    color: #000000;
+    text-align: center;
+}
 :deep(.tabla-verificacion-oficial) {
     width: 100%;
     border-collapse: collapse;

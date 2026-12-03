@@ -2,6 +2,9 @@
 
 > **Documento de Contexto Compartido para Claude, Agentes de IA y Desarrolladores.**
 > Contiene todas las decisiones de arquitectura, comandos frecuentes, integraciones, credenciales de desarrollo y el estado actual del sistema.
+>
+> ⚠️ **DIRECTORIO RAÍZ DEL PROYECTO ACTIVO:** `/home/r16by/Proyectos/gestionEventos`
+> Todo comando, edición de código, control de versiones y ejecución Docker pertenece exclusivamente a este repositorio (`gestionEventos`). La carpeta `/home/r16by/Proyectos/CFCHM_LARAVEL` es solo un respaldo histórico de referencia externa y **NO debe ser editada ni utilizada como directorio de trabajo**.
 
 ---
 
@@ -259,5 +262,54 @@ Al pulsar el botón **"Confirmar Reserva / Registrar Anticipo"**, el modal ejecu
   * Cuadrícula Bento de metadatos (4 métricas clave).
   * Desglose contable tabular y total institucional.
 
+---
 
+## 13. Protocolo de Ingeniería Agéntica y Bucle de Calidad (Quality Gate)
 
+Cualquier agente de IA o desarrollador que opere en este repositorio debe cumplir obligatoriamente las siguientes 4 reglas de trabajo:
+
+1. **Protocolo de Edición Quirúrgica (Atomic Diffs):**
+   * PROHIBIDO reescribir archivos completos de cientos de líneas cuando solo se necesita cambiar una función, un bloque de estilos o un endpoint.
+   * Modificar únicamente el bloque exacto para preservar comentarios, lógica adyacente y minimizar el riesgo de regresiones.
+
+2. **Regla Inviolable: CERO CÓDIGO HUÉRFANO:**
+   * Al reemplazar una función (ej: sustituir `getSpaceMinPrice` por `getSpacePriceLabel`), la función antigua debe eliminarse por completo en la misma pasada.
+   * Prohibido dejar variables no leídas, imports muertos o endpoints abandonados.
+   * Al eliminar archivos de soporte o constantes obsoletas, verificar exhaustivamente que ningún componente o servicio mantenga importaciones hacia ellos.
+
+3. **Bucle de Verificación Obligatorio antes de dar por buena una tarea:**
+   * **Frontend:** Correr siempre dentro del contenedor:
+     ```bash
+     docker exec gestion_frontend_vue npm run build
+     ```
+     Verificar que la salida sea `✓ built in Xs` con **cero errores** de compilación o de tipado.
+   * **Backend:** Si se tocaron controladores o modelos PHP, verificar sintaxis:
+     ```bash
+     docker exec gestion_backend_laravel php -l <ruta-del-archivo.php>
+     ```
+     Y si se agregaron rutas nuevas:
+     ```bash
+     docker exec gestion_backend_laravel php artisan route:list
+     ```
+
+4. **Principio Human-in-the-Loop:**
+   * En refactorizaciones de impacto o migraciones de base de datos (`migrate:fresh`), explicar primero el impacto y solicitar la confirmación del usuario antes de ejecutar acciones destructivas.
+
+---
+
+## 14. Catálogo de Skills Oficiales del Proyecto (`.agents/skills/`)
+
+El repositorio cuenta con 4 skills especializadas y modulares en `.agents/skills/`. Los agentes deben invocarlas según el tipo de tarea:
+
+1. **Metodología y Asesor de Desarrollo con IA:**
+   * Archivo: [`.agents/skills/asesor-desarrollo-ia-cfchm/SKILL.md`](file:///.agents/skills/asesor-desarrollo-ia-cfchm/SKILL.md)
+   * Uso: Guía metodológica para el agente y el desarrollador. Explica el porqué de cada decisión técnica, el árbol de decisión (Prompt vs Skill vs Tool vs Regla) y el ciclo de calidad de 5 fases.
+2. **Arquitectura Modular y Reglas de Dominio:**
+   * Archivo: [`.agents/skills/arquitectura-modular-cfchm/SKILL.md`](file:///.agents/skills/arquitectura-modular-cfchm/SKILL.md)
+   * Uso: Crear o refactorizar controladores (Slim Controllers), servicios de red (`src/services/`), separación de vistas y componentes modulares.
+3. **Maquetado y Estándar Visual Institucional:**
+   * Archivo: [`.agents/skills/maquetado-vistas-cfchm/SKILL.md`](file:///.agents/skills/maquetado-vistas-cfchm/SKILL.md)
+   * Uso: Maquetación de vistas, tipografía (14px base, cero `text-[10px]`), paleta semántica PrimeVue Aura y diseño ejecutivo de modales/tablas.
+4. **Previsualización Interactiva de Documentos:**
+   * Archivo: [`.agents/skills/previsualizacion-documentos-cfchm/SKILL.md`](file:///.agents/skills/previsualizacion-documentos-cfchm/SKILL.md)
+   * Uso: Carga, visualización y descarga de comprobantes, vouchers de pago, respaldos y resoluciones con el componente oficial de 3 botones.

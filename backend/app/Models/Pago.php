@@ -16,6 +16,7 @@ class Pago extends Model
         'boucher_path',
         'banco_id',
         'estado',
+        'tipo_pago',
         'verificado_por',
         'fecha_verificacion',
         'motivo_rechazo',

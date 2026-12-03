@@ -224,4 +224,9 @@ class Cotizacion extends Model
             }
         });
     }
+
+    public function documentosLegales()
+    {
+        return $this->hasMany(DocumentoLegalCotizacion::class, 'cotizacion_id');
+    }
 }

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Cliente;
 use App\Models\NaturalezaJuridica;
+use App\Models\RequisitoLegalNaturaleza;
 use Illuminate\Database\Seeder;
 
 class NaturalezaJuridicaSeeder extends Seeder
@@ -91,6 +92,23 @@ class NaturalezaJuridicaSeeder extends Seeder
                     'activo' => true,
                 ]
             );
+
+            foreach ($item['requisitos'] as $idx => $reqTexto) {
+                $orden = $idx + 1;
+                $obligatorio = !str_contains(mb_strtolower($reqTexto), 'cuando corresponda');
+                $nombreCorto = mb_strlen($reqTexto) > 90 ? mb_substr($reqTexto, 0, 87) . '...' : $reqTexto;
+                RequisitoLegalNaturaleza::updateOrCreate(
+                    ['codigo' => "{$item['codigo']}_{$orden}"],
+                    [
+                        'naturaleza_juridica_id' => $nat->id,
+                        'nombre' => $nombreCorto,
+                        'descripcion' => $reqTexto,
+                        'obligatorio' => $obligatorio,
+                        'orden' => $orden,
+                        'activo' => true,
+                    ]
+                );
+            }
 
             // Vincular clientes existentes que coincidan por nombre
             Cliente::withTrashed()

@@ -741,6 +741,75 @@
                     </div>
                 </div>
 
+                <!-- BLOQUES EMISION DE FACTURA -->
+                <div v-show="tabActiva === 'factura_cabecera'" class="p-4 rounded-2xl bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 shadow-xs space-y-3 text-xs">
+                    <div class="pb-2 border-b border-surface-200 dark:border-surface-700 font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider flex items-center gap-2">
+                        <i class="pi pi-users text-primary"></i> Cabecera Nota Interna (A / VÍA / DE / REF)
+                    </div>
+                    <div>
+                        <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase mb-1">A: (Destinatario)</label>
+                        <InputText v-model="form.parametros.destinatario_nombre" fluid class="text-xs mb-1.5" placeholder="Nombre" />
+                        <InputText v-model="form.parametros.destinatario_cargo_institucion" fluid class="text-xs" placeholder="Cargo" />
+                    </div>
+                    <div class="pt-2 border-t border-surface-200 dark:border-surface-700 space-y-2">
+                        <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase">VÍA: (Autoridades intermedias)</label>
+                        <div v-for="(vp, vIdx) in (form.parametros.via_personas || [])" :key="vIdx" class="p-2 rounded-lg bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 space-y-1">
+                            <InputText v-model="form.parametros.via_personas[vIdx].nombre" fluid class="text-xs" placeholder="Nombre" />
+                            <InputText v-model="form.parametros.via_personas[vIdx].cargo" fluid class="text-xs" placeholder="Cargo" />
+                        </div>
+                    </div>
+                    <div class="pt-2 border-t border-surface-200 dark:border-surface-700">
+                        <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase mb-1">DE: (Usuario que genera la solicitud)</label>
+                        <div class="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-[#990033] dark:text-rose-300 font-semibold text-xs mb-1.5">
+                            Dinámico: Usuario autenticado (Ej. Heidy Alicia Burgoa Beltrán)
+                        </div>
+                        <InputText v-model="form.parametros.remitente_cargo" fluid class="text-xs" placeholder="Cargo por defecto" />
+                    </div>
+                    <div class="pt-2 border-t border-surface-200 dark:border-surface-700">
+                        <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase mb-1">REF.: (Título fijo)</label>
+                        <InputText v-model="form.estatico.referencia_titulo" fluid class="text-xs" />
+                    </div>
+                </div>
+
+                <div v-show="tabActiva === 'factura_cuerpo'" class="p-4 rounded-2xl bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 shadow-xs space-y-3 text-xs">
+                    <div class="pb-2 border-b border-surface-200 dark:border-surface-700 font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider flex items-center gap-2">
+                        <i class="pi pi-align-left text-primary"></i> Redacción y Simulación de Fechas
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5">
+                        <label class="block font-bold text-amber-800 dark:text-amber-200 uppercase text-[11px]">Simular duración del evento (Vista Previa)</label>
+                        <div class="flex gap-2">
+                            <Button
+                                label="1 Día (1 fecha)"
+                                size="small"
+                                :severity="simularRangoFactura === 'un_dia' ? 'primary' : 'secondary'"
+                                :outlined="simularRangoFactura !== 'un_dia'"
+                                class="flex-1 text-xs"
+                                @click="simularRangoFactura = 'un_dia'"
+                            />
+                            <Button
+                                label="2+ Días (Varias fechas)"
+                                size="small"
+                                :severity="simularRangoFactura === 'varios_dias' ? 'primary' : 'secondary'"
+                                :outlined="simularRangoFactura !== 'varios_dias'"
+                                class="flex-1 text-xs"
+                                @click="simularRangoFactura = 'varios_dias'"
+                            />
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase mb-1">Párrafo Introductorio (Depósitos)</label>
+                        <Textarea v-model="form.estatico.parrafo_intro" rows="4" fluid autoResize class="text-xs" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase mb-1">Texto Previo a Tabla Factura</label>
+                        <InputText v-model="form.estatico.parrafo_factura" fluid class="text-xs" />
+                    </div>
+                    <div>
+                        <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase mb-1">Fórmula de Cierre</label>
+                        <InputText v-model="form.estatico.formula_cierre" fluid class="text-xs" />
+                    </div>
+                </div>
+
             </div>
 
             <!-- ======================================================================= -->
@@ -1034,12 +1103,22 @@ const tipoEstructuraActiva = computed(() => {
 });
 
 const esFormularioVerificacion = computed(() => tipoEstructuraActiva.value === 'formulario_verificacion');
+const esEmisionFactura = computed(() => tipoEstructuraActiva.value === 'emision_factura');
+const simularRangoFactura = ref('un_dia');
 const esInforme = computed(() => tipoEstructuraActiva.value === 'informe_tecnico');
 const esNotaInterna = computed(() => tipoEstructuraActiva.value === 'nota_interna');
 const esMemorandum = computed(() => tipoEstructuraActiva.value === 'memorandum');
 const esEstructuraTabular = computed(() => esInforme.value || esNotaInterna.value || esMemorandum.value);
 
 const tabsEditor = computed(() => {
+    if (esEmisionFactura.value) {
+        return [
+            { id: 'membrete', label: '1. Membrete / CITE', icon: 'pi pi-id-card' },
+            { id: 'factura_cabecera', label: '2. A / VÍA / DE / REF', icon: 'pi pi-users' },
+            { id: 'factura_cuerpo', label: '3. Cuerpo y Fechas', icon: 'pi pi-align-left' },
+            { id: 'pie', label: '4. H.R. y Moscas', icon: 'pi pi-envelope' },
+        ];
+    }
     if (esFormularioVerificacion.value) {
         return [
             { id: 'membrete', label: '1. Membrete', icon: 'pi pi-id-card' },
@@ -1170,6 +1249,25 @@ const datosCanvasSimulados = computed(() => ({
     esGenerico: esGenerico.value,
     resaltar_variables: true,
     titulo: form.titulo || 'Documento_Oficial',
+    ...(esEmisionFactura.value ? {
+        cite: form.parametros?.cite || '0683',
+        prefijo_cite: form.prefijo_cite || 'MEFP/UCPP/UCFCM/NI Nº',
+        destinatario_nombre: form.parametros?.destinatario_nombre || 'Humberto Nina Apaza',
+        destinatario_cargo_institucion: form.parametros?.destinatario_cargo_institucion || 'JEFE DE LA UNIDAD ADMINISTRATIVA FINANCIERA',
+        via_personas: form.parametros?.via_personas || [],
+        remitente_nombre: 'Heidy Alicia Burgoa Beltrán',
+        remitente_cargo: form.parametros?.remitente_cargo || 'PROFESIONAL EN COMERCIALIZACIÓN Y VENTAS',
+        evento_nombre: 'ASAMBLEA DE CIRCUITO DE LOS TESTIGOS DE JEHOVÁ AYMARA (AP-1)',
+        espacios_texto: 'Teatro Auditorio Illimani',
+        fechas_evento_texto: simularRangoFactura.value === 'varios_dias' ? 'del 27 al 28 de diciembre del 2026' : '27 de diciembre del 2026',
+        monto_cotizado_texto: '7.500',
+        contacto_entrega_nombre: 'Sr. Manuel Salas',
+        contacto_entrega_telefono: 'xxx',
+        hoja_ruta: form.parametros?.hoja_ruta || '2026-45040-R',
+        moscas: form.parametros?.moscas || 'HNA/RMRR/JLJC/HABB',
+        adjuntos: form.parametros?.adjuntos || 'Adj. Boucher de Deposito Bancario',
+        copia: form.parametros?.copia || 'CC: Arch',
+    } : {}),
     ...(esFormularioVerificacion.value ? {
         fecha_solicitud_texto: '30/11/2026',
         denominacion_evento: 'FERIA INTERNACIONAL DE TECNOLOGÍA E INNOVACIÓN 2026',

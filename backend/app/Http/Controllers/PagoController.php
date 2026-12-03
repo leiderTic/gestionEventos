@@ -24,12 +24,14 @@ class PagoController extends Controller
             'fecha_deposito' => 'required|date',
             'nro_comprobante' => 'required|string',
             'banco_id' => 'required|exists:bancos,id',
-            'boucher' => 'required|image|mimes:jpeg,png,jpg|max:2048',
+            'boucher' => 'required|file|mimes:jpeg,png,jpg,pdf|max:4096',
+            'tipo_pago' => 'nullable|string|in:ANTICIPO,GARANTIA,SALDO,OTRO',
         ]);
 
         // Validar rango del anticipo para confirmación de reserva (entre el 20% y el 100% del monto total)
         $montoTotal = (float) ($cotizacion->monto_total ?? 0);
-        if ($montoTotal > 0 && ($cotizacion->paso <= 1 || $cotizacion->pagos()->count() === 0)) {
+        $tipoPago = strtoupper($request->input('tipo_pago', 'ANTICIPO'));
+        if ($tipoPago === 'ANTICIPO' && $montoTotal > 0 && ($cotizacion->paso <= 1 || $cotizacion->pagos()->where('tipo_pago', 'ANTICIPO')->count() === 0)) {
             $minimo = round($montoTotal * 0.20, 2);
             $maximo = round($montoTotal, 2);
             $ingresado = round((float) $request->monto_pagado, 2);
@@ -62,6 +64,7 @@ class PagoController extends Controller
                 'boucher_path' => $path,
                 'banco_id' => $request->banco_id,
                 'estado' => 'pendiente',
+                'tipo_pago' => strtoupper($request->input('tipo_pago', 'ANTICIPO')),
             ]);
 
             $cotizacion->pagos()->attach($pago->id);

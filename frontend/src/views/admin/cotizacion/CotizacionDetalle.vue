@@ -129,13 +129,30 @@
                                     class="inline-block"
                                 >
                                     <Button
-                                        label="Confirmar Reserva / Anticipo"
-                                        icon="pi pi-check-circle"
+                                        :label="(cotizacion.reserva || (cotizacion.pagos && cotizacion.pagos.length > 0)) ? 'Editar Reserva / Bouchers' : 'Registrar Anticipo y Reserva'"
+                                        :icon="(cotizacion.reserva || (cotizacion.pagos && cotizacion.pagos.length > 0)) ? 'pi pi-pencil' : 'pi pi-check-circle'"
                                         size="small"
-                                        severity="primary"
+                                        :severity="(cotizacion.reserva || (cotizacion.pagos && cotizacion.pagos.length > 0)) ? 'secondary' : 'primary'"
+                                        :outlined="Boolean(cotizacion.reserva || (cotizacion.pagos && cotizacion.pagos.length > 0))"
                                         class="font-bold shadow-xs"
                                         :disabled="!tieneDocumentosCompletosParaReserva"
                                         @click="abrirModalReserva"
+                                    />
+                                </span>
+                                <span
+                                    v-if="puedeConfirmarReserva"
+                                    v-tooltip.bottom="tooltipFinalizarPaso1"
+                                    class="inline-block"
+                                >
+                                    <Button
+                                        label="Confirmar y Enviar a UAF"
+                                        icon="pi pi-send"
+                                        size="small"
+                                        severity="success"
+                                        class="font-bold shadow-xs"
+                                        :disabled="!puedeFinalizarPaso1"
+                                        :loading="finalizandoPaso1"
+                                        @click="finalizarPaso1"
                                     />
                                 </span>
                             </template>
@@ -228,18 +245,22 @@
                         :docVerificacionHabilitacion="docVerificacionHabilitacion"
                         :docRespuestaArrendamiento="docRespuestaArrendamiento"
                         :docRespuestaServicios="docRespuestaServicios"
+                        :docEmisionFactura="docEmisionFactura"
                         :canEditar="puedeEditar"
+                        :canEditarPaso2="!esSoloLectura"
                         @abrir-documentos-base="abrirModalDocumentosBase"
                         @abrir-verificacion-habilitacion="abrirModalVerificacion"
                         @abrir-respuesta-arrendamiento="abrirModalDocumento('respuesta-arrendamiento')"
                         @abrir-respuesta-servicios="abrirModalDocumento('respuesta-servicios-adicionales')"
+                        @abrir-emision-factura="abrirModalEmisionFactura"
                         @abrir-subir-firmado="abrirModalSubirFirmado"
                         @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
                         @pago-actualizado="fetchCotizacion"
                     />
 
-                    <!-- DESGLOSE CONTABLE DE ÍTEMS (Espacios y Servicios) -->
-                    <div class="mt-6">
+                    <!-- DESGLOSE CONTABLE + DOCUMENTACIÓN LEGAL DEL CLIENTE (2 COLUMNAS BALANCEADAS) -->
+                    <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                        <div class="lg:col-span-5 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 p-4">
                         <div class="flex items-center justify-between pb-2 mb-2 border-b border-surface-200 dark:border-surface-800 text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider">
                             <span>Concepto / Arrendamiento</span>
                             <span>Monto Total</span>
@@ -294,7 +315,6 @@
                         <div v-if="(!cotizacion.tarifas || cotizacion.tarifas.length === 0) && (!cotizacion.servicios || cotizacion.servicios.length === 0)" class="py-4 text-center text-sm text-surface-500">
                             No se registran ítems cotizados.
                         </div>
-                    </div>
 
                     <!-- RESUMEN FINANCIERO Y TOTAL INSTITUCIONAL -->
                     <div class="mt-6 p-4 rounded-xl bg-surface-50 dark:bg-surface-800/50 border border-surface-200 dark:border-surface-700 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
@@ -303,13 +323,107 @@
                             <p class="m-0 text-xs text-surface-500">Validez sujeta a confirmación de reserva y suscripción de contrato.</p>
                         </div>
 
-                        <div class="flex items-baseline gap-4 self-end md:self-center">
+                        <div class="flex items-baseline gap-3 self-end md:self-center shrink-0">
                             <span class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider">
                                 Total Cotización
                             </span>
-                            <span class="text-2xl font-black text-surface-900 dark:text-surface-0">
+                            <span class="text-xl font-black text-surface-900 dark:text-surface-0 whitespace-nowrap">
                                 Bs {{ formatCurrency(cotizacion.monto_total) }}
                             </span>
+                        </div>
+                    </div>
+                        </div>
+
+                        <!-- COLUMNA DERECHA: DOCUMENTACIÓN LEGAL REQUERIDA SEGÚN NATURALEZA JURÍDICA -->
+                        <div class="lg:col-span-7 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 p-4 space-y-3">
+                            <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-surface-200 dark:border-surface-800 flex-wrap">
+                                <div class="flex items-center gap-2.5">
+                                    <div class="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                        <i class="pi pi-folder-open text-sm"></i>
+                                    </div>
+                                    <div>
+                                        <h4 class="text-xs font-bold text-surface-900 dark:text-surface-0 uppercase tracking-wider m-0">
+                                            Documentación Legal del Cliente
+                                        </h4>
+                                        <p class="text-[11px] text-surface-500 m-0 mt-0.5">
+                                            {{ docsLegalesData.solicitante_tipo === 'INSTITUCION' ? 'Institución:' : 'Persona:' }}
+                                            <strong class="text-surface-700 dark:text-surface-200">{{ docsLegalesData.solicitante_nombre || '-' }}</strong>
+                                            · {{ docsLegalesData.titulo_requisitos || 'Requisitos según naturaleza jurídica' }}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <Tag :value="docsLegalesData.naturaleza_juridica || 'General'" severity="info" class="text-[11px]" />
+                                    <Tag
+                                        :value="`${docsLegalesData.subidos.length}/${docsLegalesData.requisitos.length}`"
+                                        :severity="docsLegalesData.requisitos.length > 0 && docsLegalesData.subidos.length >= docsLegalesData.requisitos.length ? 'success' : 'warn'"
+                                        class="text-[11px]"
+                                    />
+                                </div>
+                            </div>
+
+                            <div v-if="cargandoLegales" class="py-6 text-center text-xs text-surface-500">
+                                <i class="pi pi-spin pi-spinner mr-1"></i> Cargando requisitos legales...
+                            </div>
+
+                            <div v-else class="space-y-2">
+                                <div
+                                    v-for="(reqItem, idx) in docsLegalesData.requisitos"
+                                    :key="'card-' + (reqItem.id || idx)"
+                                    class="p-2.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                                    :class="buscarDocLegalSubido(reqItem)
+                                        ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20'
+                                        : 'border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-900/40'"
+                                >
+                                    <div class="flex items-start gap-2 min-w-0 flex-1">
+                                        <span class="text-xs font-bold text-primary shrink-0 mt-0.5">{{ getRomano(idx) }}.</span>
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-semibold text-surface-800 dark:text-surface-100 m-0 leading-snug">
+                                                {{ reqItem.descripcion || reqItem }}
+                                                <span v-if="reqItem.obligatorio === false" class="ml-1 text-[10px] font-bold text-amber-600">(Opcional)</span>
+                                            </p>
+                                            <span v-if="buscarDocLegalSubido(reqItem)" class="text-[11px] text-emerald-600 font-semibold block mt-0.5 truncate">
+                                                <i class="pi pi-check-circle text-[10px]"></i>
+                                                {{ buscarDocLegalSubido(reqItem).nombre_archivo_original || 'Archivo cargado' }}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <a
+                                            v-if="buscarDocLegalSubido(reqItem)"
+                                            :href="getStorageUrl(buscarDocLegalSubido(reqItem).archivo_path)"
+                                            target="_blank"
+                                            class="p-button p-component p-button-sm p-button-outlined p-button-secondary !py-1 !px-2 text-xs font-semibold no-underline"
+                                            title="Ver archivo"
+                                        >
+                                            <i class="pi pi-eye text-xs" />
+                                        </a>
+                                        <Button
+                                            v-if="!esSoloLectura"
+                                            :label="buscarDocLegalSubido(reqItem) ? 'Cambiar' : 'Subir PDF'"
+                                            :icon="buscarDocLegalSubido(reqItem) ? 'pi pi-refresh' : 'pi pi-upload'"
+                                            :severity="buscarDocLegalSubido(reqItem) ? 'secondary' : 'primary'"
+                                            :outlined="Boolean(buscarDocLegalSubido(reqItem))"
+                                            size="small"
+                                            :loading="subiendoLegalIdx === idx"
+                                            class="!py-1 !px-2.5 text-xs font-semibold"
+                                            @click="triggerUploadLegal(idx)"
+                                        />
+                                        <Button
+                                            v-if="!esSoloLectura && buscarDocLegalSubido(reqItem)"
+                                            icon="pi pi-trash"
+                                            severity="danger"
+                                            text
+                                            size="small"
+                                            class="!py-1 !px-1.5"
+                                            title="Eliminar archivo"
+                                            @click="eliminarDocLegal(buscarDocLegalSubido(reqItem).id)"
+                                        />
+                                    </div>
+                                </div>
+                                <input type="file" ref="fileLegalInput" class="hidden" accept=".pdf,.jpg,.jpeg,.png" @change="onUploadLegalSelected" />
+                            </div>
                         </div>
                     </div>
 
@@ -1113,6 +1227,79 @@
                         </div>
                     </div>
 
+                    <!-- SECCIÓN 2C: PAGO DE GARANTÍA 20% (OPCIONAL EN ESTA ETAPA) -->
+                    <div class="border border-surface-200 dark:border-surface-800 rounded-xl p-5 bg-surface-50/50 dark:bg-surface-900/40 shadow-xs space-y-4">
+                        <div class="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-800 flex-wrap gap-2">
+                            <div class="flex items-center gap-2.5">
+                                <div class="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-600 flex items-center justify-center font-bold text-xs">
+                                    <i class="pi pi-shield text-xs"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0 leading-tight">
+                                        Pago de Garantía (20% — Bs {{ formatCurrency(garantiaReserva) }})
+                                    </h4>
+                                    <span class="text-xs text-surface-500 font-medium">Opcional en esta etapa si el cliente ya realizó el depósito</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <Checkbox v-model="formReserva.incluir_garantia" binary inputId="chk_garantia_opt" />
+                                <label for="chk_garantia_opt" class="text-xs font-bold text-surface-700 dark:text-surface-200 cursor-pointer">
+                                    Registrar garantía ahora
+                                </label>
+                            </div>
+                        </div>
+
+                        <div v-if="formReserva.incluir_garantia" class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                            <div class="md:col-span-4 flex flex-col gap-1.5">
+                                <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">
+                                    Boucher de Garantía <span class="text-red-500">*</span>
+                                </label>
+                                <div @click="$refs.fileGarantia.click()"
+                                    class="relative flex flex-col items-center justify-center h-[145px] border-2 border-dashed rounded-xl bg-surface-0 dark:bg-surface-900/60 hover:bg-surface-100/50 transition-all cursor-pointer overflow-hidden group"
+                                    :class="formReserva.garantia_boucher ? 'border-sky-500' : 'border-surface-300 dark:border-surface-700'">
+                                    <template v-if="garantiaPreviewUrl">
+                                        <img :src="garantiaPreviewUrl" class="w-full h-full object-contain p-2" />
+                                        <div class="absolute inset-x-0 bottom-0 bg-surface-900/80 backdrop-blur-xs text-white text-xs py-1.5 px-3 flex items-center justify-between">
+                                            <span class="truncate max-w-[140px]">{{ formReserva.garantia_boucher?.name || 'Boucher cargado' }}</span>
+                                            <i class="pi pi-refresh text-xs"></i>
+                                        </div>
+                                    </template>
+                                    <template v-else>
+                                        <div class="w-10 h-10 rounded-full bg-sky-500/10 text-sky-600 flex items-center justify-center mb-2">
+                                            <i class="pi pi-cloud-upload text-xl"></i>
+                                        </div>
+                                        <span class="text-xs font-bold text-surface-800 dark:text-surface-200">Subir imagen boucher</span>
+                                        <span class="text-xs text-surface-500 dark:text-surface-400">JPG o PNG del depósito bancario</span>
+                                    </template>
+                                </div>
+                                <input type="file" ref="fileGarantia" @change="onFileSelect($event, 'garantia_boucher')" class="hidden" accept=".jpg,.jpeg,.png" />
+                            </div>
+                            <div class="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="flex flex-col gap-1.5">
+                                    <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Nº Comprobante <span class="text-red-500">*</span></label>
+                                    <InputText v-model="formReserva.garantia_comprobante" placeholder="Ej: 779612857" class="w-full" />
+                                </div>
+                                <div class="flex flex-col gap-1.5">
+                                    <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Banco / Institución <span class="text-red-500">*</span></label>
+                                    <Select v-model="formReserva.garantia_banco_id" :options="bancos" optionLabel="nombre" optionValue="id" placeholder="Selecciona banco..." class="w-full" />
+                                </div>
+                                <div class="flex flex-col gap-1.5">
+                                    <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Fecha de Depósito <span class="text-red-500">*</span></label>
+                                    <DatePicker v-model="formReserva.garantia_fecha" fluid iconDisplay="input" showIcon placeholder="dd/mm/aaaa" />
+                                </div>
+                                <div class="flex flex-col gap-1.5">
+                                    <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Monto Garantía (Bs) <span class="text-red-500">*</span></label>
+                                    <div class="flex items-stretch rounded-xl overflow-hidden border border-surface-300 dark:border-surface-700 bg-surface-0 dark:bg-surface-900">
+                                        <span class="bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 px-3 flex items-center text-xs font-bold border-r border-surface-300 dark:border-surface-700">Bs</span>
+                                        <InputNumber v-model="formReserva.garantia_monto" class="flex-1 !border-none" :unstyled="true"
+                                            inputClass="w-full px-3 py-2 border-none font-bold text-base text-surface-900 dark:text-surface-0 focus:outline-none bg-transparent"
+                                            mode="decimal" :minFractionDigits="2" :maxFractionDigits="2" placeholder="0.00" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- SECCIÓN 3: REUNIÓN OPERATIVA -->
                     <div class="border border-surface-200 dark:border-surface-800 rounded-xl p-5 bg-surface-50/50 dark:bg-surface-900/40 shadow-xs space-y-4">
                         <div class="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-800">
@@ -1122,7 +1309,7 @@
                                 </div>
                                 <div>
                                     <h4 class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0 leading-tight">
-                                        Programación de Reunión Operativa (Art. 41)
+                                        Reunión Operativa (Art. 41)
                                     </h4>
                                     <span class="text-xs text-surface-500 font-medium">Coordinación de montaje, técnica y logística</span>
                                 </div>
@@ -1153,6 +1340,22 @@
                             <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Observaciones de Coordinación</label>
                             <Textarea v-model="formReserva.observaciones_reunion" rows="2"
                                 placeholder="Aspectos técnicos y logísticos a coordinar..." class="w-full text-sm" />
+                        </div>
+
+                        <div class="flex flex-col gap-1.5">
+                            <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Acta de Reunión (PDF)</label>
+                            <div @click="$refs.fileActaReserva.click()"
+                                class="flex items-center justify-between h-[42px] px-3.5 border rounded-xl bg-surface-0 dark:bg-surface-800/80 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors cursor-pointer"
+                                :class="formReserva.archivo_acta ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300' : 'border-surface-300 dark:border-surface-700 text-surface-600 dark:text-surface-400'">
+                                <div class="flex items-center gap-2 truncate">
+                                    <i class="pi" :class="formReserva.archivo_acta ? 'pi-file-pdf text-emerald-600' : 'pi-upload'"></i>
+                                    <span class="text-xs font-semibold truncate">
+                                        {{ formReserva.archivo_acta ? formReserva.archivo_acta.name : 'Adjuntar Acta de Reunión en formato PDF (opcional)' }}
+                                    </span>
+                                </div>
+                                <Button label="Examinar PDF" size="small" text class="!py-0 !px-2 !text-xs !font-bold shrink-0" />
+                            </div>
+                            <input type="file" ref="fileActaReserva" @change="onFileSelect($event, 'archivo_acta')" class="hidden" accept="application/pdf,.pdf" />
                         </div>
 
                         <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 p-3 rounded-xl flex items-center gap-3 text-xs text-amber-900 dark:text-amber-200 font-medium">
@@ -1194,7 +1397,7 @@
                     <div class="flex items-center gap-3">
                         <Button label="Cancelar" icon="pi pi-times" severity="secondary" text
                             @click="showModalReserva = false" class="!font-bold text-xs" />
-                        <Button label="Confirmar Reserva — Cerrar Venta" icon="pi pi-check-circle" severity="primary"
+                        <Button label="Guardar Reserva y Continuar" icon="pi pi-check-circle" severity="primary"
                             class="!py-2.5 !px-5 font-bold shadow-sm rounded-xl text-xs"
                             @click="confirmarReserva" :loading="savingReserva" />
                     </div>
@@ -1368,7 +1571,13 @@
             @saved="fetchCotizacion"
         />
 
-        <ModalRespuestaArrendamiento
+        <ModalEmisionFactura
+        v-model:visible="showModalEmisionFactura"
+        :cotizacion="cotizacion"
+        @saved="fetchCotizacion"
+    />
+
+    <ModalRespuestaArrendamiento
         v-model:visible="showModalRespuestaArrendamiento"
         :cotizacion="cotizacion"
         :tipoDocumento="tipoDocumentoActivo"
@@ -1403,6 +1612,7 @@ import bancoServices from '@/services/banco.services';
 import tiporespaldoServices from '@/services/tiporespaldo.services';
 import modalidadServices from '@/services/modalidad.services';
 import reunionServices from '@/services/reunion.services';
+import documentoServices from '@/services/documento.services';
 import pagoServices from '@/services/pago.services';
 import eventoServices from '@/services/evento.services';
 import espacioServices from '@/services/espacio.services';
@@ -1415,6 +1625,7 @@ import crmServices from '@/services/crm.services';
 import { obtenerEstadoPaso } from '@/utils/cotizacionProcesos';
 import ModalDocumentosBase from '@/components/cotizacion/ModalDocumentosBase.vue';
 import ModalRespuestaArrendamiento from '@/components/cotizacion/ModalRespuestaArrendamiento.vue';
+import ModalEmisionFactura from '@/components/cotizacion/ModalEmisionFactura.vue';
 import ModalVerificacionHabilitacion from '@/components/cotizacion/ModalVerificacionHabilitacion.vue';
 import ModalSubirDocumentoFirmado from '@/components/cotizacion/ModalSubirDocumentoFirmado.vue';
 import ModalVisorPdf from '@/components/cotizacion/ModalVisorPdf.vue';
@@ -1474,10 +1685,72 @@ const tieneDocumentosCompletosParaReserva = computed(() => {
 
 const tooltipConfirmarReserva = computed(() => {
     if (tieneDocumentosCompletosParaReserva.value) {
-        return 'Habilitado: Registrar comprobante del 20% y confirmar reserva';
+        return 'Habilitado: Registrar anticipo, respaldos y reunión operativa';
     }
     return `Debe subir primero: ${documentosPendientesParaReserva.value.join(', ')}`;
 });
+
+const docsLegalesCompletos = computed(() => {
+    if (!docsLegalesData.requisitos || docsLegalesData.requisitos.length === 0) return false;
+    return docsLegalesData.requisitos.every(req => {
+        if (req && typeof req === 'object' && req.obligatorio === false) return true;
+        return Boolean(buscarDocLegalSubido(req));
+    });
+});
+
+const pendientesParaFinalizarPaso1 = computed(() => {
+    const faltantes = [...documentosPendientesParaReserva.value];
+    if (!docsLegalesCompletos.value) {
+        const total = docsLegalesData.requisitos?.length || 0;
+        const subidos = docsLegalesData.subidos?.length || 0;
+        faltantes.push(`Documentación Legal del Cliente (${subidos}/${total})`);
+    }
+    const tieneReserva = Boolean(cotizacion.value?.reserva) && (cotizacion.value?.pagos?.length > 0) && (cotizacion.value?.respaldos?.length > 0);
+    if (!tieneReserva) {
+        faltantes.push('Anticipo, Respaldo y Reunión Operativa');
+    }
+    if (!docEmisionFactura.value) {
+        faltantes.push('Nota Interna de Emisión de Factura');
+    }
+    return faltantes;
+});
+
+const puedeFinalizarPaso1 = computed(() => {
+    return pendientesParaFinalizarPaso1.value.length === 0;
+});
+
+const tooltipFinalizarPaso1 = computed(() => {
+    if (puedeFinalizarPaso1.value) {
+        return 'Todo listo: Confirmar expediente y enviar a UAF para validación de bouchers';
+    }
+    return `Falta completar: ${pendientesParaFinalizarPaso1.value.join(' • ')}`;
+});
+
+const finalizandoPaso1 = ref(false);
+const finalizarPaso1 = async () => {
+    if (!cotizacion.value?.id || !puedeFinalizarPaso1.value) return;
+    try {
+        finalizandoPaso1.value = true;
+        const res = await cotizacionServices.finalizarPaso1(cotizacion.value.id);
+        await fetchCotizacion();
+        window.dispatchEvent(new CustomEvent('cfchm:refrescar-notificaciones'));
+        toast.add({
+            severity: 'success',
+            summary: 'Paso Completado',
+            detail: res.data?.message || 'Expediente enviado a UAF para validación de bouchers.',
+            life: 5000
+        });
+    } catch (e) {
+        toast.add({
+            severity: 'error',
+            summary: 'Requisitos Pendientes',
+            detail: e.response?.data?.message || 'No se pudo completar este paso.',
+            life: 5000
+        });
+    } finally {
+        finalizandoPaso1.value = false;
+    }
+};
 
 const puedeSubirActa = computed(() => {
     if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
@@ -1596,6 +1869,24 @@ const docVerificacionHabilitacion = computed(() => {
     return cotizacion.value.documentos.find(d => d.codigo_tipo === 'VERIFICACION_HABILITACION') || null;
 });
 
+const showModalEmisionFactura = ref(false);
+const docEmisionFactura = computed(() => {
+    if (!cotizacion.value || !cotizacion.value.documentos) return null;
+    return cotizacion.value.documentos.find(d => d.codigo_tipo === 'EMISION_FACTURA') || null;
+});
+const abrirModalEmisionFactura = () => {
+    if (docEmisionFactura.value && (docEmisionFactura.value.bloqueado || docEmisionFactura.value.pdf_firmado_path)) {
+        toast.add({
+            severity: 'info',
+            summary: 'Documento Firmado y Bloqueado',
+            detail: 'La Nota Interna de Emisión de Factura ya cuenta con respaldo firmado.',
+            life: 4000
+        });
+        return;
+    }
+    showModalEmisionFactura.value = true;
+};
+
 const abrirModalVerificacion = () => {
     const firmado = Boolean(
         docVerificacionHabilitacion.value?.pdf_firmado_path ||
@@ -1654,6 +1945,7 @@ const bancos = ref([]);
 const tiposRespaldo = ref([]);
 const modalidades = ref([]);
 const boucherPreviewUrl = ref(null);
+const garantiaPreviewUrl = ref(null);
 const verificacionMensaje = ref('');
 const verificacionEstado = ref(null); // 'success', 'error', null
 
@@ -1668,8 +1960,97 @@ const formReserva = reactive({
     reunion_fecha: null,
     reunion_hora: '10:00',
     modalidad_id: null,
-    observaciones_reunion: ''
+    observaciones_reunion: '',
+    archivo_acta: null,
+    incluir_garantia: false,
+    garantia_boucher: null,
+    garantia_comprobante: '',
+    garantia_banco_id: null,
+    garantia_fecha: new Date(),
+    garantia_monto: 0
 });
+
+const cargandoLegales = ref(false);
+const subiendoLegalIdx = ref(null);
+const uploadLegalTargetIdx = ref(null);
+const fileLegalInput = ref(null);
+const docsLegalesData = reactive({
+    solicitante_tipo: '',
+    solicitante_nombre: '',
+    naturaleza_juridica_id: null,
+    naturaleza_juridica: '',
+    titulo_requisitos: '',
+    requisitos: [],
+    subidos: []
+});
+
+const getRomano = (idx) => ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'][idx] || String(idx + 1);
+const buscarDocLegalSubido = (reqItem) => {
+    if (!reqItem) return null;
+    if (typeof reqItem === 'object' && reqItem.id) {
+        return docsLegalesData.subidos.find(d => d.requisito_legal_id === reqItem.id)
+            || docsLegalesData.subidos.find(d => d.requisito_nombre === reqItem.descripcion)
+            || null;
+    }
+    return docsLegalesData.subidos.find(d => d.requisito_nombre === reqItem) || null;
+};
+const cargarDocumentosLegales = async () => {
+    if (!cotizacion.value?.id) return;
+    try {
+        cargandoLegales.value = true;
+        const res = await documentoServices.getDocumentosLegales(cotizacion.value.id);
+        docsLegalesData.solicitante_tipo = res.data.solicitante_tipo || '';
+        docsLegalesData.solicitante_nombre = res.data.solicitante_nombre || '';
+        docsLegalesData.naturaleza_juridica_id = res.data.naturaleza_juridica_id || null;
+        docsLegalesData.naturaleza_juridica = res.data.naturaleza_juridica || '';
+        docsLegalesData.titulo_requisitos = res.data.titulo_requisitos || '';
+        docsLegalesData.requisitos = res.data.requisitos || [];
+        docsLegalesData.subidos = res.data.subidos || [];
+    } catch (e) {
+        console.error('Error al cargar documentos legales', e);
+    } finally {
+        cargandoLegales.value = false;
+    }
+};
+const triggerUploadLegal = (idx) => {
+    uploadLegalTargetIdx.value = idx;
+    fileLegalInput.value.value = '';
+    fileLegalInput.value.click();
+};
+const onUploadLegalSelected = async (event) => {
+    const file = event.target.files?.[0];
+    const idx = uploadLegalTargetIdx.value;
+    if (!file || idx === null || !cotizacion.value?.id) return;
+    const fd = new FormData();
+    const reqObj = docsLegalesData.requisitos[idx];
+    if (reqObj && typeof reqObj === 'object') {
+        if (reqObj.id) fd.append('requisito_legal_id', reqObj.id);
+        fd.append('requisito_nombre', reqObj.descripcion || reqObj.nombre || '');
+    } else {
+        fd.append('requisito_nombre', reqObj || '');
+    }
+    if (docsLegalesData.naturaleza_juridica_id) fd.append('naturaleza_juridica_id', docsLegalesData.naturaleza_juridica_id);
+    fd.append('archivo', file);
+    try {
+        subiendoLegalIdx.value = idx;
+        await documentoServices.subirDocumentoLegal(cotizacion.value.id, fd);
+        await cargarDocumentosLegales();
+        toast.add({ severity: 'success', summary: 'Documento Cargado', detail: 'Requisito legal guardado correctamente.', life: 3000 });
+    } catch (e) {
+        toast.add({ severity: 'error', summary: 'Error', detail: e.response?.data?.message || 'No se pudo subir el archivo.', life: 4000 });
+    } finally {
+        subiendoLegalIdx.value = null;
+    }
+};
+const eliminarDocLegal = async (docId) => {
+    if (!cotizacion.value?.id || !docId) return;
+    try {
+        await documentoServices.eliminarDocumentoLegal(cotizacion.value.id, docId);
+        await cargarDocumentosLegales();
+    } catch (e) {
+        toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo eliminar el archivo.', life: 3000 });
+    }
+};
 
 const loadCatalogosReserva = async () => {
     try {
@@ -1700,18 +2081,39 @@ const abrirModalReserva = () => {
         return;
     }
 
-    // Resetear form
-    formReserva.tipo_respaldo_id = tiposRespaldo.value.length > 0 ? tiposRespaldo.value[0].id : null;
+    // Precargar datos existentes si ya fueron registrados previamente en Paso 1
+    const pagosLista = cotizacion.value?.pagos || [];
+    const pagoAnt = pagosLista.find(p => p.tipo_pago === 'ANTICIPO') || pagosLista[0] || null;
+    const pagoGar = pagosLista.find(p => p.tipo_pago === 'GARANTIA') || null;
+    const resp = cotizacion.value?.respaldos?.[0] || null;
+    const reu = reunionData.value || null;
+
+    formReserva.tipo_respaldo_id = resp?.id_tipo_respaldo || (tiposRespaldo.value.length > 0 ? tiposRespaldo.value[0].id : null);
     formReserva.archivo_respaldo = null;
+
     formReserva.archivo_boucher = null;
-    formReserva.nro_comprobante = '';
-    formReserva.banco_id = bancos.value.length > 0 ? bancos.value[0].id : null;
-    formReserva.fecha_deposito = new Date();
-    formReserva.monto_deposito = Number(((cotizacion.value?.monto_total || 0) * 0.2).toFixed(2));
-    formReserva.reunion_fecha = cotizacion.value.fecha_ini ? new Date(cotizacion.value.fecha_ini) : new Date();
-    formReserva.reunion_hora = '10:00';
-    formReserva.modalidad_id = modalidades.value.length > 0 ? modalidades.value[0].id : null;
-    formReserva.observaciones_reunion = '';
+    if (boucherPreviewUrl.value && boucherPreviewUrl.value.startsWith('blob:')) URL.revokeObjectURL(boucherPreviewUrl.value);
+    boucherPreviewUrl.value = pagoAnt?.boucher_path ? getStorageUrl(pagoAnt.boucher_path) : null;
+    formReserva.nro_comprobante = pagoAnt?.nro_comprobante || '';
+    formReserva.banco_id = pagoAnt?.banco_id || (bancos.value.length > 0 ? bancos.value[0].id : null);
+    formReserva.fecha_deposito = pagoAnt?.fecha_deposito ? new Date(pagoAnt.fecha_deposito + 'T12:00:00') : new Date();
+    formReserva.monto_deposito = pagoAnt?.monto_pagado ? Number(pagoAnt.monto_pagado) : Number(((cotizacion.value?.monto_total || 0) * 0.2).toFixed(2));
+
+    formReserva.reunion_fecha = reu?.fecha ? new Date(reu.fecha + 'T12:00:00') : (cotizacion.value.fecha_ini ? new Date(cotizacion.value.fecha_ini) : new Date());
+    formReserva.reunion_hora = reu?.hora ? String(reu.hora).slice(0, 5) : '10:00';
+    formReserva.modalidad_id = reu?.modalidad_id || (modalidades.value.length > 0 ? modalidades.value[0].id : null);
+    formReserva.observaciones_reunion = reu?.observaciones || '';
+    formReserva.archivo_acta = null;
+
+    formReserva.incluir_garantia = Boolean(pagoGar);
+    formReserva.garantia_boucher = null;
+    if (garantiaPreviewUrl.value && garantiaPreviewUrl.value.startsWith('blob:')) URL.revokeObjectURL(garantiaPreviewUrl.value);
+    garantiaPreviewUrl.value = pagoGar?.boucher_path ? getStorageUrl(pagoGar.boucher_path) : null;
+    formReserva.garantia_comprobante = pagoGar?.nro_comprobante || '';
+    formReserva.garantia_banco_id = pagoGar?.banco_id || (bancos.value.length > 0 ? bancos.value[0].id : null);
+    formReserva.garantia_fecha = pagoGar?.fecha_deposito ? new Date(pagoGar.fecha_deposito + 'T12:00:00') : new Date();
+    formReserva.garantia_monto = pagoGar?.monto_pagado ? Number(pagoGar.monto_pagado) : Number(((cotizacion.value?.monto_total || 0) * 0.2).toFixed(2));
+    cargarDocumentosLegales();
 
     submittedReserva.value = false;
     showModalReserva.value = true;
@@ -1719,14 +2121,27 @@ const abrirModalReserva = () => {
 
 const onFileSelect = (event, field) => {
     const file = event.target.files[0];
-    if (file) {
-        formReserva[field] = file;
+    if (!file) return;
 
-        // Generar preview si es boucher
-        if (field === 'archivo_boucher') {
-            if (boucherPreviewUrl.value) URL.revokeObjectURL(boucherPreviewUrl.value);
-            boucherPreviewUrl.value = URL.createObjectURL(file);
+    if (field === 'archivo_boucher' || field === 'garantia_boucher') {
+        const esImagen = /^image\/(jpeg|png|jpg)$/i.test(file.type) || /\.(jpe?g|png)$/i.test(file.name);
+        if (!esImagen) {
+            toast.add({ severity: 'warn', summary: 'Formato no permitido', detail: 'Los bouchers solo permiten imágenes JPG o PNG.', life: 4000 });
+            event.target.value = '';
+            return;
         }
+    }
+
+    formReserva[field] = file;
+
+    // Generar preview si es boucher
+    if (field === 'archivo_boucher') {
+        if (boucherPreviewUrl.value && boucherPreviewUrl.value.startsWith('blob:')) URL.revokeObjectURL(boucherPreviewUrl.value);
+        boucherPreviewUrl.value = URL.createObjectURL(file);
+    }
+    if (field === 'garantia_boucher') {
+        if (garantiaPreviewUrl.value && garantiaPreviewUrl.value.startsWith('blob:')) URL.revokeObjectURL(garantiaPreviewUrl.value);
+        garantiaPreviewUrl.value = URL.createObjectURL(file);
     }
 };
 
@@ -1739,7 +2154,7 @@ const confirmarReserva = async () => {
         toast.add({
             severity: 'error',
             summary: `Arrendatario ${resVerifActual}`,
-            detail: `No se puede confirmar la reserva mientras la Verificación de Habilitación figure como ${resVerifActual}.`,
+            detail: `No se puede registrar la reserva mientras la Verificación de Habilitación figure como ${resVerifActual}.`,
             life: 6000
         });
         showModalReserva.value = false;
@@ -1751,7 +2166,7 @@ const confirmarReserva = async () => {
         toast.add({
             severity: "error",
             summary: "Documentos Base Pendientes",
-            detail: "Debe adjuntar la Solicitud de Arrendamiento y la Verificación de Habilitación antes de confirmar la reserva.",
+            detail: "Debe adjuntar la Solicitud de Arrendamiento y la Verificación de Habilitación antes de registrar la reserva.",
             life: 6000
         });
         showModalReserva.value = false;
@@ -1760,9 +2175,14 @@ const confirmarReserva = async () => {
         return;
     }
 
+    const pagosLista = cotizacion.value?.pagos || [];
+    const yaTieneAnticipo = pagosLista.some(p => p.tipo_pago === 'ANTICIPO') || pagosLista.length > 0;
+    const yaTieneGarantia = pagosLista.some(p => p.tipo_pago === 'GARANTIA');
+    const yaTieneRespaldo = (cotizacion.value?.respaldos?.length || 0) > 0;
+
     // Validaciones básicas requeridas por reglamento
-    if (!formReserva.tipo_respaldo_id || !formReserva.archivo_respaldo ||
-        !formReserva.archivo_boucher || !formReserva.nro_comprobante || !formReserva.banco_id ||
+    if (!formReserva.tipo_respaldo_id || (!formReserva.archivo_respaldo && !yaTieneRespaldo) ||
+        (!formReserva.archivo_boucher && !yaTieneAnticipo) || !formReserva.nro_comprobante || !formReserva.banco_id ||
         !formReserva.reunion_fecha || !formReserva.modalidad_id) {
         toast.add({ severity: 'warn', summary: 'Atención', detail: 'Por favor complete todos los campos obligatorios (respaldo, comprobante y reunión operativa).', life: 4000 });
         return;
@@ -1787,51 +2207,68 @@ const confirmarReserva = async () => {
     try {
         savingReserva.value = true;
 
-        // 1. Registrar el Pago (Anticipo entre 20% y 100%)
-        const formDataPago = new FormData();
-        formDataPago.append('banco_id', formReserva.banco_id);
-        formDataPago.append('nro_comprobante', formReserva.nro_comprobante);
-        formDataPago.append('monto_pagado', formReserva.monto_deposito);
-        formDataPago.append('fecha_deposito', formReserva.fecha_deposito instanceof Date ? formReserva.fecha_deposito.toISOString().split('T')[0] : formReserva.fecha_deposito);
-        formDataPago.append('boucher', formReserva.archivo_boucher);
+        // Validar garantía si fue activada
+        if (formReserva.incluir_garantia && ((!formReserva.garantia_boucher && !yaTieneGarantia) || !formReserva.garantia_comprobante || !formReserva.garantia_banco_id)) {
+            toast.add({ severity: 'warn', summary: 'Garantía Incompleta', detail: 'Complete el boucher, N° de comprobante y banco de la garantía o desactive la casilla.', life: 4500 });
+            savingReserva.value = false;
+            return;
+        }
 
-        await pagoServices.registrarPago(cotizacion.value.id, formDataPago);
+        // Enviar todo en UNA sola transacción atómica (si algo falla, hace rollback completo en BD)
+        const formatYMD = (d) => {
+            if (!d) return '';
+            if (typeof d === 'string') return d.split('T')[0];
+            if (d instanceof Date) return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            return '';
+        };
 
-        // 2. Subir el Respaldo Legal / Comercial (Art. 40)
-        const formDataRespaldo = new FormData();
-        formDataRespaldo.append('id_tipo_respaldo', formReserva.tipo_respaldo_id);
-        formDataRespaldo.append('archivo', formReserva.archivo_respaldo);
+        const fdConfirmacion = new FormData();
+        fdConfirmacion.append('banco_id', formReserva.banco_id);
+        fdConfirmacion.append('nro_comprobante', formReserva.nro_comprobante);
+        fdConfirmacion.append('monto_pagado', formReserva.monto_deposito);
+        fdConfirmacion.append('fecha_deposito', formatYMD(formReserva.fecha_deposito));
+        if (formReserva.archivo_boucher) {
+            fdConfirmacion.append('boucher', formReserva.archivo_boucher);
+        }
 
-        await cotizacionServices.subirRespaldo(cotizacion.value.id, formDataRespaldo);
+        if (formReserva.incluir_garantia) {
+            fdConfirmacion.append('incluir_garantia', '1');
+            fdConfirmacion.append('garantia_banco_id', formReserva.garantia_banco_id);
+            fdConfirmacion.append('garantia_comprobante', formReserva.garantia_comprobante);
+            fdConfirmacion.append('garantia_monto', formReserva.garantia_monto);
+            fdConfirmacion.append('garantia_fecha', formatYMD(formReserva.garantia_fecha));
+            if (formReserva.garantia_boucher) {
+                fdConfirmacion.append('garantia_boucher', formReserva.garantia_boucher);
+            }
+        }
 
-        // 3. Registrar Reunión Operativa (Art. 41)
-        const fechaReunion = formReserva.reunion_fecha instanceof Date
-            ? formReserva.reunion_fecha.toISOString().split('T')[0]
-            : formReserva.reunion_fecha;
+        fdConfirmacion.append('tipo_respaldo_id', formReserva.tipo_respaldo_id);
+        if (formReserva.archivo_respaldo) {
+            fdConfirmacion.append('archivo_respaldo', formReserva.archivo_respaldo);
+        }
 
-        await reunionServices.guardar(cotizacion.value.id, {
-            fecha: fechaReunion,
-            hora: formReserva.reunion_hora || '10:00',
-            modalidad_id: formReserva.modalidad_id,
-            observaciones: formReserva.observaciones_reunion || ''
-        });
+        fdConfirmacion.append('reunion_fecha', formatYMD(formReserva.reunion_fecha));
+        fdConfirmacion.append('reunion_hora', formReserva.reunion_hora || '10:00');
+        fdConfirmacion.append('modalidad_id', formReserva.modalidad_id);
+        fdConfirmacion.append('observaciones_reunion', formReserva.observaciones_reunion || '');
+        if (formReserva.archivo_acta) {
+            fdConfirmacion.append('archivo_acta', formReserva.archivo_acta);
+        }
+        fdConfirmacion.append('jefe_ucfchm', 'Sergio N. Rivera Céspedes');
+        fdConfirmacion.append('observaciones', formReserva.observaciones_reunion || '');
 
-        // 4. Crear o registrar la entidad formal Reserva en Backend (Art. 40)
-        await cotizacionServices.confirmarReserva(cotizacion.value.id, {
-            jefe_ucfchm: 'Sergio N. Rivera Céspedes',
-            observaciones: formReserva.observaciones_reunion || ''
-        });
+        await cotizacionServices.confirmarReserva(cotizacion.value.id, fdConfirmacion);
 
-        // 5. Avanzar el expediente a Paso 2 (Confirmación de Reserva)
-        await cotizacionServices.actualizar(cotizacion.value.id, {
-            paso: 2
-        });
-
-        // 6. Refrescar expediente completo
+        // Refrescar expediente completo
         await fetchCotizacion();
         window.dispatchEvent(new CustomEvent('cfchm:refrescar-notificaciones'));
 
-        toast.add({ severity: 'success', summary: '¡Reserva Confirmada!', detail: `Respaldo, pago del ${porcentajePagadoReserva.value}% y reunión operativa registrados con éxito. Expediente avanzado al Paso 2.`, life: 4000 });
+        toast.add({
+            severity: 'success',
+            summary: 'Datos de Reserva Guardados',
+            detail: `Respaldo, pago del ${porcentajePagadoReserva.value}% y reunión registrados. Ahora genere la Nota Interna de Emisión de Factura para completar este paso.`,
+            life: 5500
+        });
         showModalReserva.value = false;
     } catch (e) {
         console.error(e);
@@ -1938,6 +2375,7 @@ const fetchCotizacion = async () => {
         const id = route.params.id;
         const res = await cotizacionServices.mostrar(id);
         cotizacion.value = res.data;
+        cargarDocumentosLegales();
     } catch (e) {
         toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar la cotización.', life: 5000 });
     }

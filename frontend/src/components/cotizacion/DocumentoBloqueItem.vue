@@ -7,6 +7,134 @@
         </div>
 
         
+        <!-- BLOQUES NOTA INTERNA: REMISIÓN DE DEPÓSITO Y EMISIÓN DE FACTURA -->
+        <div v-else-if="bloque.tipo === 'factura_encabezado_ni'" class="text-center mb-1.5 text-[10.5pt] leading-[1.15]">
+            <div class="font-bold uppercase">{{ datos.titulo_superior || 'UNIDAD DE COORDINACIÓN DE PROGRAMAS Y PROYECTOS' }}</div>
+            <div class="font-bold uppercase">{{ datos.subtitulo_documento || 'NOTA INTERNA' }}</div>
+            <div class="font-bold">
+                {{ datos.prefijo_cite || 'MEFP/UCPP/UCFCM/NI Nº' }}
+                <span :class="claseVariable">{{ datos.cite || '0683' }}</span>/{{ datos.anio || anioActual }}
+            </div>
+            <div style="border-bottom: 1.5px solid #000000; margin-top: 4pt; margin-bottom: 5pt;"></div>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'factura_tabla_cabecera'" class="mb-2 text-[10pt] leading-[1.15]">
+            <table class="w-full border-collapse">
+                <tbody>
+                    <tr>
+                        <td class="w-[14%] font-bold align-top py-0.5">A:</td>
+                        <td class="py-0.5">
+                            <div>{{ datos.destinatario_nombre || 'Humberto Nina Apaza' }}</div>
+                            <div class="font-bold uppercase">{{ datos.destinatario_cargo_institucion || 'JEFE DE LA UNIDAD ADMINISTRATIVA FINANCIERA' }}</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="w-[14%] font-bold align-top py-0.5">VÍA:</td>
+                        <td class="py-0.5 space-y-1">
+                            <template v-if="viaPersonasLista.length > 0">
+                                <div v-for="(vp, vIdx) in viaPersonasLista" :key="vIdx">
+                                    <div>{{ vp.nombre }}</div>
+                                    <div class="font-bold uppercase">{{ vp.cargo }}</div>
+                                </div>
+                            </template>
+                            <template v-else>
+                                <div>{{ datos.via_nombre || 'Riery Mauricio Rodríguez Reynal' }}</div>
+                                <div class="font-bold uppercase">{{ datos.via_cargo || 'JEFE DE LA UNIDAD CAMPO FERIAL CHUQUIAGO MARKA' }}</div>
+                            </template>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="w-[14%] font-bold align-top py-0.5">DE:</td>
+                        <td class="py-0.5">
+                            <div :class="claseVariable">{{ datos.remitente_nombre || 'Heidy Alicia Burgoa Beltrán' }}</div>
+                            <div class="font-bold uppercase">{{ datos.remitente_cargo || 'PROFESIONAL EN COMERCIALIZACIÓN Y VENTAS' }}</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="w-[14%] font-bold align-top py-0.5">REF.:</td>
+                        <td class="py-0.5 font-bold uppercase">
+                            <div>{{ datos.referencia_titulo || 'REMISIÓN DE DEPÓSITO Y SOLICITUD DE EMISIÓN DE FACTURA' }}</div>
+                            <div>EVENTO: <span :class="claseVariable">{{ datos.evento_nombre || 'ASAMBLEA DE CIRCUITO DE LOS TESTIGOS DE JEHOVÁ AYMARA (AP-1)' }}</span></div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="w-[14%] font-bold align-top py-0.5">FECHA:</td>
+                        <td class="py-0.5">La Paz, <span :class="claseVariable">{{ fechaFormateada }}</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <p v-else-if="bloque.tipo === 'factura_parrafo_depositos'" class="text-justify mb-1.5 text-[10pt] leading-[1.15]">
+            {{ datos.parrafo_intro || 'Mediante la presente, me dirijo a usted, en cumplimiento del Reglamento Operativo del Campo Ferial Chuquiago Marka, con el propósito de remitir los comprobantes de depósitos bancarios correspondientes al evento de referencia' }}
+            a realizarse en el <span :class="claseVariable">{{ datos.espacios_texto || 'Teatro Auditorio Illimani' }}</span>
+            en fecha(s) <span :class="claseVariable">{{ datos.fechas_evento_texto || '27 de diciembre del 2026' }}</span>
+            <span :class="claseVariable">(monto cotizado: Bs{{ datos.monto_cotizado_texto || '7.500' }})</span>,
+            conforme el siguiente detalle:
+        </p>
+
+        <table v-else-if="bloque.tipo === 'factura_tabla_depositos'" class="tabla-nota-interna-oficial">
+            <thead>
+                <tr>
+                    <th style="width: 6%;">N°</th>
+                    <th style="width: 28%;">BANCO UNION</th>
+                    <th style="width: 27%;">CONCEPTO</th>
+                    <th style="width: 12%;">FECHA</th>
+                    <th style="width: 15%;">N° DEPOSITO/ COMPROBANTE</th>
+                    <th style="width: 12%;">MONTO Bs.</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="(dep, dIdx) in depositosLista" :key="dIdx">
+                    <td class="text-center">{{ dep.numero || (dIdx + 1) }}</td>
+                    <td class="text-left" :class="claseVariable">{{ dep.banco_cuenta }}</td>
+                    <td class="text-center uppercase" :class="claseVariable">{{ dep.concepto }}</td>
+                    <td class="text-center" :class="claseVariable">{{ dep.fecha }}</td>
+                    <td class="text-center" :class="claseVariable">{{ dep.comprobante }}</td>
+                    <td class="text-right" :class="claseVariable">{{ dep.monto }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <p v-else-if="bloque.tipo === 'factura_parrafo_solicitud'" class="text-justify mb-1.5 text-[10pt] leading-[1.15]">
+            {{ datos.parrafo_factura || 'Asimismo, se le solicita la emisión de factura según el siguiente detalle:' }}
+        </p>
+
+        <table v-else-if="bloque.tipo === 'factura_tabla_detalle'" class="tabla-nota-interna-oficial">
+            <thead>
+                <tr>
+                    <th style="width: 38%;">NOMBRE</th>
+                    <th style="width: 14%;">NIT</th>
+                    <th style="width: 14%;">MONTO BS</th>
+                    <th style="width: 34%;">CONCEPTO</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="(fac, fIdx) in facturasLista" :key="fIdx">
+                    <td class="text-left uppercase" :class="claseVariable">{{ fac.nombre }}</td>
+                    <td class="text-center" :class="claseVariable">{{ fac.nit }}</td>
+                    <td class="text-right" :class="claseVariable">{{ fac.monto }}</td>
+                    <td class="text-center uppercase" :class="claseVariable">{{ fac.concepto }}</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div v-else-if="bloque.tipo === 'factura_cierre_y_pie'" class="text-[10pt] leading-[1.15]">
+            <p class="mb-1.5 text-justify">
+                Al efecto, remitir la factura al <span :class="claseVariable">{{ datos.contacto_entrega_nombre || 'Sr. Manuel Salas' }}</span>
+                (<span :class="claseVariable">Celular {{ datos.contacto_entrega_telefono || 'xxx' }}</span>)
+            </p>
+            <p class="mb-3 text-justify">
+                {{ datos.formula_cierre || 'Es cuanto se informa para fines consiguientes.' }}
+            </p>
+            <div class="text-[8pt] leading-[1.2] text-black">
+                <div>H. R.: <span :class="claseVariable">{{ datos.hoja_ruta || '2026-45040-R' }}</span></div>
+                <div class="uppercase"><span :class="claseVariable">{{ datos.moscas || 'HNA/RMRR/JLJC/HABB' }}</span></div>
+                <div>{{ datos.adjuntos || 'Adj. Boucher de Deposito Bancario' }}</div>
+                <div>{{ datos.copia || 'CC: Arch' }}</div>
+            </div>
+        </div>
+
         <!-- BLOQUE GRANULAR DE LÍNEA DE TEXTO (Soporte nativo 1:1 de saltos de línea Enter y paginación fluida) -->
         <p
             v-else-if="bloque.tipo === 'linea_texto'"
@@ -565,6 +693,51 @@ const props = defineProps({
 });
 
 const claseVariable = computed(() => (props.datos?.resaltar_variables ? 'text-[#990033]' : ''));
+
+const viaPersonasLista = computed(() => {
+    if (Array.isArray(props.datos?.via_personas) && props.datos.via_personas.length > 0) {
+        return props.datos.via_personas.filter(p => p && (p.nombre || p.cargo));
+    }
+    return [];
+});
+
+const depositosLista = computed(() => {
+    if (Array.isArray(props.datos?.depositos_detalle) && props.datos.depositos_detalle.length > 0) {
+        return props.datos.depositos_detalle;
+    }
+    return [
+        {
+            numero: 1,
+            banco_cuenta: '10000041434220 – MEFP-UCPP-RECURSOS PROPIOS',
+            concepto: 'PAGO POR 100% DE ARRENDAMIENTO DE ESPACIO',
+            fecha: '21/09/2026',
+            comprobante: '79612588',
+            monto: '7.500,00'
+        },
+        {
+            numero: 2,
+            banco_cuenta: '10000041434220 – MEFP-UCPP-RECURSOS PROPIOS',
+            concepto: 'PAGO POR GARANTÍA',
+            fecha: '21/09/2026',
+            comprobante: '779612857',
+            monto: '1.500,00'
+        }
+    ];
+});
+
+const facturasLista = computed(() => {
+    if (Array.isArray(props.datos?.facturas_detalle) && props.datos.facturas_detalle.length > 0) {
+        return props.datos.facturas_detalle;
+    }
+    return [
+        {
+            nombre: 'WATCH TOWER BIBLE AND TRACT SOCIETY OF PENNSYLVANIA',
+            nit: '1015147021',
+            monto: '7.500,00',
+            concepto: 'PAGO POR 100% DEL ARRENDAMIENTO DE ESPACIO'
+        }
+    ];
+});
 
 function dividirLineas(texto) {
     if (texto === null || texto === undefined) return [];

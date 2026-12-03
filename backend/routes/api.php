@@ -100,6 +100,7 @@ Route::middleware('auth:sanctum')->group(function () {
         // Paso 2: Confirmación de reserva (Técnico Comercial)
         Route::middleware('permission:reservas.confirmar')->group(function () {
             Route::post('confirmar-reserva', [ReservaController::class, 'confirmarReserva']);
+            Route::post('finalizar-paso-1', [ReservaController::class, 'finalizarPaso1']);
             Route::post('subir-respaldo', [RespaldoController::class, 'store']);
             Route::post('reuniones', [ReunionController::class, 'store']);
         });
@@ -114,7 +115,19 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Formulario estructurado de Verificación de Habilitación / Inhabilitación
         Route::get('verificacion-habilitacion/formulario', [DocumentoCotizacionController::class, 'formularioVerificacionHabilitacion']);
+
+        // Nota Interna de Remisión de Depósito y Emisión de Factura
+        Route::get('emision-factura/formulario', [DocumentoCotizacionController::class, 'formularioEmisionFactura']);
+        Route::post('emision-factura', [DocumentoCotizacionController::class, 'guardarEmisionFactura'])
+            ->middleware('permission:cotizaciones.editar');
         Route::post('verificacion-habilitacion', [DocumentoCotizacionController::class, 'guardarVerificacionHabilitacion'])
+            ->middleware('permission:cotizaciones.editar');
+
+        // Documentos legales según naturaleza jurídica del cliente
+        Route::get('documentos-legales', [DocumentoCotizacionController::class, 'documentosLegales']);
+        Route::post('documentos-legales', [DocumentoCotizacionController::class, 'subirDocumentoLegal'])
+            ->middleware('permission:cotizaciones.editar');
+        Route::delete('documentos-legales/{docLegalId}', [DocumentoCotizacionController::class, 'eliminarDocumentoLegal'])
             ->middleware('permission:cotizaciones.editar');
 
         // Documentos base (Solicitud de Arrendamiento y Verificación de Habilitación)

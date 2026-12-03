@@ -40,11 +40,19 @@ class DataSeeder extends Seeder
         $tempBaja = Temporada::where('descripcion', 'Temporada baja')->first()->id;
         $tempAlta = Temporada::where('descripcion', 'Temporada alta')->first()->id;
 
-        // 4. Eventos (Categorías de Tarifa)
-        $eventosData = ['Evento Social', 'Evento Corporativo', 'Feria y Exposición', 'Conciertos y Espectáculos'];
+        // 4. Eventos (Categorías de Tarifa y plazos de formalización)
+        $eventosData = [
+            ['descripcion' => 'Evento Social', 'plazo_formalizacion_dias' => 5],
+            ['descripcion' => 'Evento Corporativo', 'plazo_formalizacion_dias' => 5],
+            ['descripcion' => 'Feria y Exposición', 'plazo_formalizacion_dias' => 7],
+            ['descripcion' => 'Conciertos y Espectáculos', 'plazo_formalizacion_dias' => 5],
+        ];
         $eventos = [];
-        foreach ($eventosData as $nombre) {
-            $eventos[$nombre] = \App\Models\Evento::firstOrCreate(['descripcion' => $nombre])->id;
+        foreach ($eventosData as $ev) {
+            $eventos[$ev['descripcion']] = \App\Models\Evento::updateOrCreate(
+                ['descripcion' => $ev['descripcion']],
+                ['plazo_formalizacion_dias' => $ev['plazo_formalizacion_dias']]
+            )->id;
         }
 
         // 5. Datos de Espacios y Tarifas

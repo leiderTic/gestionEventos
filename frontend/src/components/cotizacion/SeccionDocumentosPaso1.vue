@@ -19,7 +19,8 @@
             />
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <!-- Tarjeta 1: Solicitud de Arrendamiento -->
             <div class="p-3.5 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 shadow-xs flex flex-col justify-between gap-3 transition-all hover:shadow-sm">
                 <!-- Encabezado de la Tarjeta -->
@@ -45,10 +46,10 @@
                 </div>
 
                 <!-- Previsualización Nativa o Zona Vacía -->
-                <div v-if="cotizacion?.solicitud_arrendamiento_path" class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]">
+                <div v-if="cotizacion?.solicitud_arrendamiento_path" class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[150px]">
                     <iframe
                         :src="getStorageUrl(cotizacion.solicitud_arrendamiento_path) + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
-                        class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                        class="w-full h-[150px] border-0 pointer-events-none select-none bg-white"
                         loading="lazy"
                     />
                     <div
@@ -66,7 +67,7 @@
                     </div>
                 </div>
 
-                <div v-else class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-700 bg-surface-0/50 dark:bg-surface-800/40 p-3 text-center gap-2">
+                <div v-else class="flex flex-col items-center justify-center w-full h-[150px] rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-700 bg-surface-0/50 dark:bg-surface-800/40 p-3 text-center gap-2">
                     <i class="pi pi-file-pdf text-2xl text-surface-400"></i>
                     <span class="text-xs font-semibold text-surface-500">Documento no adjunto</span>
                     <Button v-if="canEditar" label="Adjuntar PDF" icon="pi pi-upload" size="small" text class="!text-xs font-bold text-primary" @click="$emit('abrir-documentos-base', 'solicitud')" />
@@ -181,11 +182,11 @@
                 <!-- 1) SI YA ESTÁ FIRMADO: Miniatura del PDF firmado (SIN acceso al formulario) -->
                 <div
                     v-if="verifEstaFirmada && verifPdfPath"
-                    class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]"
+                    class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[150px]"
                 >
                     <iframe
                         :src="getStorageUrl(verifPdfPath) + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
-                        class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                        class="w-full h-[150px] border-0 pointer-events-none select-none bg-white"
                         loading="lazy"
                     />
                     <div
@@ -206,16 +207,16 @@
                 <!-- 2) SI EL FORMULARIO FUE LLENADO (PENDIENTE DE FIRMA): Miniatura real del PDF generado -->
                 <div
                     v-else-if="cotizacion?.verificacion_habilitacion"
-                    class="relative group rounded-xl overflow-hidden border-2 border-sky-400/40 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]"
+                    class="relative group rounded-xl overflow-hidden border-2 border-sky-400/40 bg-surface-100 dark:bg-surface-800 shadow-xs h-[150px]"
                 >
                     <iframe
                         v-if="verifPreviewBlobUrl"
                         :src="verifPreviewBlobUrl + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
-                        class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                        class="w-full h-[150px] border-0 pointer-events-none select-none bg-white"
                     />
                     <div
                         v-else
-                        class="flex flex-col items-center justify-center w-full h-[140px] text-center gap-1.5 bg-sky-50/30 dark:bg-sky-950/20"
+                        class="flex flex-col items-center justify-center w-full h-[150px] text-center gap-1.5 bg-sky-50/30 dark:bg-sky-950/20"
                     >
                         <i :class="cargandoMiniaturaVerif ? 'pi pi-spin pi-spinner text-sky-500' : 'pi pi-file-pdf text-sky-500'" class="text-2xl"></i>
                         <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">
@@ -239,7 +240,7 @@
                 </div>
 
                 <!-- 3) SI NO HAY FORMULARIO NI PDF -->
-                <div v-else class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-700 bg-surface-0/50 dark:bg-surface-800/40 p-3 text-center gap-1.5">
+                <div v-else class="flex flex-col items-center justify-center w-full h-[150px] rounded-xl border-2 border-dashed border-surface-300 dark:border-surface-700 bg-surface-0/50 dark:bg-surface-800/40 p-3 text-center gap-1.5">
                     <i class="pi pi-file-edit text-2xl text-primary/70"></i>
                     <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">Formulario pendiente de llenado</span>
                     <span class="text-[11px] text-surface-400">Complete la plantilla para generar y subir el documento firmado</span>
@@ -345,13 +346,13 @@
         </div>
 
         <!-- NOTAS INSTITUCIONALES DE RESPUESTA (ARRENDAMIENTO Y SERVICIOS ADICIONALES) -->
-        <div class="pt-3 border-t border-surface-200 dark:border-surface-700 space-y-2.5">
+        <div class="space-y-2.5 xl:border-l xl:border-surface-200 dark:xl:border-surface-700 xl:pl-4">
             <div class="flex items-center gap-2 text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider">
                 <i class="pi pi-file-edit text-sky-600"></i>
                 <span>Notas Institucionales de Respuesta (CITE)</span>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <!-- 1. RESPUESTA A SOLICITUD DE COTIZACIÓN POR ARRENDAMIENTO -->
                 <div
                     v-if="docRespuestaArrendamiento"
@@ -397,11 +398,11 @@
                     <!-- Previsualización Nativa del PDF Firmado o Zona Pendiente -->
                     <div
                         v-if="esFirmado(docRespuestaArrendamiento) && docRespuestaArrendamiento.pdf_firmado_path"
-                        class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]"
+                        class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[150px]"
                     >
                         <iframe
                             :src="getStorageUrl(docRespuestaArrendamiento.pdf_firmado_path) + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
-                            class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                            class="w-full h-[150px] border-0 pointer-events-none select-none bg-white"
                             loading="lazy"
                         />
                         <div
@@ -425,15 +426,15 @@
 
                     <div
                         v-else
-                        class="relative group rounded-xl overflow-hidden border-2 border-sky-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]"
+                        class="relative group rounded-xl overflow-hidden border-2 border-sky-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[150px]"
                     >
                         <iframe
                             v-if="respArrPreviewBlobUrl"
                             :src="respArrPreviewBlobUrl + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
-                            class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                            class="w-full h-[150px] border-0 pointer-events-none select-none bg-white"
                             loading="lazy"
                         />
-                        <div v-else class="flex flex-col items-center justify-center w-full h-[140px] p-3 text-center gap-2">
+                        <div v-else class="flex flex-col items-center justify-center w-full h-[150px] p-3 text-center gap-2">
                             <i :class="cargandoMiniaturaArr ? 'pi pi-spin pi-spinner text-sky-500' : 'pi pi-file-pdf text-sky-500'" class="text-2xl"></i>
                             <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">
                                 {{ cargandoMiniaturaArr ? 'Generando vista previa...' : 'Documento oficial emitido (CITE: ' + docRespuestaArrendamiento.cite + ')' }}
@@ -555,7 +556,7 @@
                         <Tag value="Pendiente" severity="warn" class="text-xs px-2 py-0.5 shrink-0" />
                     </div>
 
-                    <div class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/40 p-3 text-center gap-2">
+                    <div class="flex flex-col items-center justify-center w-full h-[150px] rounded-xl border-2 border-dashed border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/40 p-3 text-center gap-2">
                         <i class="pi pi-file-edit text-2xl text-amber-500"></i>
                         <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">Nota oficial CITE pendiente de emisión</span>
                         <span class="text-[11px] text-surface-400">Requerida para confirmar la reserva</span>
@@ -617,11 +618,11 @@
                     <!-- Previsualización Nativa del PDF Firmado o Zona Pendiente -->
                     <div
                         v-if="esFirmado(docRespuestaServicios) && docRespuestaServicios.pdf_firmado_path"
-                        class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]"
+                        class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[150px]"
                     >
                         <iframe
                             :src="getStorageUrl(docRespuestaServicios.pdf_firmado_path) + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
-                            class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                            class="w-full h-[150px] border-0 pointer-events-none select-none bg-white"
                             loading="lazy"
                         />
                         <div
@@ -645,15 +646,15 @@
 
                     <div
                         v-else
-                        class="relative group rounded-xl overflow-hidden border-2 border-indigo-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]"
+                        class="relative group rounded-xl overflow-hidden border-2 border-indigo-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[150px]"
                     >
                         <iframe
                             v-if="respServPreviewBlobUrl"
                             :src="respServPreviewBlobUrl + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
-                            class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                            class="w-full h-[150px] border-0 pointer-events-none select-none bg-white"
                             loading="lazy"
                         />
-                        <div v-else class="flex flex-col items-center justify-center w-full h-[140px] p-3 text-center gap-2">
+                        <div v-else class="flex flex-col items-center justify-center w-full h-[150px] p-3 text-center gap-2">
                             <i :class="cargandoMiniaturaServ ? 'pi pi-spin pi-spinner text-indigo-500' : 'pi pi-file-pdf text-indigo-500'" class="text-2xl"></i>
                             <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">
                                 {{ cargandoMiniaturaServ ? 'Generando vista previa...' : 'Documento oficial emitido (CITE: ' + docRespuestaServicios.cite + ')' }}
@@ -775,7 +776,7 @@
                         <Tag value="Pendiente" severity="warn" class="text-xs px-2 py-0.5 shrink-0" />
                     </div>
 
-                    <div class="flex flex-col items-center justify-center w-full h-[140px] rounded-xl border-2 border-dashed border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/40 p-3 text-center gap-2">
+                    <div class="flex flex-col items-center justify-center w-full h-[150px] rounded-xl border-2 border-dashed border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/40 p-3 text-center gap-2">
                         <i class="pi pi-file-plus text-2xl text-indigo-500"></i>
                         <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">Nota oficial CITE pendiente de emisión</span>
                         <span class="text-[11px] text-surface-400">Requerida para confirmar servicios</span>
@@ -794,8 +795,10 @@
             </div>
         </div>
 
+        </div>
+
         <!-- COMPROBANTES Y RESPALDOS DE CONFIRMACIÓN DE RESERVA (PASO 2) -->
-        <div v-if="pagoInicial || respaldoInicial"
+        <div v-if="pagoInicial || pagoGarantia || respaldoInicial || docEmisionFactura"
             class="pt-3 border-t border-surface-200 dark:border-surface-700 space-y-2.5">
             <div
                 class="flex items-center gap-2 text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider">
@@ -803,7 +806,7 @@
                 <span>Respaldo y Comprobante de Confirmación de Reserva</span>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
                 <!-- 1. Boucher del Depósito (Imagen con PrimeVue Image preview) -->
                 <div v-if="pagoInicial"
                     class="p-3.5 rounded-xl bg-white dark:bg-surface-800 border border-emerald-200 dark:border-emerald-800/60 shadow-xs flex flex-col justify-between gap-3 transition-all hover:shadow-sm">
@@ -833,10 +836,10 @@
 
                     <!-- Miniatura interactiva idéntica al modal de confirmación -->
                     <div v-if="pagoInicial.boucher_path"
-                        class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-50 dark:bg-surface-900 shadow-xs h-[140px]">
+                        class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-50 dark:bg-surface-900 shadow-xs h-[150px]">
                         <Image :src="getStorageUrl(pagoInicial.boucher_path)" preview
-                            class="w-full h-[140px] object-cover block"
-                            imageClass="w-full h-[140px] object-cover rounded-xl cursor-pointer" />
+                            class="w-full h-[150px] object-cover block"
+                            imageClass="w-full h-[150px] object-cover rounded-xl cursor-pointer" />
                         <div
                             class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
                             <span class="text-xs text-white font-bold truncate">
@@ -851,7 +854,7 @@
                     <!-- Botonera de acciones -->
                     <div class="flex items-center gap-2 pt-1 border-t border-surface-100 dark:border-surface-700/60">
                         <Button
-                            v-if="pagoInicial.estado === 'pendiente' && puedeValidarPago"
+                            v-if="cotizacion?.paso >= 2 && pagoInicial.estado === 'pendiente' && puedeValidarPago"
                             label="Validar Voucher (UAF)"
                             icon="pi pi-check"
                             severity="success"
@@ -867,12 +870,12 @@
                             download
                             :class="[
                                 'p-button p-component p-button-sm p-button-outlined p-button-secondary !py-1.5 !px-2.5 text-xs font-semibold flex items-center justify-center no-underline',
-                                pagoInicial.estado === 'pendiente' && puedeValidarPago ? 'shrink-0' : 'w-full gap-1.5'
+                                cotizacion?.paso >= 2 && pagoInicial.estado === 'pendiente' && puedeValidarPago ? 'shrink-0' : 'w-full gap-1.5'
                             ]"
                             title="Descargar comprobante de depósito"
                         >
                             <i class="pi pi-download text-xs" />
-                            <span v-if="pagoInicial.estado !== 'pendiente' || !puedeValidarPago">Descargar Boucher</span>
+                            <span v-if="!(cotizacion?.paso >= 2) || pagoInicial.estado !== 'pendiente' || !puedeValidarPago">Descargar Boucher</span>
                         </a>
                     </div>
                 </div>
@@ -904,10 +907,10 @@
 
                     <!-- Si el respaldo subido es una imagen: usar visor <Image preview /> -->
                     <div v-if="esImagen(respaldoInicial.archivo_path)"
-                        class="relative group rounded-xl overflow-hidden border-2 border-purple-500/30 bg-surface-50 dark:bg-surface-900 shadow-xs h-[140px]">
+                        class="relative group rounded-xl overflow-hidden border-2 border-purple-500/30 bg-surface-50 dark:bg-surface-900 shadow-xs h-[150px]">
                         <Image :src="getStorageUrl(respaldoInicial.archivo_path)" preview
-                            class="w-full h-[140px] object-cover block"
-                            imageClass="w-full h-[140px] object-cover rounded-xl cursor-pointer" />
+                            class="w-full h-[150px] object-cover block"
+                            imageClass="w-full h-[150px] object-cover rounded-xl cursor-pointer" />
                         <div
                             class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
                             <span class="text-xs text-white font-bold truncate max-w-[50%]">
@@ -921,10 +924,10 @@
 
                     <!-- Si el respaldo subido es un PDF: previsualización nativa idéntica con iframe -->
                     <div v-else
-                        class="relative group rounded-xl overflow-hidden border-2 border-purple-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[140px]">
+                        class="relative group rounded-xl overflow-hidden border-2 border-purple-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[150px]">
                         <iframe
                             :src="getStorageUrl(respaldoInicial.archivo_path) + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
-                            class="w-full h-[140px] border-0 pointer-events-none select-none bg-white"
+                            class="w-full h-[150px] border-0 pointer-events-none select-none bg-white"
                             loading="lazy"
                         />
                         <div
@@ -971,6 +974,179 @@
                         </a>
                     </div>
                 </div>
+
+                <!-- 3. Boucher 2: Garantía (si fue registrada) -->
+                <div v-if="pagoGarantia"
+                    class="p-3.5 rounded-xl bg-white dark:bg-surface-800 border border-sky-200 dark:border-sky-800/60 shadow-xs flex flex-col justify-between gap-3 transition-all hover:shadow-sm">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                                <i class="pi pi-shield text-base"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-surface-900 dark:text-surface-0 truncate m-0">
+                                    Boucher Garantía (20%)
+                                </p>
+                                <p class="text-[11px] text-surface-500 dark:text-surface-400 m-0 truncate mt-0.5">
+                                    {{ pagoGarantia.banco?.nombre || 'Banco' }} · N° {{ pagoGarantia.nro_comprobante }} ·
+                                    <b class="text-sky-600 dark:text-sky-400">Bs {{ formatMoney(pagoGarantia.monto_pagado) }}</b>
+                                </p>
+                            </div>
+                        </div>
+                        <Tag
+                            :value="pagoGarantia.estado === 'verificado' ? 'Validado' : (pagoGarantia.estado === 'rechazado' ? 'Rechazado' : 'Por Validar')"
+                            :severity="pagoGarantia.estado === 'verificado' ? 'success' : (pagoGarantia.estado === 'rechazado' ? 'danger' : 'warn')"
+                            class="text-[10px] px-2 py-0.5 shrink-0"
+                        />
+                    </div>
+                    <div v-if="pagoGarantia.boucher_path"
+                        class="relative group rounded-xl overflow-hidden border-2 border-sky-500/30 bg-surface-50 dark:bg-surface-900 shadow-xs h-[150px]">
+                        <Image :src="getStorageUrl(pagoGarantia.boucher_path)" preview
+                            class="w-full h-[150px] object-cover block"
+                            imageClass="w-full h-[150px] object-cover rounded-xl cursor-pointer" />
+                        <div class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
+                            <span class="text-xs text-white font-bold truncate max-w-[50%]">Comp. {{ pagoGarantia.nro_comprobante }}</span>
+                            <span class="text-xs text-sky-300 font-bold flex items-center gap-1 shrink-0">
+                                <i class="pi pi-search-plus text-xs"></i> Ampliar
+                            </span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-1 border-t border-surface-100 dark:border-surface-700/60">
+                        <Button
+                            v-if="cotizacion?.paso >= 2 && pagoGarantia.estado === 'pendiente' && puedeValidarPago"
+                            label="Validar Voucher (UAF)"
+                            icon="pi pi-check"
+                            severity="success"
+                            :loading="validandoPago"
+                            class="!py-1.5 !px-3 text-xs font-semibold flex-1 shadow-xs"
+                            title="Aprobar y verificar comprobante de garantía en Tesorería"
+                            @click="validarPago(pagoGarantia)"
+                        />
+                        <a
+                            v-if="pagoGarantia.boucher_path"
+                            :href="getStorageUrl(pagoGarantia.boucher_path)"
+                            target="_blank"
+                            download
+                            :class="[
+                                'p-button p-component p-button-sm p-button-outlined p-button-secondary !py-1.5 !px-3 text-xs font-semibold flex items-center justify-center gap-1.5 no-underline',
+                                cotizacion?.paso >= 2 && pagoGarantia.estado === 'pendiente' && puedeValidarPago ? 'shrink-0' : 'flex-1'
+                            ]"
+                        >
+                            <i class="pi pi-download text-xs" />
+                            <span v-if="!(cotizacion?.paso >= 2) || pagoGarantia.estado !== 'pendiente' || !puedeValidarPago">Descargar Boucher</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 4. Nota Interna: Remisión de Depósito y Emisión de Factura -->
+                <div
+                    class="p-3.5 rounded-xl bg-white dark:bg-surface-800 border shadow-xs flex flex-col justify-between gap-3 transition-all hover:shadow-sm"
+                    :class="docEmisionFactura ? 'border-amber-200 dark:border-amber-800/60' : 'border-dashed border-surface-300 dark:border-surface-700'"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div
+                                :class="[
+                                    'w-8 h-8 rounded-lg flex items-center justify-center shrink-0',
+                                    esFirmado(docEmisionFactura)
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400'
+                                        : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400'
+                                ]"
+                            >
+                                <i :class="['text-base', esFirmado(docEmisionFactura) ? 'pi pi-lock' : 'pi pi-receipt']" />
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-xs font-bold text-surface-900 dark:text-surface-0 truncate m-0">
+                                    Emisión de Factura (NI)
+                                </p>
+                                <p class="text-[11px] text-surface-500 dark:text-surface-400 truncate m-0 mt-0.5">
+                                    <template v-if="docEmisionFactura">
+                                        CITE: <b class="text-amber-700 dark:text-amber-300">{{ docEmisionFactura.cite }}</b> · {{ formatDateShort(docEmisionFactura.fecha) }}
+                                    </template>
+                                    <template v-else>Nota Interna a UAF</template>
+                                </p>
+                            </div>
+                        </div>
+                        <Tag v-if="esFirmado(docEmisionFactura)" value="Firmado" severity="success" icon="pi pi-check-circle" class="text-xs px-2 py-0.5 shrink-0" />
+                        <Tag v-else-if="docEmisionFactura" value="Pendiente Firma" severity="warn" class="text-xs px-2 py-0.5 shrink-0" />
+                        <Tag v-else value="Pendiente" severity="warn" class="text-xs px-2 py-0.5 shrink-0" />
+                    </div>
+
+                    <!-- Miniatura PDF Firmado -->
+                    <div v-if="esFirmado(docEmisionFactura) && docEmisionFactura?.pdf_firmado_path"
+                        class="relative group rounded-xl overflow-hidden border-2 border-emerald-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[150px]">
+                        <iframe
+                            :src="getStorageUrl(docEmisionFactura.pdf_firmado_path) + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
+                            class="w-full h-[150px] border-0 pointer-events-none select-none bg-white"
+                            loading="lazy"
+                        />
+                        <div class="absolute inset-0 cursor-pointer" title="Click para ampliar"
+                            @click="$emit('ver-pdf', { titulo: 'Emisión de Factura (FIRMADO)', subtitulo: 'CITE: ' + (docEmisionFactura.cite || 'S/N'), path: docEmisionFactura.pdf_firmado_path })" />
+                        <div class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
+                            <span class="text-xs text-white font-bold truncate max-w-[55%]">CITE: {{ docEmisionFactura.cite }}</span>
+                            <span class="text-xs text-emerald-300 font-bold flex items-center gap-1 shrink-0"><i class="pi pi-search-plus text-xs" /> Ampliar</span>
+                        </div>
+                    </div>
+
+                    <!-- Miniatura PDF Sin Firmar -->
+                    <div v-else-if="docEmisionFactura"
+                        class="relative group rounded-xl overflow-hidden border-2 border-amber-500/30 bg-surface-100 dark:bg-surface-800 shadow-xs h-[150px]">
+                        <iframe
+                            v-if="facturaPreviewBlobUrl"
+                            :src="facturaPreviewBlobUrl + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH'"
+                            class="w-full h-[150px] border-0 pointer-events-none select-none bg-white"
+                            loading="lazy"
+                        />
+                        <div v-else class="flex flex-col items-center justify-center w-full h-[150px] p-3 text-center gap-2">
+                            <i :class="cargandoMiniaturaFactura ? 'pi pi-spin pi-spinner text-amber-500' : 'pi pi-file-pdf text-amber-500'" class="text-2xl"></i>
+                            <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">
+                                {{ cargandoMiniaturaFactura ? 'Generando vista previa...' : 'CITE: ' + docEmisionFactura.cite }}
+                            </span>
+                        </div>
+                        <div class="absolute inset-0 cursor-pointer" title="Click para ver sin firmar"
+                            @click="verPdfSinFirmar(docEmisionFactura, 'Nota Interna - Emisión de Factura')" />
+                        <div class="absolute bottom-0 inset-x-0 bg-black/60 px-3 py-1.5 flex items-center justify-between backdrop-blur-xs pointer-events-none">
+                            <span class="text-xs text-white font-bold truncate max-w-[55%]">CITE: {{ docEmisionFactura.cite }} · Pendiente firma</span>
+                            <span class="text-xs text-amber-300 font-bold flex items-center gap-1 shrink-0"><i class="pi pi-search-plus text-xs" /> Ampliar</span>
+                        </div>
+                    </div>
+
+                    <!-- Estado Pendiente -->
+                    <div v-else class="flex flex-col items-center justify-center w-full h-[150px] rounded-xl border-2 border-dashed border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/40 p-3 text-center gap-1.5">
+                        <i class="pi pi-file-edit text-2xl text-amber-500"></i>
+                        <span class="text-xs font-semibold text-surface-600 dark:text-surface-300">Nota Interna UAF pendiente</span>
+                        <span class="text-[11px] text-surface-400">Generar con los bouchers registrados</span>
+                    </div>
+
+                    <!-- Botonera unificada -->
+                    <div class="flex items-center gap-2 pt-1 border-t border-surface-100 dark:border-surface-700/60">
+                        <template v-if="esFirmado(docEmisionFactura)">
+                            <Button label="Ver Firmado" icon="pi pi-verified" severity="success" class="!py-1.5 !px-3 text-xs font-semibold flex-1"
+                                @click="$emit('ver-pdf', { titulo: 'Emisión de Factura (FIRMADO)', subtitulo: 'CITE: ' + (docEmisionFactura.cite || 'S/N'), path: docEmisionFactura.pdf_firmado_path })" />
+                            <Button label="Original" icon="pi pi-eye" severity="secondary" outlined :loading="cargandoPdfId === docEmisionFactura.id"
+                                class="!py-1.5 !px-2.5 text-xs font-semibold shrink-0" @click="verPdfSinFirmar(docEmisionFactura, 'Emisión de Factura (Original Sin Firmar)')" />
+                            <a :href="getStorageUrl(docEmisionFactura.pdf_firmado_path)" target="_blank" download
+                                class="p-button p-component p-button-sm p-button-outlined p-button-secondary !py-1.5 !px-2.5 text-xs font-semibold shrink-0 flex items-center justify-center no-underline" title="Descargar PDF firmado">
+                                <i class="pi pi-download text-xs" />
+                            </a>
+                        </template>
+                        <template v-else-if="docEmisionFactura">
+                            <Button label="Ver / Imprimir" icon="pi pi-print" severity="secondary" outlined :loading="cargandoPdfId === docEmisionFactura.id"
+                                class="!py-1.5 !px-2.5 text-xs font-semibold flex-1" @click="verPdfSinFirmar(docEmisionFactura, 'Nota Interna - Emisión de Factura')" />
+                            <Button v-if="canEditarPaso2" label="Subir Firmado" icon="pi pi-upload" severity="success" outlined
+                                class="!py-1.5 !px-2.5 text-xs font-semibold flex-1" @click="$emit('abrir-subir-firmado', { tipo: 'emision-factura', doc: docEmisionFactura })" />
+                            <Button icon="pi pi-download" severity="secondary" outlined :loading="descargandoDocId === docEmisionFactura.id"
+                                class="!py-1.5 !px-2.5 text-xs font-semibold shrink-0" title="Descargar PDF sin firmar"
+                                @click="descargarPdfSinFirmar(docEmisionFactura, 'Emision_Factura')" />
+                            <Button v-if="canEditarPaso2" icon="pi pi-pencil" severity="secondary" text class="!py-1.5 !px-2 text-xs shrink-0" title="Editar documento"
+                                @click="$emit('abrir-emision-factura')" />
+                        </template>
+                        <template v-else>
+                            <Button v-if="canEditarPaso2" label="Generar Documento" icon="pi pi-file-edit" severity="primary"
+                                class="!py-1.5 !px-3 text-xs font-bold flex-1" @click="$emit('abrir-emision-factura')" />
+                        </template>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -1001,7 +1177,15 @@ const props = defineProps({
         type: Object,
         default: null
     },
+    docEmisionFactura: {
+        type: Object,
+        default: null
+    },
     canEditar: {
+        type: Boolean,
+        default: true
+    },
+    canEditarPaso2: {
         type: Boolean,
         default: true
     }
@@ -1011,6 +1195,7 @@ const emit = defineEmits([
     'abrir-documentos-base',
     'abrir-respuesta-arrendamiento',
     'abrir-respuesta-servicios',
+    'abrir-emision-factura',
     'abrir-subir-firmado',
     'ver-pdf',
     'pago-actualizado'
@@ -1059,7 +1244,12 @@ const tieneServicios = computed(() => {
 
 const pagoInicial = computed(() => {
     if (!Array.isArray(props.cotizacion?.pagos) || props.cotizacion.pagos.length === 0) return null;
-    return props.cotizacion.pagos[0];
+    return props.cotizacion.pagos.find(p => String(p.tipo_pago || '').toUpperCase() !== 'GARANTIA') || props.cotizacion.pagos[0];
+});
+
+const pagoGarantia = computed(() => {
+    if (!Array.isArray(props.cotizacion?.pagos) || props.cotizacion.pagos.length === 0) return null;
+    return props.cotizacion.pagos.find(p => String(p.tipo_pago || '').toUpperCase() === 'GARANTIA') || null;
 });
 
 const porcentajePagoInicial = computed(() => {
@@ -1103,6 +1293,8 @@ const respArrPreviewBlobUrl = ref(null);
 const cargandoMiniaturaArr = ref(false);
 const respServPreviewBlobUrl = ref(null);
 const cargandoMiniaturaServ = ref(false);
+const facturaPreviewBlobUrl = ref(null);
+const cargandoMiniaturaFactura = ref(false);
 const cargandoMiniaturaVerif = ref(false);
 
 const verifPdfPath = computed(() => {
@@ -1191,10 +1383,21 @@ watch(
     { immediate: true }
 );
 
+watch(
+    () => [props.cotizacion?.id, props.docEmisionFactura?.id, props.docEmisionFactura?.updated_at, esFirmado(props.docEmisionFactura)],
+    () => {
+        if (props.docEmisionFactura?.id && !esFirmado(props.docEmisionFactura)) {
+            cargarMiniaturaDocumento(props.docEmisionFactura, facturaPreviewBlobUrl, cargandoMiniaturaFactura);
+        }
+    },
+    { immediate: true }
+);
+
 onUnmounted(() => {
     if (verifPreviewBlobUrl.value) URL.revokeObjectURL(verifPreviewBlobUrl.value);
     if (respArrPreviewBlobUrl.value) URL.revokeObjectURL(respArrPreviewBlobUrl.value);
     if (respServPreviewBlobUrl.value) URL.revokeObjectURL(respServPreviewBlobUrl.value);
+    if (facturaPreviewBlobUrl.value) URL.revokeObjectURL(facturaPreviewBlobUrl.value);
 });
 
 const descargandoDocId = ref(null);

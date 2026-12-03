@@ -582,6 +582,33 @@ class PlantillaDocumentoController extends Controller
         }
 
         /* Tablas Oficiales (Formulario de Verificación de Habilitación / Inhabilitación) */
+        .tabla-nota-interna-oficial {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin-top: 4pt;
+            margin-bottom: 6pt;
+            font-size: 8.5pt;
+            line-height: 1.12;
+            page-break-inside: avoid;
+        }
+        .tabla-nota-interna-oficial tr {
+            page-break-inside: avoid;
+        }
+        .tabla-nota-interna-oficial th,
+        .tabla-nota-interna-oficial td {
+            border: 0.75pt solid #000000;
+            padding: 2.5pt 4pt;
+            vertical-align: middle;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        .tabla-nota-interna-oficial th {
+            background-color: #d9d9d9;
+            font-weight: bold;
+            color: #000000;
+            text-align: center;
+        }
         .tabla-verificacion-oficial {
             width: 100%;
             border-collapse: collapse;

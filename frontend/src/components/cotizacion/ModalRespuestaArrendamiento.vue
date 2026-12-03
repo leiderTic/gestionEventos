@@ -471,10 +471,10 @@ const cargarDatosFormulario = async () => {
         form.plazo = '';
         if (props.docEmitido && props.docEmitido.plazo) {
             const matchPlazo = String(props.docEmitido.plazo).match(/\((\d+)\)/) || String(props.docEmitido.plazo).match(/\b(\d+)\b/);
-            plazoDias.value = matchPlazo ? parseInt(matchPlazo[1], 10) : (data.plazo_dias_evento || 3);
+            plazoDias.value = matchPlazo ? parseInt(matchPlazo[1], 10) : (data.plazo_dias_evento || 5);
         } else {
-            // Prellenado automático según tipo de evento desde BD (7 días Ferias y Exposiciones, 3 días resto)
-            plazoDias.value = data.plazo_dias_evento || 3;
+            // Prellenado automático según tipo de evento desde BD (7 días Ferias y Exposiciones, 5 días resto)
+            plazoDias.value = data.plazo_dias_evento || 5;
         }
         form.telefono = data.telefono || '77240445';
         form.correo_electronico = data.correo_electronico || 'heidy.burgoa@economiayfinanzas.gob.bo';
