@@ -350,20 +350,48 @@ class CotizacionController extends Controller
             'tarifas.evento',
             'tarifas.espacio',
             'pagos.banco',
+            'pagos.verificadoPor:id,name',
             'respaldos.tipoRespaldo',
             'reuniones.modalidad',
             'reuniones.acta',
             'reuniones.user',
-            'crms.tipoCrm',
-            'crms.user',
+            'bitacorasComerciales.tipoInteraccion',
+            'bitacorasComerciales.user',
             'reserva.user',
             'documentos',
+            'documentosUaf.user',
             'verificacionHabilitacion.usuario'
         ])->visiblePara(Auth::user())->find($id);
 
         if (!$cotizacion) {
             abort(Cotizacion::whereKey($id)->exists() ? 403 : 404, 'No tiene acceso a esta cotización.');
         }
+
+        $userId = (int) Auth::id();
+
+        // Lo que sube un usuario en Paso 1 no lo ven otros hasta enviarlo al Paso 2
+        if ((int) $cotizacion->paso < 2) {
+            $cotizacion->setRelation(
+                'documentos',
+                $cotizacion->documentos->filter(fn($d) => (int) $d->usuario_id === $userId)->values()
+            );
+
+            if ((int) $cotizacion->user_id !== $userId) {
+                $cotizacion->solicitud_arrendamiento_path = null;
+                $cotizacion->verificacion_habilitacion_path = null;
+                $cotizacion->setRelation('pagos', collect());
+                $cotizacion->setRelation('respaldos', collect());
+            }
+        }
+
+        // Lo que sube UAF (C31 y Factura) en Paso 2 no lo ven otros hasta devolverlo al Paso 3
+        if ((int) $cotizacion->paso < 3) {
+            $cotizacion->setRelation(
+                'documentosUaf',
+                $cotizacion->documentosUaf->filter(fn($d) => (int) $d->user_id === $userId)->values()
+            );
+        }
+
         return response()->json($cotizacion);
     }
 

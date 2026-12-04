@@ -4,7 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use App\Models\Modalidad;
-use App\Models\TipoCrm;
+use App\Models\TipoInteraccionComercial;
 
 class CrmReunionSeeder extends Seeder
 {
@@ -20,7 +20,7 @@ class CrmReunionSeeder extends Seeder
             Modalidad::updateOrCreate(['descripcion' => $m]);
         }
 
-        // Tipos de CRM / Seguimiento Comercial
+        // Canales de Bitácora Comercial
         $tipos = [
             'Llamada',
             'Reunión',
@@ -29,7 +29,7 @@ class CrmReunionSeeder extends Seeder
             'Visita guiada'
         ];
         foreach ($tipos as $t) {
-            TipoCrm::updateOrCreate(['descripcion' => $t]);
+            TipoInteraccionComercial::updateOrCreate(['descripcion' => $t]);
         }
     }
 }

@@ -116,8 +116,26 @@
                     />
                 </div>
 
-                <!-- Logotipo del Encabezado (Esquina Superior Izquierda, alineado a 2.55cm) -->
-                <div class="header-logo-carta flex items-center pointer-events-none">
+                <!-- Logotipo(s) del Encabezado (Esquina Superior Izquierda, alineado a 2.55cm) -->
+                <div
+                    v-if="datos.doble_logo && datos.logo_secundario_url"
+                    class="header-logo-doble-acta flex items-center gap-2 pointer-events-none"
+                    style="position: absolute; top: 0.91cm; left: 2.55cm; z-index: 10;"
+                >
+                    <img
+                        :src="datos.logo_url || '/image/plantilla/logo-ucpp-oficial.png'"
+                        alt="Logo Institucional"
+                        style="height: 1.45cm; width: auto; vertical-align: middle;"
+                        class="object-contain"
+                    />
+                    <img
+                        :src="datos.logo_secundario_url"
+                        alt="Logo Campo Ferial Chuquiago Marka"
+                        style="height: 0.95cm; width: auto; vertical-align: middle; margin-left: 6px;"
+                        class="object-contain"
+                    />
+                </div>
+                <div v-else class="header-logo-carta flex items-center pointer-events-none">
                     <img
                         :src="datos.logo_url || '/image/plantilla/logo-ucpp-oficial.png'"
                         alt="Logo Institucional"
@@ -138,7 +156,7 @@
                 </div>
 
                 <!-- PIE DE PÁGINA FIJO OFICIAL -->
-                <div class="footer-carta flex items-end justify-between pointer-events-none">
+                <div v-if="datos.mostrar_pie_pagina !== false" class="footer-carta flex items-end justify-between pointer-events-none">
                     <!-- Logo MEFP -->
                     <img
                         src="/image/plantilla/logo-mefp.png"
@@ -225,6 +243,7 @@ const esEstructuraTabular = computed(() => esInforme.value || esMemorandum.value
 
 const esFormularioVerificacion = computed(() => tipoEstructura.value === 'formulario_verificacion');
 const esEmisionFactura = computed(() => tipoEstructura.value === 'emision_factura');
+const esActaReunion = computed(() => tipoEstructura.value === 'acta_reunion_operativa');
 const esArrendamiento = computed(() => Boolean(props.datos.esArrendamiento));
 const esServiciosAdicionales = computed(() => Boolean(props.datos.esServiciosAdicionales));
 
@@ -305,6 +324,66 @@ const listaBloques = computed(() => {
         b.push({ id: 'factura_parrafo_solicitud', tipo: 'factura_parrafo_solicitud' });
         b.push({ id: 'factura_tabla_detalle', tipo: 'factura_tabla_detalle' });
         b.push({ id: 'factura_cierre_y_pie', tipo: 'factura_cierre_y_pie' });
+        return b;
+    }
+
+    // CASO 0C: ACTA DE REUNIÓN OPERATIVA (DOBLE LOGO Y PAGINACIÓN DINÁMICA)
+    if (esActaReunion.value) {
+        b.push({ id: 'acta_titulo', tipo: 'acta_titulo' });
+        b.push({ id: 'acta_cabecera_datos', tipo: 'acta_cabecera_datos' });
+        b.push({ id: 'acta_sec1_header', tipo: 'acta_sec1_header' });
+
+        const info = props.datos.info_general || {};
+        const filasInfo = [
+            { num: 1, label: 'Nombre del evento', valor: info.nombre_evento || '---' },
+            { num: 2, label: 'Tipo de Evento', valor: info.tipo_evento || '---' },
+            { num: 3, label: 'Fecha del Evento', valor: info.fecha_evento || '---' },
+            { num: 4, label: 'Lugar del Evento', valor: info.lugar_evento || '---' },
+            { num: 5, label: 'Nombre del Organizador de Evento', valor: info.organizador || '---' },
+            { num: 6, label: 'Contacto Evento', valor: info.contacto_evento || '---' },
+        ];
+        filasInfo.forEach((fila, idx) => {
+            b.push({
+                id: `acta_sec1_fila_${idx}`,
+                tipo: 'acta_sec1_fila',
+                data: { ...fila, esUltima: idx === filasInfo.length - 1 }
+            });
+        });
+
+        b.push({ id: 'acta_sec2_header', tipo: 'acta_sec2_header' });
+        const agenda = Array.isArray(props.datos.agenda_detalles) ? props.datos.agenda_detalles : [];
+        agenda.forEach((item, idx) => {
+            b.push({
+                id: `acta_sec2_fila_${idx}`,
+                tipo: 'acta_sec2_fila',
+                data: {
+                    numero: idx + 1,
+                    detalle_texto: item.detalle_texto || '',
+                    detalle_adicional: item.detalle_adicional || '',
+                    esUltima: idx === agenda.length - 1
+                }
+            });
+        });
+
+        b.push({ id: 'acta_sec3_header', tipo: 'acta_sec3_header' });
+        const condiciones = Array.isArray(props.datos.condiciones) ? props.datos.condiciones : [];
+        condiciones.forEach((cond, idx) => {
+            b.push({
+                id: `acta_sec3_fila_${idx}`,
+                tipo: 'acta_sec3_fila',
+                data: {
+                    actividad_nombre: cond.actividad_nombre || '',
+                    fecha: cond.fecha || '',
+                    hora_inicio: cond.hora_inicio || '',
+                    hora_conclusion: cond.hora_conclusion || '',
+                    esUltima: idx === condiciones.length - 1
+                }
+            });
+        });
+        b.push({ id: 'acta_nota_horarios', tipo: 'acta_nota_horarios' });
+        b.push({ id: 'acta_acuerdos_box', tipo: 'acta_acuerdos_box' });
+        b.push({ id: 'acta_firmas_organizador', tipo: 'acta_firmas_organizador' });
+        b.push({ id: 'acta_firmas_cfcm', tipo: 'acta_firmas_cfcm' });
         return b;
     }
 
@@ -465,7 +544,7 @@ function repaginar() {
 
     // Altura utilizable máxima calibrada (en px) para que el salto de página coincida exactamente
     // entre el navegador web y el generador de PDF oficial DomPDF.
-    const ALTURA_MAXIMA_PAGINA_PX = 755;
+    const ALTURA_MAXIMA_PAGINA_PX = 695;
 
     const nuevasPaginas = [];
     let paginaActual = [];

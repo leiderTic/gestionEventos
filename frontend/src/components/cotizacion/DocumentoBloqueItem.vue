@@ -667,6 +667,193 @@
             <div class="text-[8.5pt] uppercase text-black/80">{{ datos.institucion_firma || 'Unidad de Coordinación de Programas y Proyectos - UCPP' }}</div>
             <div class="text-[8pt] text-black/70">{{ datos.ministerio_firma || 'Ministerio de Economía y Finanzas Públicas' }}</div>
         </div>
+
+        <!-- 22. ACTA DE REUNIÓN OPERATIVA (DOBLE LOGO Y TABLAS DINÁMICAS) -->
+        <div v-else-if="bloque.tipo === 'acta_titulo'" style="text-align: center; margin-bottom: 10px; line-height: 1.2;">
+            <div style="font-weight: bold; font-size: 10.5pt; text-decoration: underline; text-transform: uppercase;">
+                {{ datos.titulo_superior || 'UNIDAD CAMPO FERIAL CHUQUIAGO MARKA' }}
+            </div>
+            <div style="font-weight: bold; font-size: 10.5pt; text-decoration: underline; text-transform: uppercase;">
+                {{ datos.subtitulo_documento || 'ACTA DE REUNIÓN OPERATIVA' }}
+            </div>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_cabecera_datos'" style="font-size: 9.5pt; line-height: 1.15;">
+            <table style="width: 100%; border-collapse: collapse; border: 1px solid #000000; table-layout: fixed;">
+                <tbody>
+                    <tr>
+                        <td rowspan="2" style="border: 1px solid #000000; background-color: #bfbfbf; font-weight: bold; padding: 4px 6px; vertical-align: middle; width: 10%;">Fecha:</td>
+                        <td style="border: 1px solid #000000; font-weight: bold; text-align: center; padding: 2px 4px; width: 9%;">Día</td>
+                        <td style="border: 1px solid #000000; font-weight: bold; text-align: center; padding: 2px 4px; width: 9%;">Mes</td>
+                        <td style="border: 1px solid #000000; font-weight: bold; text-align: center; padding: 2px 4px; width: 10%;">Año</td>
+                        <td rowspan="2" style="border: 1px solid #000000; background-color: #bfbfbf; font-weight: bold; padding: 4px 6px; vertical-align: middle; width: 9%;">Hora:</td>
+                        <td style="border: 1px solid #000000; font-weight: bold; text-align: center; padding: 2px 4px; width: 12%;">Desde</td>
+                        <td style="border: 1px solid #000000; font-weight: bold; text-align: center; padding: 2px 4px; width: 12%;">Hasta</td>
+                        <td rowspan="2" style="border: 1px solid #000000; background-color: #bfbfbf; font-weight: bold; padding: 4px 6px; vertical-align: middle; width: 10%;">Lugar:</td>
+                        <td rowspan="2" style="border: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; vertical-align: middle; width: 19%;">{{ datos.lugar || 'CFCM' }}</td>
+                    </tr>
+                    <tr>
+                        <td style="border: 1px solid #000000; text-align: center; padding: 3px 4px;">{{ datos.fecha_dia || '\u00A0' }}</td>
+                        <td style="border: 1px solid #000000; text-align: center; padding: 3px 4px;">{{ datos.fecha_mes || '\u00A0' }}</td>
+                        <td style="border: 1px solid #000000; text-align: center; padding: 3px 4px;">{{ datos.fecha_anio || '\u00A0' }}</td>
+                        <td style="border: 1px solid #000000; text-align: center; padding: 3px 4px;">{{ datos.hora_inicio || '\u00A0' }}</td>
+                        <td style="border: 1px solid #000000; text-align: center; padding: 3px 4px;">{{ datos.hora_fin || '\u00A0' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_sec1_header'" style="font-size: 9.5pt; line-height: 1.15;">
+            <table style="width: 100%; border-collapse: collapse; border-left: 1px solid #000000; border-right: 1px solid #000000; border-bottom: 1px solid #000000; table-layout: fixed;">
+                <tbody>
+                    <tr>
+                        <td style="background-color: #bfbfbf; font-weight: bold; padding: 4px 8px; text-transform: uppercase;">
+                            I.&nbsp;&nbsp;INFORMACIÓN GENERAL:
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_sec1_fila'" style="font-size: 9.5pt; line-height: 1.15;">
+            <table style="width: 100%; border-collapse: collapse; border-left: 1px solid #000000; border-right: 1px solid #000000; border-bottom: 1px solid #000000; table-layout: fixed;">
+                <tbody>
+                    <tr>
+                        <td style="border-right: 1px solid #000000; text-align: center; padding: 5px 6px; width: 6%;">{{ bloque.data?.num }}</td>
+                        <td style="border-right: 1px solid #000000; padding: 5px 8px; width: 36%;">{{ bloque.data?.label }}</td>
+                        <td style="padding: 5px 8px; width: 58%; color: #000000; word-wrap: break-word;">{{ bloque.data?.valor }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_sec2_header'" style="font-size: 9.5pt; line-height: 1.15;">
+            <table style="width: 100%; border-collapse: collapse; border-left: 1px solid #000000; border-right: 1px solid #000000; border-bottom: 1px solid #000000; table-layout: fixed;">
+                <thead>
+                    <tr>
+                        <th colspan="2" style="background-color: #bfbfbf; font-weight: bold; text-align: left; padding: 4px 8px; text-transform: uppercase; border-bottom: 1px solid #000000;">
+                            II. TEMAS CONSIDERADOS / ORDEN DEL DÍA / AGENDA:
+                        </th>
+                    </tr>
+                    <tr>
+                        <th style="border-right: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 6%;">N°</th>
+                        <th style="text-align: center; font-weight: bold; padding: 4px 8px; width: 94%;">DETALLE</th>
+                    </tr>
+                </thead>
+            </table>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_sec2_fila'" style="font-size: 9pt; line-height: 1.15;">
+            <table style="width: 100%; border-collapse: collapse; border-left: 1px solid #000000; border-right: 1px solid #000000; border-bottom: 1px solid #000000; table-layout: fixed;">
+                <tbody>
+                    <tr>
+                        <td style="border-right: 1px solid #000000; text-align: center; padding: 4px 6px; width: 6%; vertical-align: top;">{{ bloque.data?.numero }}</td>
+                        <td style="padding: 4px 8px; width: 94%; vertical-align: top; text-align: justify; word-wrap: break-word;">
+                            <template v-for="(linea, lIdx) in dividirLineas(bloque.data?.detalle_texto)" :key="lIdx">
+                                <br v-if="lIdx > 0" />{{ linea }}
+                            </template>
+                            <div v-if="bloque.data?.detalle_adicional" style="margin-top: 2px; font-weight: bold; color: #000000;">
+                                <template v-for="(lineaAd, aIdx) in dividirLineas(bloque.data?.detalle_adicional)" :key="aIdx">
+                                    <br v-if="aIdx > 0" />{{ lineaAd }}
+                                </template>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_sec3_header'" style="font-size: 9.5pt; line-height: 1.15;">
+            <table style="width: 100%; border-collapse: collapse; border-left: 1px solid #000000; border-right: 1px solid #000000; border-bottom: 1px solid #000000; table-layout: fixed;">
+                <thead>
+                    <tr>
+                        <th colspan="4" style="background-color: #bfbfbf; font-weight: bold; text-align: left; padding: 4px 8px; text-transform: uppercase; border-bottom: 1px solid #000000;">
+                            III. CUMPLIMIENTO DE CONDICIONES
+                        </th>
+                    </tr>
+                    <tr>
+                        <th style="border-right: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 8px; width: 46%;">ACTIVIDAD</th>
+                        <th style="border-right: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 18%;">FECHA</th>
+                        <th style="border-right: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 18%;">HORARIO DE INICIO</th>
+                        <th style="text-align: center; font-weight: bold; padding: 4px 6px; width: 18%;">HORARIO DE CONCLUSIÓN</th>
+                    </tr>
+                </thead>
+            </table>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_sec3_fila'" style="font-size: 8.5pt; line-height: 1.15;">
+            <table style="width: 100%; border-collapse: collapse; border-left: 1px solid #000000; border-right: 1px solid #000000; border-bottom: 1px solid #000000; table-layout: fixed;">
+                <tbody>
+                    <tr>
+                        <td style="border-right: 1px solid #000000; padding: 6px 8px; width: 46%; vertical-align: middle;">{{ bloque.data?.actividad_nombre }}</td>
+                        <td style="border-right: 1px solid #000000; text-align: center; padding: 6px; width: 18%; vertical-align: middle;">{{ bloque.data?.fecha || '' }}</td>
+                        <td style="border-right: 1px solid #000000; text-align: center; padding: 6px; width: 18%; vertical-align: middle;">{{ bloque.data?.hora_inicio || '' }}</td>
+                        <td style="text-align: center; padding: 6px; width: 18%; vertical-align: middle;">{{ bloque.data?.hora_conclusion || '' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_nota_horarios'" style="font-size: 8pt; font-weight: 500; margin-top: 3px; margin-bottom: 8px;">
+            {{ datos.nota_horarios || '(*) HORARIOS APROXIMADOS' }}
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_acuerdos_box'" style="margin-bottom: 12px; font-size: 9pt; line-height: 1.2;">
+            <div style="border: 1px solid #000000; padding: 10px; min-height: 110px;">
+                <div v-if="datos.acuerdos_observaciones" style="text-align: justify; word-wrap: break-word;">
+                    <p v-for="(linea, lIdx) in dividirLineas(datos.acuerdos_observaciones)" :key="lIdx" style="margin: 0;">
+                        {{ linea || '\u00A0' }}
+                    </p>
+                </div>
+                <div v-else style="color: #666666; font-style: italic; font-size: 8.5pt;">
+                    Acuerdos, observaciones y compromisos operativos de la reunión...
+                </div>
+            </div>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_firmas_organizador'" style="margin-bottom: 12px; font-size: 8.5pt; line-height: 1.15;">
+            <div style="font-weight: bold; margin-bottom: 4px;">Organizador:</div>
+            <table style="width: 100%; border-collapse: collapse; border: 1px solid #000000; table-layout: fixed;">
+                <thead>
+                    <tr>
+                        <th style="border: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 32%;">NOMBRE</th>
+                        <th style="border: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 28%;">CARGO-ENTIDAD</th>
+                        <th style="border: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 16%;">TELÉFONO</th>
+                        <th style="border: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 24%;">FIRMA</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(fila, fIdx) in (datos.asistentes_organizador_render || [])" :key="fIdx">
+                        <td style="border: 1px solid #000000; padding: 8px 6px; height: 28px;">{{ fila.nombre || '\u00A0' }}</td>
+                        <td style="border: 1px solid #000000; padding: 8px 6px;">{{ fila.cargo_entidad || '\u00A0' }}</td>
+                        <td style="border: 1px solid #000000; text-align: center; padding: 8px 6px;">{{ fila.telefono || '\u00A0' }}</td>
+                        <td style="border: 1px solid #000000; padding: 8px 6px;">&nbsp;</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div v-else-if="bloque.tipo === 'acta_firmas_cfcm'" style="margin-bottom: 8px; font-size: 8.5pt; line-height: 1.15;">
+            <div style="font-weight: bold; margin-bottom: 4px;">Personal Campo Ferial Chuquiago Marka:</div>
+            <table style="width: 100%; border-collapse: collapse; border: 1px solid #000000; table-layout: fixed;">
+                <thead>
+                    <tr>
+                        <th style="border: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 32%;">NOMBRE</th>
+                        <th style="border: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 28%;">CARGO-ENTIDAD</th>
+                        <th style="border: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 16%;">TELÉFONO</th>
+                        <th style="border: 1px solid #000000; text-align: center; font-weight: bold; padding: 4px 6px; width: 24%;">FIRMA</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="(fila, fIdx) in (datos.asistentes_cfcm_render || [])" :key="fIdx">
+                        <td style="border: 1px solid #000000; padding: 8px 6px; height: 28px;">{{ fila.nombre || '\u00A0' }}</td>
+                        <td style="border: 1px solid #000000; padding: 8px 6px;">{{ fila.cargo_entidad || '\u00A0' }}</td>
+                        <td style="border: 1px solid #000000; text-align: center; padding: 8px 6px;">{{ fila.telefono || '\u00A0' }}</td>
+                        <td style="border: 1px solid #000000; padding: 8px 6px;">&nbsp;</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 </template>
 

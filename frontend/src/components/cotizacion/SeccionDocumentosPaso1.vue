@@ -7,16 +7,6 @@
                 <i class="pi pi-paperclip text-primary"></i>
                 <span>Documentos Base de la Cotización</span>
             </div>
-            <Button
-                v-if="canEditar"
-                :label="(cotizacion?.solicitud_arrendamiento_path || verifPdfPath) ? 'Adjuntar / Actualizar' : 'Adjuntar Documentos'"
-                icon="pi pi-upload"
-                text
-                size="small"
-                class="font-bold text-xs text-primary"
-                title="Adjuntar o reemplazar documentos base en PDF"
-                @click="$emit('abrir-documentos-base', 'todos')"
-            />
         </div>
 
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -851,6 +841,18 @@
                         </div>
                     </div>
 
+                    <!-- Auditoría de validación UAF -->
+                    <div
+                        v-if="pagoInicial.estado === 'verificado' && (pagoInicial.verificado_por || pagoInicial.fecha_verificacion)"
+                        class="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 rounded-lg px-2.5 py-1 flex items-center gap-1.5"
+                    >
+                        <i class="pi pi-verified text-xs shrink-0"></i>
+                        <span class="truncate">
+                            Validado por <b>{{ pagoInicial.verificado_por?.name || 'UAF' }}</b>
+                            <template v-if="pagoInicial.fecha_verificacion"> · {{ formatDateTime(pagoInicial.fecha_verificacion) }}</template>
+                        </span>
+                    </div>
+
                     <!-- Botonera de acciones -->
                     <div class="flex items-center gap-2 pt-1 border-t border-surface-100 dark:border-surface-700/60">
                         <Button
@@ -861,7 +863,18 @@
                             :loading="validandoPago"
                             class="!py-1.5 !px-3 text-xs font-semibold flex-1 shadow-xs"
                             title="Aprobar y verificar comprobante bancario en Tesorería"
-                            @click="validarPago(pagoInicial)"
+                            @click="validarPago(pagoInicial, 'Anticipo')"
+                        />
+                        <Button
+                            v-else-if="cotizacion?.paso === 2 && pagoInicial.estado === 'verificado' && puedeValidarPago"
+                            label="Desvalidar"
+                            icon="pi pi-undo"
+                            severity="warning"
+                            outlined
+                            :loading="validandoPago"
+                            class="!py-1.5 !px-2.5 text-xs font-semibold flex-1"
+                            title="Revertir validación del boucher antes de devolver a Comercial"
+                            @click="desvalidarPago(pagoInicial, 'Anticipo')"
                         />
                         <a
                             v-if="pagoInicial.boucher_path"
@@ -1011,6 +1024,18 @@
                             </span>
                         </div>
                     </div>
+                    <!-- Auditoría de validación UAF -->
+                    <div
+                        v-if="pagoGarantia.estado === 'verificado' && (pagoGarantia.verificado_por || pagoGarantia.fecha_verificacion)"
+                        class="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 rounded-lg px-2.5 py-1 flex items-center gap-1.5"
+                    >
+                        <i class="pi pi-verified text-xs shrink-0"></i>
+                        <span class="truncate">
+                            Validado por <b>{{ pagoGarantia.verificado_por?.name || 'UAF' }}</b>
+                            <template v-if="pagoGarantia.fecha_verificacion"> · {{ formatDateTime(pagoGarantia.fecha_verificacion) }}</template>
+                        </span>
+                    </div>
+
                     <div class="flex items-center gap-2 pt-1 border-t border-surface-100 dark:border-surface-700/60">
                         <Button
                             v-if="cotizacion?.paso >= 2 && pagoGarantia.estado === 'pendiente' && puedeValidarPago"
@@ -1020,7 +1045,18 @@
                             :loading="validandoPago"
                             class="!py-1.5 !px-3 text-xs font-semibold flex-1 shadow-xs"
                             title="Aprobar y verificar comprobante de garantía en Tesorería"
-                            @click="validarPago(pagoGarantia)"
+                            @click="validarPago(pagoGarantia, 'Garantía 20%')"
+                        />
+                        <Button
+                            v-else-if="cotizacion?.paso === 2 && pagoGarantia.estado === 'verificado' && puedeValidarPago"
+                            label="Desvalidar"
+                            icon="pi pi-undo"
+                            severity="warning"
+                            outlined
+                            :loading="validandoPago"
+                            class="!py-1.5 !px-2.5 text-xs font-semibold flex-1"
+                            title="Revertir validación del boucher antes de devolver a Comercial"
+                            @click="desvalidarPago(pagoGarantia, 'Garantía 20%')"
                         />
                         <a
                             v-if="pagoGarantia.boucher_path"
@@ -1156,6 +1192,7 @@
 import { ref, computed, watch, onUnmounted } from 'vue';
 import { useToast } from 'primevue/usetoast';
 import { useAuthStore } from '@/stores/auth';
+import Swal from 'sweetalert2/dist/sweetalert2.esm.all.js';
 import documentoServices from '@/services/documento.services';
 import plantillaDocumentoServices from '@/services/plantillaDocumento.services';
 import pagoServices from '@/services/pago.services';
@@ -1212,12 +1249,42 @@ const puedeValidarPago = computed(() => {
         authStore.user?.es_admin;
 });
 
-const validarPago = async (pago) => {
+const formatDateTime = (val) => {
+    if (!val) return '';
+    const d = new Date(val);
+    if (isNaN(d.getTime())) return String(val);
+    return d.toLocaleDateString('es-BO', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+    });
+};
+
+const validarPago = async (pago, etiqueta = 'Depósito') => {
     if (!pago?.id) return;
+
+    const confirm = await Swal.fire({
+        title: `¿Validar boucher de ${etiqueta}?`,
+        html: `Comprobante <b>N° ${pago.nro_comprobante || '-'}</b> por <b>Bs ${formatMoney(pago.monto_pagado)}</b>.<br/>Se registrará tu usuario y fecha de validación en UAF.`,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#10b981',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: 'Sí, validar boucher',
+        cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
     try {
         validandoPago.value = true;
-        await pagoServices.verificar(pago.id, { estado: 'verificado' });
-        pago.estado = 'verificado';
+        const res = await pagoServices.verificar(pago.id, { estado: 'verificado' });
+        if (res.data?.pago) {
+            Object.assign(pago, res.data.pago);
+        } else {
+            pago.estado = 'verificado';
+        }
         toast.add({
             severity: 'success',
             summary: 'Depósito Validado',
@@ -1231,6 +1298,48 @@ const validarPago = async (pago) => {
             severity: 'error',
             summary: 'Error',
             detail: e.response?.data?.message || 'No se pudo verificar el depósito.',
+            life: 4000
+        });
+    } finally {
+        validandoPago.value = false;
+    }
+};
+
+const desvalidarPago = async (pago, etiqueta = 'Depósito') => {
+    if (!pago?.id) return;
+
+    const confirm = await Swal.fire({
+        title: `¿Revertir validación de ${etiqueta}?`,
+        html: `El comprobante <b>N° ${pago.nro_comprobante || '-'}</b> volverá a estado <b>Pendiente</b> antes de devolver a Comercial.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#f59e0b',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: 'Sí, desvalidar',
+        cancelButtonText: 'Cancelar'
+    });
+    if (!confirm.isConfirmed) return;
+
+    try {
+        validandoPago.value = true;
+        const res = await pagoServices.verificar(pago.id, { estado: 'pendiente' });
+        if (res.data?.pago) {
+            Object.assign(pago, res.data.pago);
+        } else {
+            pago.estado = 'pendiente';
+        }
+        toast.add({
+            severity: 'info',
+            summary: 'Validación Revertida',
+            detail: 'El voucher volvió a estado pendiente.',
+            life: 3500
+        });
+        emit('pago-actualizado');
+    } catch (e) {
+        toast.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: e.response?.data?.message || 'No se pudo revertir la validación.',
             life: 4000
         });
     } finally {

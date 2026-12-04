@@ -5,18 +5,18 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class Crm extends Model
+class BitacoraComercial extends Model
 {
     use HasFactory;
 
-    protected $table = 'crms';
+    protected $table = 'bitacoras_comerciales';
+
     protected $fillable = [
         'cotizacion_id',
         'user_id',
-        'tipo_crm_id',
+        'tipo_interaccion_id',
         'fecha',
         'descripcion',
-        'resultado'
     ];
 
     public function cotizacion()
@@ -29,8 +29,8 @@ class Crm extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function tipoCrm()
+    public function tipoInteraccion()
     {
-        return $this->belongsTo(TipoCrm::class, 'tipo_crm_id');
+        return $this->belongsTo(TipoInteraccionComercial::class, 'tipo_interaccion_id');
     }
 }

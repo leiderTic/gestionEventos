@@ -281,5 +281,28 @@ class PlantillaDocumentoSeeder extends Seeder
                 ],
             ]
         );
+
+        PlantillaDocumento::updateOrCreate(
+            ['codigo' => 'ACTA_REUNION_OPERATIVA'],
+            [
+                'titulo' => 'Acta de Reunión Operativa',
+                'prefijo_cite' => '',
+                'activo' => true,
+                'parametros_default' => [
+                    'lugar_default' => 'CFCM',
+                    'nota_horarios' => '(*) HORARIOS APROXIMADOS',
+                ],
+                'contenido_estatico' => [
+                    'tipo_estructura' => 'acta_reunion_operativa',
+                    'logo_url' => '/image/plantilla/logo-ucpp-oficial.png',
+                    'logo_secundario_url' => '/image/plantilla/logo-cfchm-oficial.jpg',
+                    'doble_logo' => true,
+                    'mostrar_fondo_agua' => false,
+                    'mostrar_pie_pagina' => false,
+                    'titulo_superior' => 'UNIDAD CAMPO FERIAL CHUQUIAGO MARKA',
+                    'subtitulo_documento' => 'ACTA DE REUNIÓN OPERATIVA',
+                ],
+            ]
+        );
     }
 }

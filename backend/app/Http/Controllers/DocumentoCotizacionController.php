@@ -457,9 +457,22 @@ class DocumentoCotizacionController extends Controller
         $codigoTipo = $this->resolverCodigoTipo($tipo);
         $config = self::TIPOS_DOCUMENTO[$codigoTipo];
 
+        $cotizacion = Cotizacion::with(['evento', 'tarifas.espacio', 'servicios'])->findOrFail($cotizacionId);
+        if ((int) $cotizacion->paso >= 2) {
+            return response()->json([
+                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
+            ], 422);
+        }
+
         $docExistente = CotizacionDocumento::where('cotizacion_id', $cotizacionId)
             ->where('codigo_tipo', $codigoTipo)
             ->first();
+
+        if ($docExistente && $docExistente->usuario_id && (int) $docExistente->usuario_id !== (int) Auth::id()) {
+            return response()->json([
+                'message' => 'Otro usuario creó este documento. Solo el usuario que lo registró puede editarlo.',
+            ], 403);
+        }
 
         if ($docExistente && ($docExistente->bloqueado || !empty($docExistente->pdf_firmado_path))) {
             return response()->json([
@@ -468,8 +481,6 @@ class DocumentoCotizacionController extends Controller
         }
 
         $request->validate($this->reglasValidacionRespuesta());
-
-        $cotizacion = Cotizacion::with(['evento', 'tarifas.espacio', 'servicios'])->findOrFail($cotizacionId);
         $plantilla = PlantillaDocumento::where('codigo', $codigoTipo)->first();
         $data = $this->prepararDatosDocumento($request, $cotizacion, $codigoTipo);
 
@@ -509,6 +520,13 @@ class DocumentoCotizacionController extends Controller
         $codigoTipo = $this->resolverCodigoTipo($tipo);
         $config = self::TIPOS_DOCUMENTO[$codigoTipo];
 
+        $cotizacion = Cotizacion::findOrFail($cotizacionId);
+        if ((int) $cotizacion->paso >= 2) {
+            return response()->json([
+                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
+            ], 422);
+        }
+
         $request->validate([
             'pdf_firmado' => 'required|file|mimes:pdf|max:10240',
         ]);
@@ -521,6 +539,12 @@ class DocumentoCotizacionController extends Controller
             return response()->json([
                 'message' => 'Primero debe generar y emitir el documento antes de subir la versión firmada.',
             ], 422);
+        }
+
+        if ($doc->usuario_id && (int) $doc->usuario_id !== (int) Auth::id()) {
+            return response()->json([
+                'message' => 'Otro usuario creó este documento. Solo el usuario que lo registró puede subir su versión firmada.',
+            ], 403);
         }
 
         if ($doc->bloqueado || !empty($doc->pdf_firmado_path)) {
@@ -706,9 +730,21 @@ class DocumentoCotizacionController extends Controller
     {
         $cotizacion = Cotizacion::with(['evento', 'clientes', 'tarifas.espacio', 'verificacionHabilitacion'])->findOrFail($cotizacionId);
 
+        if ((int) $cotizacion->paso >= 2) {
+            return response()->json([
+                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
+            ], 422);
+        }
+
         $docExistente = CotizacionDocumento::where('cotizacion_id', $cotizacionId)
             ->where('codigo_tipo', 'VERIFICACION_HABILITACION')
             ->first();
+
+        if ($docExistente && $docExistente->usuario_id && (int) $docExistente->usuario_id !== (int) Auth::id()) {
+            return response()->json([
+                'message' => 'Otro usuario creó este documento. Solo el usuario que lo registró puede editarlo.',
+            ], 403);
+        }
 
         if (($docExistente && ($docExistente->bloqueado || !empty($docExistente->pdf_firmado_path)))
             || ($cotizacion->verificacionHabilitacion && $cotizacion->verificacionHabilitacion->bloqueado)) {
@@ -931,15 +967,18 @@ class DocumentoCotizacionController extends Controller
             'naturaleza_juridica' => $sujeto['naturaleza_nombre'] ?? 'General',
             'titulo_requisitos' => $naturalezaObj?->titulo_documento ?: 'Documentación Legal Requerida',
             'requisitos' => $requisitosLista,
-            'subidos' => $cotizacion->documentosLegales->map(fn($d) => [
-                'id' => $d->id,
-                'requisito_legal_id' => $d->requisito_legal_id,
-                'requisito_nombre' => $d->requisito_nombre,
-                'nombre_archivo_original' => $d->nombre_archivo_original,
-                'archivo_path' => $d->archivo_path,
-                'estado' => $d->estado ?? 'CARGADO',
-                'created_at' => $d->created_at?->toIso8601String(),
-            ])->values(),
+            'subidos' => $cotizacion->documentosLegales
+                ->filter(fn($d) => (int) $cotizacion->paso >= 2 || (int) $d->user_id === (int) Auth::id())
+                ->map(fn($d) => [
+                    'id' => $d->id,
+                    'requisito_legal_id' => $d->requisito_legal_id,
+                    'requisito_nombre' => $d->requisito_nombre,
+                    'nombre_archivo_original' => $d->nombre_archivo_original,
+                    'archivo_path' => $d->archivo_path,
+                    'estado' => $d->estado ?? 'CARGADO',
+                    'user_id' => $d->user_id,
+                    'created_at' => $d->created_at?->toIso8601String(),
+                ])->values(),
         ]);
     }
 
@@ -949,6 +988,12 @@ class DocumentoCotizacionController extends Controller
     public function subirDocumentoLegal(Request $request, $cotizacionId)
     {
         $cotizacion = Cotizacion::findOrFail($cotizacionId);
+
+        if ((int) $cotizacion->paso >= 2) {
+            return response()->json([
+                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
+            ], 422);
+        }
 
         $validated = $request->validate([
             'requisito_legal_id' => 'nullable|integer|exists:requisitos_legales_naturaleza,id',
@@ -961,13 +1006,21 @@ class DocumentoCotizacionController extends Controller
             ? RequisitoLegalNaturaleza::find($validated['requisito_legal_id'])
             : null;
 
-        $file = $request->file('archivo');
-        $path = $file->store("expedientes/{$cotizacion->id}/documentos-legales", 'public');
         $requisitoNombre = $requisitoObj ? $requisitoObj->descripcion : trim($validated['requisito_nombre']);
 
         $matchKeys = $requisitoObj
             ? ['cotizacion_id' => $cotizacion->id, 'requisito_legal_id' => $requisitoObj->id]
             : ['cotizacion_id' => $cotizacion->id, 'requisito_nombre' => $requisitoNombre];
+
+        $existente = DocumentoLegalCotizacion::where($matchKeys)->first();
+        if ($existente && $existente->user_id && (int) $existente->user_id !== (int) Auth::id()) {
+            return response()->json([
+                'message' => 'Otro usuario subió este documento legal. Solo el usuario que lo cargó puede modificarlo.',
+            ], 403);
+        }
+
+        $file = $request->file('archivo');
+        $path = $file->store("expedientes/{$cotizacion->id}/documentos-legales", 'public');
 
         $doc = DocumentoLegalCotizacion::updateOrCreate(
             $matchKeys,
@@ -989,7 +1042,20 @@ class DocumentoCotizacionController extends Controller
     }
     public function eliminarDocumentoLegal($cotizacionId, $docLegalId)
     {
+        $cotizacion = Cotizacion::findOrFail($cotizacionId);
+        if ((int) $cotizacion->paso >= 2) {
+            return response()->json([
+                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
+            ], 422);
+        }
+
         $doc = DocumentoLegalCotizacion::where('cotizacion_id', $cotizacionId)->findOrFail($docLegalId);
+        if ($doc->user_id && (int) $doc->user_id !== (int) Auth::id()) {
+            return response()->json([
+                'message' => 'Otro usuario subió este documento legal. Solo el usuario que lo cargó puede eliminarlo.',
+            ], 403);
+        }
+
         if ($doc->archivo_path && Storage::disk('public')->exists($doc->archivo_path)) {
             Storage::disk('public')->delete($doc->archivo_path);
         }
@@ -1141,9 +1207,21 @@ class DocumentoCotizacionController extends Controller
     {
         $cotizacion = Cotizacion::findOrFail($cotizacionId);
 
+        if ((int) $cotizacion->paso >= 2) {
+            return response()->json([
+                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
+            ], 422);
+        }
+
         $docExistente = CotizacionDocumento::where('cotizacion_id', $cotizacion->id)
             ->where('codigo_tipo', 'EMISION_FACTURA')
             ->first();
+
+        if ($docExistente && $docExistente->usuario_id && (int) $docExistente->usuario_id !== (int) Auth::id()) {
+            return response()->json([
+                'message' => 'Otro usuario creó este documento. Solo el usuario que lo registró puede editarlo.',
+            ], 403);
+        }
 
         if ($docExistente && ($docExistente->bloqueado || !empty($docExistente->pdf_firmado_path))) {
             return response()->json([

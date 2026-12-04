@@ -44,8 +44,8 @@ export const DEFINICION_ETAPAS = [
 
 export const CATALOGO_PASOS = {
     1: { label: 'Solicitud y cotización', area: 'Área Comercial', severity: 'info', etapa: ETAPAS_PROCESO.COMERCIAL },
-    2: { label: 'Verificación financiera', area: 'Tesorería y Finanzas', severity: 'warn', etapa: ETAPAS_PROCESO.FINANZAS },
-    3: { label: 'Coordinación operativa', area: 'Tesorería y Finanzas', severity: 'warn', etapa: ETAPAS_PROCESO.FINANZAS },
+    2: { label: 'Verificación financiera (UAF)', area: 'Tesorería y Finanzas', severity: 'warn', etapa: ETAPAS_PROCESO.FINANZAS },
+    3: { label: 'Devuelto a Comercial (C31 y Factura)', area: 'Área Comercial', severity: 'info', etapa: ETAPAS_PROCESO.COMERCIAL },
     4: { label: 'Liquidación y garantía', area: 'Tesorería y Finanzas', severity: 'warn', etapa: ETAPAS_PROCESO.FINANZAS },
     5: { label: 'Habilitación de inicio', area: 'Tesorería y Finanzas', severity: 'warn', etapa: ETAPAS_PROCESO.FINANZAS },
     6: { label: 'Revisión jurídica', area: 'Asesoría Jurídica', severity: 'secondary', etapa: ETAPAS_PROCESO.JURIDICA },

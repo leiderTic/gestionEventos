@@ -10,7 +10,7 @@ use App\Http\Controllers\BloqueController;
 use App\Http\Controllers\TipoEspacioController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\RespaldoController;
-use App\Http\Controllers\CrmController;
+use App\Http\Controllers\BitacoraComercialController;
 use App\Http\Controllers\ReunionController;
 use App\Http\Controllers\ServicioController;
 use App\Http\Controllers\TarifaController;
@@ -18,10 +18,11 @@ use App\Http\Controllers\BancoController;
 use App\Http\Controllers\PorcentajeController;
 use App\Http\Controllers\TipoRespaldoController;
 use App\Http\Controllers\ModalidadController;
-use App\Http\Controllers\TipoCrmController;
+use App\Http\Controllers\TipoInteraccionComercialController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DocumentoCotizacionController;
+use App\Http\Controllers\DocumentoUafController;
 use App\Http\Controllers\PlantillaDocumentoController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\BitacoraController;
@@ -94,7 +95,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('imprimir', [CotizacionController::class, 'imprimir']);
         Route::get('ficha-reserva-pdf', [ReservaController::class, 'imprimirFichaReserva']);
         Route::get('respaldos', [RespaldoController::class, 'index']);
-        Route::get('crms', [CrmController::class, 'index']);
+        Route::get('bitacora-comercial', [BitacoraComercialController::class, 'index']);
         Route::get('reuniones', [ReunionController::class, 'index']);
 
         // Paso 2: Confirmación de reserva (Técnico Comercial)
@@ -109,9 +110,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('registrar-pago', [PagoController::class, 'registrarPago'])
             ->middleware('permission:pagos.registrar');
 
-        // CRM
-        Route::post('crms', [CrmController::class, 'store'])
-            ->middleware('permission:cotizaciones.editar');
+        // Bitácora Comercial (Comercial, UAF, Legal, Admin)
+        Route::post('bitacora-comercial', [BitacoraComercialController::class, 'store']);
 
         // Formulario estructurado de Verificación de Habilitación / Inhabilitación
         Route::get('verificacion-habilitacion/formulario', [DocumentoCotizacionController::class, 'formularioVerificacionHabilitacion']);
@@ -120,6 +120,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('emision-factura/formulario', [DocumentoCotizacionController::class, 'formularioEmisionFactura']);
         Route::post('emision-factura', [DocumentoCotizacionController::class, 'guardarEmisionFactura'])
             ->middleware('permission:cotizaciones.editar');
+        Route::post('uaf-documentos', [DocumentoUafController::class, 'subirDocumento'])
+            ->middleware('permission:uaf.subir_c21_factura|uaf.ver_con_boucher');
+        Route::post('uaf-devolver-comercial', [DocumentoUafController::class, 'devolverAComercial'])
+            ->middleware('permission:uaf.subir_c21_factura|uaf.ver_con_boucher');
         Route::post('verificacion-habilitacion', [DocumentoCotizacionController::class, 'guardarVerificacionHabilitacion'])
             ->middleware('permission:cotizaciones.editar');
 
@@ -146,6 +150,9 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Reuniones — Rutas independientes
+    Route::get('reuniones/{id}/acta-datos', [ReunionController::class, 'obtenerActaDatos']);
+    Route::post('reuniones/{id}/acta-estructurada', [ReunionController::class, 'guardarActaEstructurada'])
+        ->middleware('permission:reservas.confirmar|cotizaciones.editar');
     Route::post('reuniones/{id}/acta', [ReunionController::class, 'subirActa'])
         ->middleware('permission:reservas.confirmar');
 
@@ -169,7 +176,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('porcentajes', [PorcentajeController::class, 'index']);
     Route::get('tipo-respaldos', [TipoRespaldoController::class, 'index']);
     Route::get('modalidades', [ModalidadController::class, 'index']);
-    Route::get('tipo-crms', [TipoCrmController::class, 'index']);
+    Route::get('tipo-interacciones-comerciales', [TipoInteraccionComercialController::class, 'index']);
 
     // Auditoría y Bitácora del Sistema
     Route::get('bitacora', [BitacoraController::class, 'index']);

@@ -26,6 +26,7 @@ class DatabaseSeeder extends Seeder
             EventoSeeder::class,
             ServicioSeeder::class,
             PlantillaDocumentoSeeder::class,
+            ActaReunionCatalogoSeeder::class,
         ]);
     }
 }

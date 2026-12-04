@@ -76,7 +76,7 @@
                         <div class="flex flex-col md:items-end justify-start gap-1 flex-shrink-0">
                             <Tag
                                 :severity="obtenerEstadoPaso(cotizacion).severity"
-                                :value="cotizacion.paso >= 2 ? 'Confirmación de Reserva' : obtenerEstadoPaso(cotizacion).label"
+                                :value="obtenerEstadoPaso(cotizacion).label"
                                 class="!text-xs font-bold !px-3 !py-1"
                             />
                             <span class="text-xs text-surface-600 dark:text-surface-400 font-semibold mt-0.5">
@@ -247,7 +247,7 @@
                         :docRespuestaServicios="docRespuestaServicios"
                         :docEmisionFactura="docEmisionFactura"
                         :canEditar="puedeEditar"
-                        :canEditarPaso2="!esSoloLectura"
+                        :canEditarPaso2="puedeEditar"
                         @abrir-documentos-base="abrirModalDocumentosBase"
                         @abrir-verificacion-habilitacion="abrirModalVerificacion"
                         @abrir-respuesta-arrendamiento="abrirModalDocumento('respuesta-arrendamiento')"
@@ -256,6 +256,13 @@
                         @abrir-subir-firmado="abrirModalSubirFirmado"
                         @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
                         @pago-actualizado="fetchCotizacion"
+                    />
+
+                    <!-- SECCIÓN INDEPENDIENTE DE DOCUMENTOS FINANCIEROS UAF (C31 Y FACTURA) -->
+                    <SeccionDocumentosUaf
+                        :cotizacion="cotizacion"
+                        @updated="fetchCotizacion"
+                        @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
                     />
 
                     <!-- DESGLOSE CONTABLE + DOCUMENTACIÓN LEGAL DEL CLIENTE (2 COLUMNAS BALANCEADAS) -->
@@ -390,15 +397,20 @@
                                     </div>
 
                                     <div class="flex items-center gap-1.5 shrink-0">
-                                        <a
+                                        <Button
                                             v-if="buscarDocLegalSubido(reqItem)"
-                                            :href="getStorageUrl(buscarDocLegalSubido(reqItem).archivo_path)"
-                                            target="_blank"
-                                            class="p-button p-component p-button-sm p-button-outlined p-button-secondary !py-1 !px-2 text-xs font-semibold no-underline"
-                                            title="Ver archivo"
-                                        >
-                                            <i class="pi pi-eye text-xs" />
-                                        </a>
+                                            icon="pi pi-eye"
+                                            severity="secondary"
+                                            outlined
+                                            size="small"
+                                            class="!py-1 !px-2 text-xs font-semibold"
+                                            title="Ver archivo en visor modal"
+                                            @click="abrirVisorPdf(
+                                                typeof reqItem === 'object' ? (reqItem.nombre || reqItem.descripcion || 'Documento Legal') : 'Documento Legal',
+                                                buscarDocLegalSubido(reqItem).nombre_archivo_original || 'Respaldo Legal del Cliente',
+                                                buscarDocLegalSubido(reqItem).archivo_path
+                                            )"
+                                        />
                                         <Button
                                             v-if="!esSoloLectura"
                                             :label="buscarDocLegalSubido(reqItem) ? 'Cambiar' : 'Subir PDF'"
@@ -480,14 +492,12 @@
                     </div>
                 </div>
 
-                <!-- BITÁCORA COMERCIAL Y SEGUIMIENTO CRM (Componente Modular) -->
-                <DetalleHistorialCrm
-                    :reuniones="cotizacion.reuniones || []"
-                    :gestiones="cotizacion.crms || []"
+                <!-- BITÁCORA COMERCIAL -->
+                <BitacoraComercial
+                    :gestiones="cotizacion.bitacoras_comerciales || []"
                     :saving="savingCrm"
-                    :canEditar="puedeEditar"
+                    :canEditar="puedeRegistrarBitacoraComercial"
                     @guardar="guardarGestionCrm"
-                    @abrir-acta="abrirModalActaDesdeHistorial"
                 />
 
                 <!-- HISTORIAL DE AUDITORÍA (Cambios en la cotización) -->
@@ -989,7 +999,7 @@
                         <div class="flex flex-col">
                             <div class="flex items-center gap-2.5">
                                 <span class="font-bold text-base sm:text-lg leading-tight text-white uppercase tracking-wider">
-                                    Confirmación de Reserva &bull; Registro de Anticipo
+                                    Registro de Anticipo y Respaldo
                                 </span>
                                 <span class="px-2 py-0.5 rounded text-xs font-bold bg-primary/20 text-emerald-300 border border-primary/30 font-mono">
                                     {{ cotizacion.codigo }}
@@ -1300,70 +1310,6 @@
                         </div>
                     </div>
 
-                    <!-- SECCIÓN 3: REUNIÓN OPERATIVA -->
-                    <div class="border border-surface-200 dark:border-surface-800 rounded-xl p-5 bg-surface-50/50 dark:bg-surface-900/40 shadow-xs space-y-4">
-                        <div class="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-800">
-                            <div class="flex items-center gap-2.5">
-                                <div class="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
-                                    3
-                                </div>
-                                <div>
-                                    <h4 class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0 leading-tight">
-                                        Reunión Operativa (Art. 41)
-                                    </h4>
-                                    <span class="text-xs text-surface-500 font-medium">Coordinación de montaje, técnica y logística</span>
-                                </div>
-                            </div>
-                            <span class="text-xs font-bold text-red-500 uppercase tracking-wider flex items-center gap-1">
-                                <i class="pi pi-exclamation-circle text-xs"></i> Obligatorio
-                            </span>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div class="flex flex-col gap-1.5">
-                                <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Fecha <span class="text-red-500">*</span></label>
-                                <DatePicker v-model="formReserva.reunion_fecha" fluid showIcon placeholder="dd/mm/aaaa" />
-                            </div>
-                            <div class="flex flex-col gap-1.5">
-                                <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Hora <span class="text-red-500">*</span></label>
-                                <InputMask v-model="formReserva.reunion_hora" mask="99:99" placeholder="00:00" class="w-full" />
-                            </div>
-                            <div class="flex flex-col gap-1.5">
-                                <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Modalidad <span class="text-red-500">*</span></label>
-                                <Select v-model="formReserva.modalidad_id" :options="modalidades"
-                                    optionLabel="descripcion" optionValue="id" placeholder="Seleccionar modalidad..." class="w-full"
-                                    :class="{ 'p-invalid': submittedReserva && !formReserva.modalidad_id }" />
-                            </div>
-                        </div>
-
-                        <div class="flex flex-col gap-1.5">
-                            <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Observaciones de Coordinación</label>
-                            <Textarea v-model="formReserva.observaciones_reunion" rows="2"
-                                placeholder="Aspectos técnicos y logísticos a coordinar..." class="w-full text-sm" />
-                        </div>
-
-                        <div class="flex flex-col gap-1.5">
-                            <label class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wide">Acta de Reunión (PDF)</label>
-                            <div @click="$refs.fileActaReserva.click()"
-                                class="flex items-center justify-between h-[42px] px-3.5 border rounded-xl bg-surface-0 dark:bg-surface-800/80 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors cursor-pointer"
-                                :class="formReserva.archivo_acta ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300' : 'border-surface-300 dark:border-surface-700 text-surface-600 dark:text-surface-400'">
-                                <div class="flex items-center gap-2 truncate">
-                                    <i class="pi" :class="formReserva.archivo_acta ? 'pi-file-pdf text-emerald-600' : 'pi-upload'"></i>
-                                    <span class="text-xs font-semibold truncate">
-                                        {{ formReserva.archivo_acta ? formReserva.archivo_acta.name : 'Adjuntar Acta de Reunión en formato PDF (opcional)' }}
-                                    </span>
-                                </div>
-                                <Button label="Examinar PDF" size="small" text class="!py-0 !px-2 !text-xs !font-bold shrink-0" />
-                            </div>
-                            <input type="file" ref="fileActaReserva" @change="onFileSelect($event, 'archivo_acta')" class="hidden" accept="application/pdf,.pdf" />
-                        </div>
-
-                        <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/40 p-3 rounded-xl flex items-center gap-3 text-xs text-amber-900 dark:text-amber-200 font-medium">
-                            <i class="pi pi-info-circle text-amber-600 text-lg shrink-0"></i>
-                            <span>Al confirmar la reserva se enviará una notificación automática con el acta preliminar al Encargado de Montaje y Desmontaje.</span>
-                        </div>
-                    </div>
-
                     <!-- COMPROMISOS PENDIENTES SUMMARY -->
                     <div class="border border-surface-200 dark:border-surface-800 rounded-xl p-4 bg-surface-50/50 dark:bg-surface-900/40 shadow-xs">
                         <h5 class="m-0 uppercase tracking-wider flex items-center gap-2 mb-3 text-xs font-bold text-surface-800 dark:text-surface-200">
@@ -1517,27 +1463,55 @@
             </div>
 
             <!-- Formulario o Vista del Acta -->
-            <div v-if="reunionData?.acta" class="bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl p-4">
-                <div class="flex items-center justify-between mb-3">
-                    <span class="font-bold text-surface-900 dark:text-surface-100 text-xs">Acta Firmada y Resumen</span>
+            <div v-if="reunionData?.acta" class="bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-surface-900 dark:text-surface-100 text-xs">
+                        {{ reunionData.acta.archivo_path ? 'Acta Firmada y Resumen' : 'Acta Operativa Registrada (Pendiente de Firma)' }}
+                    </span>
                     <span class="text-emerald-600 font-bold text-xs flex items-center gap-1">
                         <i class="pi pi-check-circle"></i> Registrada
                     </span>
                 </div>
-                <p v-if="reunionData.acta.resumen_acuerdos" class="text-xs text-surface-600 dark:text-surface-300 mb-4 bg-white dark:bg-surface-900 p-3 rounded border border-surface-200 dark:border-surface-700">
+                <p v-if="reunionData.acta.resumen_acuerdos" class="text-xs text-surface-600 dark:text-surface-300 m-0 bg-white dark:bg-surface-900 p-3 rounded border border-surface-200 dark:border-surface-700">
                     {{ reunionData.acta.resumen_acuerdos }}
                 </p>
-                <a :href="getStorageUrl(reunionData.acta.archivo_path)" target="_blank"
-                    class="bg-surface-900 text-surface-0 hover:bg-surface-800 dark:bg-primary-600 dark:hover:bg-primary-700 py-2 px-4 rounded-lg font-bold text-xs inline-flex items-center gap-2 transition-colors">
-                    <i class="pi pi-download"></i>
-                    <span>Descargar Acta Adjunta</span>
-                </a>
+                <div class="flex flex-wrap items-center gap-2">
+                    <Button
+                        label="Ver / Editar Acta Oficial (Plantilla)"
+                        icon="pi pi-file-edit"
+                        size="small"
+                        severity="primary"
+                        class="font-bold text-xs"
+                        @click="showModalActaPlantilla = true"
+                    />
+                    <Button
+                        v-if="reunionData.acta.archivo_path"
+                        label="Ver Acta Adjunta"
+                        icon="pi pi-eye"
+                        size="small"
+                        severity="secondary"
+                        outlined
+                        class="font-bold text-xs"
+                        @click="abrirVisorPdf('Acta de Reunión Operativa (Firmada)', 'Documento respaldatorio oficial', reunionData.acta.archivo_path)"
+                    />
+                </div>
             </div>
 
             <div v-else class="space-y-4">
-                <h4 class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider m-0">Registrar Acta de Reunión</h4>
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <h4 class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider m-0">Registrar Acta de Reunión</h4>
+                    <Button
+                        v-if="reunionData"
+                        label="Llenar Plantilla Oficial de Acta"
+                        icon="pi pi-file-edit"
+                        size="small"
+                        severity="primary"
+                        class="font-bold text-xs"
+                        @click="showModalActaPlantilla = true"
+                    />
+                </div>
                 <div>
-                    <label class="block text-xs font-bold text-surface-500 uppercase mb-2">Archivo del Acta (PDF, JPG, PNG)</label>
+                    <label class="block text-xs font-bold text-surface-500 uppercase mb-2">Subir Acta Firmada / Escaneada (PDF, JPG, PNG)</label>
                     <input type="file" @change="onActaFileSelect" accept=".pdf,.jpg,.jpeg,.png"
                         class="w-full text-xs text-surface-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer" />
                 </div>
@@ -1551,11 +1525,17 @@
         <template #footer>
             <div class="flex justify-end gap-2">
                 <Button label="Cerrar" severity="secondary" outlined @click="showModalActaReunion = false" />
-                <Button v-if="!reunionData?.acta" label="Guardar Acta" icon="pi pi-check" severity="success"
+                <Button v-if="!reunionData?.acta?.archivo_path" label="Subir Acta Escaneada" icon="pi pi-upload" severity="success"
                     :loading="uploadingActa" @click="guardarActaReunion" />
             </div>
         </template>
     </Dialog>
+
+    <ModalActaReunionOperativa
+        v-model:visible="showModalActaPlantilla"
+        :reunion="selectedReunion || reunionData"
+        @saved="fetchCotizacion"
+    />
 
     <!-- MODALES MODULARES DE DOCUMENTOS E IMPRESIÓN EN PÁGINA -->
     <ModalDocumentosBase
@@ -1619,13 +1599,15 @@ import espacioServices from '@/services/espacio.services';
 import servicioServices from '@/services/servicio.services';
 import tarifaServices from '@/services/tarifa.services';
 import SeccionDocumentosPaso1 from '@/components/cotizacion/SeccionDocumentosPaso1.vue';
+import SeccionDocumentosUaf from '@/components/cotizacion/SeccionDocumentosUaf.vue';
 import DetalleFlujoAprobacion from '@/components/cotizacion/DetalleFlujoAprobacion.vue';
-import DetalleHistorialCrm from '@/components/cotizacion/DetalleHistorialCrm.vue';
-import crmServices from '@/services/crm.services';
+import BitacoraComercial from '@/components/cotizacion/BitacoraComercial.vue';
+import bitacoraComercialServices from '@/services/bitacoraComercial.services';
 import { obtenerEstadoPaso } from '@/utils/cotizacionProcesos';
 import ModalDocumentosBase from '@/components/cotizacion/ModalDocumentosBase.vue';
 import ModalRespuestaArrendamiento from '@/components/cotizacion/ModalRespuestaArrendamiento.vue';
 import ModalEmisionFactura from '@/components/cotizacion/ModalEmisionFactura.vue';
+import ModalActaReunionOperativa from '@/components/cotizacion/ModalActaReunionOperativa.vue';
 import ModalVerificacionHabilitacion from '@/components/cotizacion/ModalVerificacionHabilitacion.vue';
 import ModalSubirDocumentoFirmado from '@/components/cotizacion/ModalSubirDocumentoFirmado.vue';
 import ModalVisorPdf from '@/components/cotizacion/ModalVisorPdf.vue';
@@ -1641,6 +1623,18 @@ const drawerVisible = ref(false);
 const puedeEditar = computed(() => {
     if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
     return authStore.can('cotizaciones.editar') && (cotizacion.value?.paso < 2);
+});
+
+const puedeRegistrarBitacoraComercial = computed(() => {
+    if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
+    return authStore.can([
+        'cotizaciones.editar',
+        'reservas.confirmar',
+        'uaf.ver_con_boucher',
+        'uaf.subir_c21_factura',
+        'legal.revisar',
+        'admin'
+    ]) || authStore.user?.es_admin;
 });
 
 const puedeConfirmarReserva = computed(() => {
@@ -1709,8 +1703,8 @@ const pendientesParaFinalizarPaso1 = computed(() => {
     if (!tieneReserva) {
         faltantes.push('Anticipo, Respaldo y Reunión Operativa');
     }
-    if (!docEmisionFactura.value) {
-        faltantes.push('Nota Interna de Emisión de Factura');
+    if (!docEmisionFactura.value || !docEmisionFactura.value.pdf_firmado_path) {
+        faltantes.push('Nota Interna de Emisión de Factura (PDF firmado)');
     }
     return faltantes;
 });
@@ -1774,26 +1768,25 @@ const abrirModalActaDesdeHistorial = (reunion) => {
 const guardarGestionCrm = async (gestion) => {
     try {
         savingCrm.value = true;
-        const res = await crmServices.guardar(cotizacion.value.id, {
-            tipo_crm_id: gestion.tipo_crm_id,
+        const res = await bitacoraComercialServices.guardar(cotizacion.value.id, {
+            tipo_interaccion_id: gestion.tipo_interaccion_id,
             fecha: gestion.fecha,
             descripcion: gestion.descripcion,
-            resultado: gestion.resultado
         });
-        if (!cotizacion.value.crms) cotizacion.value.crms = [];
-        cotizacion.value.crms.unshift(res.data);
+        if (!cotizacion.value.bitacoras_comerciales) cotizacion.value.bitacoras_comerciales = [];
+        cotizacion.value.bitacoras_comerciales.unshift(res.data);
         toast.add({
             severity: 'success',
-            summary: 'Gestión Registrada',
-            detail: 'Se registró la interacción comercial en la base de datos con éxito.',
+            summary: 'Interacción Registrada',
+            detail: 'Se registró la interacción en la Bitácora Comercial con éxito.',
             life: 3000
         });
     } catch (e) {
-        console.error('Error al guardar gestión CRM:', e);
+        console.error('Error al guardar en Bitácora Comercial:', e);
         toast.add({
             severity: 'error',
             summary: 'Error',
-            detail: 'No se pudo guardar la gestión comercial en el servidor.',
+            detail: 'No se pudo guardar la interacción comercial en el servidor.',
             life: 4000
         });
     } finally {
@@ -2182,9 +2175,8 @@ const confirmarReserva = async () => {
 
     // Validaciones básicas requeridas por reglamento
     if (!formReserva.tipo_respaldo_id || (!formReserva.archivo_respaldo && !yaTieneRespaldo) ||
-        (!formReserva.archivo_boucher && !yaTieneAnticipo) || !formReserva.nro_comprobante || !formReserva.banco_id ||
-        !formReserva.reunion_fecha || !formReserva.modalidad_id) {
-        toast.add({ severity: 'warn', summary: 'Atención', detail: 'Por favor complete todos los campos obligatorios (respaldo, comprobante y reunión operativa).', life: 4000 });
+        (!formReserva.archivo_boucher && !yaTieneAnticipo) || !formReserva.nro_comprobante || !formReserva.banco_id) {
+        toast.add({ severity: 'warn', summary: 'Atención', detail: 'Por favor complete todos los campos obligatorios (respaldo y comprobante de anticipo).', life: 4000 });
         return;
     }
 
@@ -2247,15 +2239,7 @@ const confirmarReserva = async () => {
             fdConfirmacion.append('archivo_respaldo', formReserva.archivo_respaldo);
         }
 
-        fdConfirmacion.append('reunion_fecha', formatYMD(formReserva.reunion_fecha));
-        fdConfirmacion.append('reunion_hora', formReserva.reunion_hora || '10:00');
-        fdConfirmacion.append('modalidad_id', formReserva.modalidad_id);
-        fdConfirmacion.append('observaciones_reunion', formReserva.observaciones_reunion || '');
-        if (formReserva.archivo_acta) {
-            fdConfirmacion.append('archivo_acta', formReserva.archivo_acta);
-        }
         fdConfirmacion.append('jefe_ucfchm', 'Sergio N. Rivera Céspedes');
-        fdConfirmacion.append('observaciones', formReserva.observaciones_reunion || '');
 
         await cotizacionServices.confirmarReserva(cotizacion.value.id, fdConfirmacion);
 
@@ -2266,7 +2250,7 @@ const confirmarReserva = async () => {
         toast.add({
             severity: 'success',
             summary: 'Datos de Reserva Guardados',
-            detail: `Respaldo, pago del ${porcentajePagadoReserva.value}% y reunión registrados. Ahora genere la Nota Interna de Emisión de Factura para completar este paso.`,
+            detail: `Respaldo y pago del ${porcentajePagadoReserva.value}% registrados. Ahora genere la Nota Interna de Emisión de Factura para completar este paso.`,
             life: 5500
         });
         showModalReserva.value = false;
@@ -2525,6 +2509,7 @@ const getEstadoLabel = (paso) => {
 // ============================================================================
 const showModalFichaReserva = ref(false);
 const showModalActaReunion = ref(false);
+const showModalActaPlantilla = ref(false);
 const uploadingActa = ref(false);
 const archivoActa = ref(null);
 const resumenAcuerdos = ref('');

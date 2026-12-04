@@ -11,5 +11,11 @@ export default {
         return Api().post(`reuniones/${reunionId}/acta`, formData, {
             headers: { 'Content-Type': 'multipart/form-data' }
         });
-    }
+    },
+    obtenerActaDatos: (reunionId) => {
+        return Api().get(`reuniones/${reunionId}/acta-datos`);
+    },
+    guardarActaEstructurada: (reunionId, data) => {
+        return Api().post(`reuniones/${reunionId}/acta-estructurada`, data);
+    },
 };

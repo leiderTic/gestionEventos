@@ -146,14 +146,19 @@ class Cotizacion extends Model
         return $this->hasMany(Reunion::class);
     }
 
-    public function crms()
+    public function bitacorasComerciales()
     {
-        return $this->hasMany(Crm::class);
+        return $this->hasMany(BitacoraComercial::class, 'cotizacion_id');
     }
 
     public function reserva()
     {
         return $this->hasOne(Reserva::class);
+    }
+
+    public function documentosUaf()
+    {
+        return $this->hasMany(DocumentoUafCotizacion::class, 'cotizacion_id');
     }
 
     /**

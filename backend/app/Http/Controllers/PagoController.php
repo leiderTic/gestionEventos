@@ -97,34 +97,46 @@ class PagoController extends Controller
         $pago = Pago::with('cotizaciones')->findOrFail($id);
 
         $request->validate([
-            'estado' => 'required|in:verificado,rechazado',
+            'estado' => 'required|in:verificado,rechazado,pendiente',
             'motivo_rechazo' => 'required_if:estado,rechazado|nullable|string',
         ]);
 
+        if ($request->estado === 'pendiente') {
+            $yaAvanzo = $pago->cotizaciones->contains(fn($c) => (int) $c->paso >= 3);
+            if ($yaAvanzo) {
+                return response()->json([
+                    'message' => 'No es posible desvalidar un boucher después de devolver el expediente a Comercial.',
+                ], 422);
+            }
+        }
+
         return DB::transaction(function () use ($request, $pago) {
             $oldEstado = $pago->estado;
-            
+            $esPendiente = $request->estado === 'pendiente';
+
             $pago->update([
                 'estado' => $request->estado,
-                'verificado_por' => Auth::id() ?? 1,
-                'fecha_verificacion' => Carbon::now(),
+                'verificado_por' => $esPendiente ? null : (Auth::id() ?? 1),
+                'fecha_verificacion' => $esPendiente ? null : Carbon::now(),
                 'motivo_rechazo' => $request->estado === 'rechazado' ? $request->motivo_rechazo : null,
             ]);
 
-            // Si pasa a verificado, actualizamos los montos totales pagados de las cotizaciones asociadas
-            if ($request->estado === 'verificado' && $oldEstado !== 'verificado') {
+            // Recalcular monto_total_pagado si entra o sale de estado verificado
+            if ($request->estado === 'verificado' || $oldEstado === 'verificado') {
                 foreach ($pago->cotizaciones as $cotizacion) {
                     $totalPagado = $cotizacion->pagos()
                         ->where('estado', 'verificado')
                         ->sum('monto_pagado');
-                    
+
                     $cotizacion->update(['monto_total_pagado' => $totalPagado]);
                 }
             }
 
             return response()->json([
-                'message' => "Pago {$request->estado} correctamente.",
-                'pago' => $pago
+                'message' => $esPendiente
+                    ? 'Validación del comprobante revertida a pendiente.'
+                    : "Pago {$request->estado} correctamente.",
+                'pago' => $pago->load('verificadoPor:id,name')
             ]);
         });
     }

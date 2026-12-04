@@ -604,6 +604,8 @@ onUnmounted(() => {
 });
 
 const capturarHtmlCanvas = () => {
+    const htmlScoped = canvasModalRef.value?.capturarHtml?.();
+    if (htmlScoped) return htmlScoped;
     const hojasElements = document.querySelectorAll('#lienzo-impresion-documento .hoja-carta-fisica');
     if (!hojasElements || hojasElements.length === 0) return '';
     return Array.from(hojasElements).map(el => el.outerHTML).join('\n');

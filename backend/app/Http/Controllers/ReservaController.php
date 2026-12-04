@@ -76,9 +76,6 @@ class ReservaController extends Controller
                 'boucher' => ($pagoAnticipoExistente ? 'nullable' : 'required') . '|file|mimes:jpeg,png,jpg|max:4096',
                 'tipo_respaldo_id' => 'required|exists:tipo_respaldos,id',
                 'archivo_respaldo' => ($respaldoExistente ? 'nullable' : 'required') . '|file|mimes:pdf,jpg,jpeg,png|max:5120',
-                'reunion_fecha' => 'required|date',
-                'modalidad_id' => 'required|exists:modalidades,id',
-                'archivo_acta' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
             ]);
 
             $montoTotal = (float) ($cotizacion->monto_total ?? 0);
@@ -201,37 +198,6 @@ class ReservaController extends Controller
                 }
             }
 
-            // 4. Registrar o actualizar Reunión Operativa + Acta PDF opcional
-            if ($request->filled('reunion_fecha') && $request->filled('modalidad_id')) {
-                $tieneActa = $request->hasFile('archivo_acta');
-                if ($reunionExistente) {
-                    $reunionExistente->update([
-                        'fecha' => $request->reunion_fecha,
-                        'hora' => $request->input('reunion_hora', '10:00'),
-                        'modalidad_id' => $request->modalidad_id,
-                        'observaciones' => $request->input('observaciones_reunion', ''),
-                        'estado' => $tieneActa ? 'Realizada' : $reunionExistente->estado,
-                    ]);
-                    $reunion = $reunionExistente;
-                } else {
-                    $reunion = Reunion::create([
-                        'cotizacion_id' => $cotizacion->id,
-                        'user_id' => Auth::id() ?? $cotizacion->user_id,
-                        'fecha' => $request->reunion_fecha,
-                        'hora' => $request->input('reunion_hora', '10:00'),
-                        'modalidad_id' => $request->modalidad_id,
-                        'observaciones' => $request->input('observaciones_reunion', ''),
-                        'estado' => $tieneActa ? 'Realizada' : 'Programada',
-                    ]);
-                }
-                if ($tieneActa) {
-                    $actaPath = $request->file('archivo_acta')->store("expedientes/{$cotizacion->id}/reuniones", 'public');
-                    Acta::updateOrCreate(
-                        ['reunion_id' => $reunion->id],
-                        ['archivo_path' => $actaPath]
-                    );
-                }
-            }
             $anioActual = date('Y');
             $userId = Auth::id() ?? $cotizacion->user_id;
 
@@ -266,7 +232,7 @@ class ReservaController extends Controller
 
             // El expediente permanece en Paso 1 hasta que se genere la Nota Interna de Emisión de Factura y se complete la documentación legal
             return response()->json([
-                'message' => 'Anticipo, respaldos y reunión registrados. Complete la documentación legal y genere la Nota Interna de Emisión de Factura para enviar a UAF.',
+                'message' => 'Anticipo y respaldos registrados. Complete la documentación legal y genere la Nota Interna de Emisión de Factura para enviar a UAF.',
                 'reserva' => $reserva->load('user')
             ], 201);
         });
@@ -352,11 +318,11 @@ class ReservaController extends Controller
             ], 422);
         }
 
-        // Para Emisión de Factura basta con que se haya generado (no es obligatorio subir firmado)
+        // Exigir que la Nota Interna de Emisión de Factura esté generada y firmada
         $docFactura = $cotizacion->documentos->firstWhere('codigo_tipo', 'EMISION_FACTURA');
-        if (!$docFactura) {
+        if (!$docFactura || empty($docFactura->pdf_firmado_path)) {
             return response()->json([
-                'message' => 'Debe generar la Nota Interna de Emisión de Factura antes de enviar a UAF.',
+                'message' => 'Debe generar y subir el PDF firmado de la Nota Interna de Emisión de Factura antes de enviar a UAF.',
             ], 422);
         }
 
