@@ -21,6 +21,9 @@ return new class extends Migration
             $table->foreignId('banco_id')->constrained('bancos')->restrictOnDelete();
             $table->string('numero', 30)->unique();
             $table->string('nombre', 100);
+            // Nace aquí porque el TipoPagoSeeder (que corre más abajo) ya lo llena; la 000006 lo agrega solo en las
+            // bases que ejecutaron esta migración antes de que existiera la columna
+            $table->string('titular', 150)->nullable();
             $table->boolean('activo')->default(true)->index();
             $table->timestamps();
         });

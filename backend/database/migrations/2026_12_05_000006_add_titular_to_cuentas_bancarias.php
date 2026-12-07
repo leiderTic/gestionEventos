@@ -10,9 +10,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('cuentas_bancarias', function (Blueprint $table) {
-            $table->string('titular', 150)->nullable()->after('nombre');
-        });
+        // En una base nueva la crea la 000005 (su seeder ya la usa)
+        if (!Schema::hasColumn('cuentas_bancarias', 'titular')) {
+            Schema::table('cuentas_bancarias', function (Blueprint $table) {
+                $table->string('titular', 150)->nullable()->after('nombre');
+            });
+        }
 
         (new TipoPagoSeeder())->run();
     }
