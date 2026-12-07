@@ -134,9 +134,9 @@
                     <div class="flex items-center gap-1 shrink-0">
                         <Tag
                             v-if="cotizacion?.verificacion_habilitacion?.resultado"
-                            :value="cotizacion.verificacion_habilitacion.resultado"
-                            :severity="cotizacion.verificacion_habilitacion.resultado === 'HABILITADO' ? 'success' : (cotizacion.verificacion_habilitacion.resultado === 'INHABILITADO' ? 'danger' : 'warn')"
-                            class="text-[10px] px-2 py-0.5"
+                            :value="cotizacion.verificacion_habilitacion.resultado.nombre"
+                            :severity="presentacionResultadoHabilitacion(cotizacion.verificacion_habilitacion.resultado.codigo).severity"
+                            class="text-xs px-2 py-0.5"
                         />
                         <Tag
                             v-if="verifEstaFirmada"
@@ -162,11 +162,11 @@
 
                 <!-- Alerta si el resultado bloquea avance a Reserva -->
                 <div
-                    v-if="cotizacion?.verificacion_habilitacion && cotizacion.verificacion_habilitacion.resultado !== 'HABILITADO'"
+                    v-if="cotizacion?.verificacion_habilitacion?.resultado && !cotizacion.verificacion_habilitacion.resultado.permite_avanzar"
                     class="px-2.5 py-2 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] flex items-start gap-2"
                 >
                     <i class="pi pi-exclamation-triangle mt-0.5 shrink-0"></i>
-                    <span>Resultado <b>{{ cotizacion.verificacion_habilitacion.resultado }}</b>: paso a Reserva bloqueado hasta obtener habilitación.</span>
+                    <span>Resultado <b>{{ cotizacion.verificacion_habilitacion.resultado.nombre }}</b>: paso a Reserva bloqueado hasta obtener habilitación.</span>
                 </div>
 
                 <!-- 1) SI YA ESTÁ FIRMADO: Miniatura del PDF firmado (SIN acceso al formulario) -->
@@ -817,9 +817,9 @@
                             </div>
                         </div>
                         <Tag
-                            :value="pagoInicial.estado === 'verificado' ? 'Validado' : (pagoInicial.estado === 'rechazado' ? 'Rechazado' : 'Por Validar (UAF)')"
-                            :severity="pagoInicial.estado === 'verificado' ? 'success' : (pagoInicial.estado === 'rechazado' ? 'danger' : 'warn')"
-                            :icon="pagoInicial.estado === 'verificado' ? 'pi pi-check-circle' : (pagoInicial.estado === 'rechazado' ? 'pi pi-times-circle' : 'pi pi-clock')"
+                            :value="presentacionEstadoPago(pagoInicial).label"
+                            :severity="presentacionEstadoPago(pagoInicial).severity"
+                            :icon="presentacionEstadoPago(pagoInicial).icon"
                             class="text-xs px-2 py-0.5 shrink-0"
                         />
                     </div>
@@ -843,7 +843,7 @@
 
                     <!-- Auditoría de validación UAF -->
                     <div
-                        v-if="pagoInicial.estado === 'verificado' && (pagoInicial.verificado_por || pagoInicial.fecha_verificacion)"
+                        v-if="pagoEn(pagoInicial, ESTADO_PAGO.VERIFICADO) && (pagoInicial.verificado_por || pagoInicial.fecha_verificacion)"
                         class="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 rounded-lg px-2.5 py-1 flex items-center gap-1.5"
                     >
                         <i class="pi pi-verified text-xs shrink-0"></i>
@@ -856,7 +856,7 @@
                     <!-- Botonera de acciones -->
                     <div class="flex items-center gap-2 pt-1 border-t border-surface-100 dark:border-surface-700/60">
                         <Button
-                            v-if="cotizacion?.paso >= 2 && pagoInicial.estado === 'pendiente' && puedeValidarPago"
+                            v-if="pagoEn(pagoInicial, ESTADO_PAGO.PENDIENTE) && puedeValidarPago"
                             label="Validar Voucher (UAF)"
                             icon="pi pi-check"
                             severity="success"
@@ -866,7 +866,7 @@
                             @click="validarPago(pagoInicial, 'Anticipo')"
                         />
                         <Button
-                            v-else-if="cotizacion?.paso === 2 && pagoInicial.estado === 'verificado' && puedeValidarPago"
+                            v-else-if="pagoEn(pagoInicial, ESTADO_PAGO.VERIFICADO) && puedeValidarPago"
                             label="Desvalidar"
                             icon="pi pi-undo"
                             severity="warning"
@@ -883,12 +883,12 @@
                             download
                             :class="[
                                 'p-button p-component p-button-sm p-button-outlined p-button-secondary !py-1.5 !px-2.5 text-xs font-semibold flex items-center justify-center no-underline',
-                                cotizacion?.paso >= 2 && pagoInicial.estado === 'pendiente' && puedeValidarPago ? 'shrink-0' : 'w-full gap-1.5'
+                                pagoEn(pagoInicial, ESTADO_PAGO.PENDIENTE) && puedeValidarPago ? 'shrink-0' : 'flex-1 gap-1.5'
                             ]"
                             title="Descargar comprobante de depósito"
                         >
                             <i class="pi pi-download text-xs" />
-                            <span v-if="!(cotizacion?.paso >= 2) || pagoInicial.estado !== 'pendiente' || !puedeValidarPago">Descargar Boucher</span>
+                            <span v-if="!pagoEn(pagoInicial, ESTADO_PAGO.PENDIENTE) || !puedeValidarPago">Descargar Boucher</span>
                         </a>
                     </div>
                 </div>
@@ -1007,9 +1007,10 @@
                             </div>
                         </div>
                         <Tag
-                            :value="pagoGarantia.estado === 'verificado' ? 'Validado' : (pagoGarantia.estado === 'rechazado' ? 'Rechazado' : 'Por Validar')"
-                            :severity="pagoGarantia.estado === 'verificado' ? 'success' : (pagoGarantia.estado === 'rechazado' ? 'danger' : 'warn')"
-                            class="text-[10px] px-2 py-0.5 shrink-0"
+                            :value="presentacionEstadoPago(pagoGarantia).label"
+                            :severity="presentacionEstadoPago(pagoGarantia).severity"
+                            :icon="presentacionEstadoPago(pagoGarantia).icon"
+                            class="text-xs px-2 py-0.5 shrink-0"
                         />
                     </div>
                     <div v-if="pagoGarantia.boucher_path"
@@ -1026,7 +1027,7 @@
                     </div>
                     <!-- Auditoría de validación UAF -->
                     <div
-                        v-if="pagoGarantia.estado === 'verificado' && (pagoGarantia.verificado_por || pagoGarantia.fecha_verificacion)"
+                        v-if="pagoEn(pagoGarantia, ESTADO_PAGO.VERIFICADO) && (pagoGarantia.verificado_por || pagoGarantia.fecha_verificacion)"
                         class="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 rounded-lg px-2.5 py-1 flex items-center gap-1.5"
                     >
                         <i class="pi pi-verified text-xs shrink-0"></i>
@@ -1038,7 +1039,7 @@
 
                     <div class="flex items-center gap-2 pt-1 border-t border-surface-100 dark:border-surface-700/60">
                         <Button
-                            v-if="cotizacion?.paso >= 2 && pagoGarantia.estado === 'pendiente' && puedeValidarPago"
+                            v-if="pagoEn(pagoGarantia, ESTADO_PAGO.PENDIENTE) && puedeValidarPago"
                             label="Validar Voucher (UAF)"
                             icon="pi pi-check"
                             severity="success"
@@ -1048,7 +1049,7 @@
                             @click="validarPago(pagoGarantia, 'Garantía 20%')"
                         />
                         <Button
-                            v-else-if="cotizacion?.paso === 2 && pagoGarantia.estado === 'verificado' && puedeValidarPago"
+                            v-else-if="pagoEn(pagoGarantia, ESTADO_PAGO.VERIFICADO) && puedeValidarPago"
                             label="Desvalidar"
                             icon="pi pi-undo"
                             severity="warning"
@@ -1065,11 +1066,11 @@
                             download
                             :class="[
                                 'p-button p-component p-button-sm p-button-outlined p-button-secondary !py-1.5 !px-3 text-xs font-semibold flex items-center justify-center gap-1.5 no-underline',
-                                cotizacion?.paso >= 2 && pagoGarantia.estado === 'pendiente' && puedeValidarPago ? 'shrink-0' : 'flex-1'
+                                pagoEn(pagoGarantia, ESTADO_PAGO.PENDIENTE) && puedeValidarPago ? 'shrink-0' : 'flex-1'
                             ]"
                         >
                             <i class="pi pi-download text-xs" />
-                            <span v-if="!(cotizacion?.paso >= 2) || pagoGarantia.estado !== 'pendiente' || !puedeValidarPago">Descargar Boucher</span>
+                            <span v-if="!pagoEn(pagoGarantia, ESTADO_PAGO.PENDIENTE) || !puedeValidarPago">Descargar Boucher</span>
                         </a>
                     </div>
                 </div>
@@ -1192,7 +1193,8 @@
 import { ref, computed, watch, onUnmounted } from 'vue';
 import { useToast } from 'primevue/usetoast';
 import { useAuthStore } from '@/stores/auth';
-import Swal from 'sweetalert2/dist/sweetalert2.esm.all.js';
+import { enEstado, ESTADO, ESTADO_PAGO, pagoEn, presentacionEstadoPago, presentacionResultadoHabilitacion, pagoAnticipo, pagoGarantia as pagoGarantiaDe } from '@/utils/cotizacionProcesos';
+import { useConfirmar } from '@/composables/useConfirmar';
 import documentoServices from '@/services/documento.services';
 import plantillaDocumentoServices from '@/services/plantillaDocumento.services';
 import pagoServices from '@/services/pago.services';
@@ -1239,14 +1241,14 @@ const emit = defineEmits([
 ]);
 
 const toast = useToast();
+const confirmar = useConfirmar();
 const authStore = useAuthStore();
 const cargandoPdfId = ref(null);
 const validandoPago = ref(false);
 
+// Validar/desvalidar bouchers es exclusivo de UAF durante la Verificación UAF.
 const puedeValidarPago = computed(() => {
-    return authStore.can(['uaf.subir_c21_factura', 'uaf.ver_con_boucher', 'cotizaciones.editar', 'admin']) ||
-        authStore.user?.roles?.some(r => r.name === 'Tecnico UAF' || r.name === 'Administrador') ||
-        authStore.user?.es_admin;
+    return !authStore.isJefe && authStore.can('uaf.subir_c21_factura') && enEstado(props.cotizacion, ESTADO.VERIFICACION_UAF);
 });
 
 const formatDateTime = (val) => {
@@ -1265,26 +1267,20 @@ const formatDateTime = (val) => {
 const validarPago = async (pago, etiqueta = 'Depósito') => {
     if (!pago?.id) return;
 
-    const confirm = await Swal.fire({
-        title: `¿Validar boucher de ${etiqueta}?`,
-        html: `Comprobante <b>N° ${pago.nro_comprobante || '-'}</b> por <b>Bs ${formatMoney(pago.monto_pagado)}</b>.<br/>Se registrará tu usuario y fecha de validación en UAF.`,
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonColor: '#10b981',
-        cancelButtonColor: '#64748b',
-        confirmButtonText: 'Sí, validar boucher',
-        cancelButtonText: 'Cancelar'
+    const confirmado = await confirmar({
+        titulo: `¿Validar boucher de ${etiqueta}?`,
+        mensaje: `Comprobante N° ${pago.nro_comprobante || '-'} por Bs ${formatMoney(pago.monto_pagado)}.`,
+        detalle: 'Se registrará tu usuario y la fecha de validación en UAF.',
+        aceptar: 'Sí, validar boucher',
+        severity: 'success',
+        icono: 'pi pi-verified'
     });
-    if (!confirm.isConfirmed) return;
+    if (!confirmado) return;
 
     try {
         validandoPago.value = true;
-        const res = await pagoServices.verificar(pago.id, { estado: 'verificado' });
-        if (res.data?.pago) {
-            Object.assign(pago, res.data.pago);
-        } else {
-            pago.estado = 'verificado';
-        }
+        const res = await pagoServices.verificar(pago.id, { estado: ESTADO_PAGO.VERIFICADO });
+        Object.assign(pago, res.data.pago);
         toast.add({
             severity: 'success',
             summary: 'Depósito Validado',
@@ -1308,26 +1304,20 @@ const validarPago = async (pago, etiqueta = 'Depósito') => {
 const desvalidarPago = async (pago, etiqueta = 'Depósito') => {
     if (!pago?.id) return;
 
-    const confirm = await Swal.fire({
-        title: `¿Revertir validación de ${etiqueta}?`,
-        html: `El comprobante <b>N° ${pago.nro_comprobante || '-'}</b> volverá a estado <b>Pendiente</b> antes de devolver a Comercial.`,
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#f59e0b',
-        cancelButtonColor: '#64748b',
-        confirmButtonText: 'Sí, desvalidar',
-        cancelButtonText: 'Cancelar'
+    const confirmado = await confirmar({
+        titulo: `¿Revertir validación de ${etiqueta}?`,
+        mensaje: `El comprobante N° ${pago.nro_comprobante || '-'} volverá a estado Pendiente.`,
+        detalle: 'Deberá validarse nuevamente antes de devolver el expediente a Comercial.',
+        aceptar: 'Sí, desvalidar',
+        severity: 'warn',
+        icono: 'pi pi-undo'
     });
-    if (!confirm.isConfirmed) return;
+    if (!confirmado) return;
 
     try {
         validandoPago.value = true;
-        const res = await pagoServices.verificar(pago.id, { estado: 'pendiente' });
-        if (res.data?.pago) {
-            Object.assign(pago, res.data.pago);
-        } else {
-            pago.estado = 'pendiente';
-        }
+        const res = await pagoServices.verificar(pago.id, { estado: ESTADO_PAGO.PENDIENTE });
+        Object.assign(pago, res.data.pago);
         toast.add({
             severity: 'info',
             summary: 'Validación Revertida',
@@ -1351,15 +1341,8 @@ const tieneServicios = computed(() => {
     return Array.isArray(props.cotizacion?.servicios) && props.cotizacion.servicios.length > 0;
 });
 
-const pagoInicial = computed(() => {
-    if (!Array.isArray(props.cotizacion?.pagos) || props.cotizacion.pagos.length === 0) return null;
-    return props.cotizacion.pagos.find(p => String(p.tipo_pago || '').toUpperCase() !== 'GARANTIA') || props.cotizacion.pagos[0];
-});
-
-const pagoGarantia = computed(() => {
-    if (!Array.isArray(props.cotizacion?.pagos) || props.cotizacion.pagos.length === 0) return null;
-    return props.cotizacion.pagos.find(p => String(p.tipo_pago || '').toUpperCase() === 'GARANTIA') || null;
-});
+const pagoInicial = computed(() => pagoAnticipo(props.cotizacion));
+const pagoGarantia = computed(() => pagoGarantiaDe(props.cotizacion));
 
 const porcentajePagoInicial = computed(() => {
     if (!pagoInicial.value || !props.cotizacion?.monto_total) return 20;

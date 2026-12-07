@@ -28,7 +28,7 @@ defineProps({
                 </h3>
             </div>
             <span class="text-xs font-semibold text-surface-500 uppercase tracking-wider">
-                14 Pasos
+                {{ approvalCards.length }} Pasos
             </span>
         </div>
 

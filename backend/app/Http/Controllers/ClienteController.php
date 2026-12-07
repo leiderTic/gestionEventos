@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Cliente;
 use App\Models\Cotizacion;
 use App\Models\CotizacionHistorial;
+use App\Models\NaturalezaJuridica;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
@@ -64,7 +65,7 @@ class ClienteController extends Controller
             'telefono_codigo' => 'nullable|string|max:10',
             'telefono_fijo' => 'nullable|string|max:30',
             'direccion' => 'nullable|string|max:500',
-            'naturaleza_juridica' => 'nullable|string|max:100',
+            'naturaleza_juridica_id' => 'nullable|integer|exists:naturalezas_juridicas,id',
             'tipo_cliente_id' => 'required|exists:tipo_clientes,id',
             'cliente_id' => 'nullable|exists:clientes,id',
         ]);
@@ -72,7 +73,7 @@ class ClienteController extends Controller
         $cliente = Cliente::create($validated);
         return response()->json([
             'message' => 'Cliente registrado exitosamente.',
-            'cliente' => $cliente->load(['tipoCliente', 'institucion', 'contactos'])->loadCount(['contactos', 'cotizaciones']),
+            'cliente' => $cliente->load(['naturalezaJuridica', 'tipoCliente', 'institucion', 'contactos'])->loadCount(['contactos', 'cotizaciones']),
         ], 201);
     }
 
@@ -91,7 +92,7 @@ class ClienteController extends Controller
             'telefono_codigo' => 'nullable|string|max:10',
             'telefono_fijo' => 'nullable|string|max:30',
             'direccion' => 'nullable|string|max:500',
-            'naturaleza_juridica' => 'nullable|string|max:100',
+            'naturaleza_juridica_id' => 'nullable|integer|exists:naturalezas_juridicas,id',
             'tipo_cliente_id' => 'required|exists:tipo_clientes,id',
             'cliente_id' => 'nullable|exists:clientes,id',
         ]);
@@ -130,7 +131,6 @@ class ClienteController extends Controller
         $cotizaciones = $cliente->cotizaciones()
             ->with(['evento'])
             ->where('vencido', false)
-            ->where('paso', '<', 6)
             ->get();
 
         return response()->json([
@@ -141,7 +141,7 @@ class ClienteController extends Controller
                     'codigo' => $cot->codigo,
                     'correlativo' => $cot->correlativo,
                     'evento_nombre' => $cot->evento ? $cot->evento->descripcion : ($cot->descripcion ?: 'Sin evento asignado'),
-                    'paso' => $cot->paso,
+                    'estado' => $cot->estado?->nombre,
                     'fecha_ini' => $cot->fecha_ini ? $cot->fecha_ini->format('d/m/Y') : null,
                     'fecha_fin' => $cot->fecha_fin ? $cot->fecha_fin->format('d/m/Y') : null,
                 ];
@@ -180,7 +180,6 @@ class ClienteController extends Controller
             if ($nuevoResponsable) {
                 $cotizaciones = $cliente->cotizaciones()
                     ->where('vencido', false)
-                    ->where('paso', '<', 6)
                     ->get();
 
                 foreach ($cotizaciones as $cot) {
@@ -263,6 +262,19 @@ class ClienteController extends Controller
     }
     public function naturalezasJuridicas()
     {
-        return response()->json(Cliente::NATURALEZAS_JURIDICAS);
+        return response()->json(
+            NaturalezaJuridica::where('activo', true)->orderBy('inciso')->get(['id', 'codigo', 'nombre'])
+        );
+    }
+
+    /**
+     * Naturalezas activas con los requisitos que cita la nota (solo lectura, para el diseñador de plantillas).
+     */
+    public function requisitosNaturalezas()
+    {
+        return response()->json(
+            NaturalezaJuridica::with('requisitosLegales')->where('activo', true)->orderBy('inciso')->get()
+                ->map(fn (NaturalezaJuridica $n) => ['id' => $n->id, 'codigo' => $n->codigo, 'nombre' => $n->nombre, ...$n->requisitosNota()])
+        );
     }
 }

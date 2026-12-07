@@ -26,6 +26,8 @@
 | **Backend** | `gestion_backend_laravel` | PHP 8.3 + Apache (`backend/Dockerfile`) | `8081:80` | Incluye `pdo_pgsql`, `gd`, `zip`, `bcmath`.<br>Apache Rewrite habilitado.<br>Directorio de trabajo: `/var/www/html`. |
 | **Frontend** | `gestion_frontend_vue` | Node 20 / Vite | `5174:5174` | Servidor de desarrollo Vite con Hot Reload (`CHOKIDAR_USEPOLLING=true`). |
 
+* **Zona horaria:** `APP_TIMEZONE=America/La_Paz` en `backend/.env` (UTC−4, sin horario de verano). `config/app.php` y la conexión `pgsql` (`timezone`) la leen, así que "hoy", los plazos y las columnas `timestamp` (sin zona) guardan hora de Bolivia. La API serializa los instantes en UTC (`...Z`) y el navegador los muestra en hora local. Las horas guardadas antes en UTC se convirtieron con la migración `2026_12_06_000017`.
+
 ---
 
 ## 3. Comandos Habituales de Trabajo (Cheat Sheet)
@@ -78,6 +80,8 @@ Para evitar problemas de CORS y permitir que el sistema funcione tanto en desarr
 * **Usuarios de Prueba (10 usuarios en `UserSeeder.php`):**
   * Formato de Clave: Iniciales en mayúsculas + `2026!` (ej: `LT2026!`).
   * `leider.ticlla` | Rol: `Administrador` | Clave: `LT2026!`
+  * `jefe` (Riery Mauricio Rodríguez Reynal, cargo Jefe de la Unidad) | Rol: `Jefe` | Clave: `Jefe2026!`
+  * Firmantes sin acceso (inactivos, sin rol): `humberto.nina` (Jefe UAF), `jose.justiniano` (Encargado de Comercialización), `heidy.burgoa` (Profesional en Comercialización).
   * `justo.colquehuanca` | Rol: `Tecnico Comercial` | Clave: `JC2026!`
   * `diego.condori` | Rol: `Tecnico Comercial` | Clave: `DC2026!`
   * `valentina.choque` | Rol: `Tecnico Comercial` | Clave: `VC2026!`
@@ -87,50 +91,85 @@ Para evitar problemas de CORS y permitir que el sistema funcione tanto en desarr
   * `elena.quispe` | Rol: `Tecnico Legal` | Clave: `EQ2026!`
   * `rodrigo.flores` | Rol: `Tecnico Legal` | Clave: `RF2026!`
   * `andrea.salazar` | Rol: `Tecnico Legal` | Clave: `AS2026!`
-* **Reglas de Visibilidad en Cotizaciones (Row-Level Security en `Cotizacion.php`):**
+* **Reglas de Visibilidad y Propiedad en Cotizaciones (`Cotizacion.php`, `CotizacionController.php`):**
   * **Cartera Comercial Propia (`scopePropias`, ruta `/admin/cotizacion/mias` → `?scope=propias`):** Exclusiva para el rol `Tecnico Comercial` (`cotizaciones.ver_propias` / `cotizaciones.crear`). Filtra estrictamente `user_id = Auth::id()`, mostrando en blanco si el ejecutivo aún no emitió cotizaciones propias.
   * **Bandeja Institucional de Seguimiento (`scopeBandejaInstitucional`, ruta `/admin/cotizacion` → `?scope=bandeja`):** Para roles de supervisión y revisión por área (oculta el botón `+ Nueva Cotización` y reutiliza el componente modular `TablaCotizaciones.vue`):
     * `Administrador`: Acceso total (`cotizaciones.ver_todas`) y administración de usuarios/roles (`/admin/usuarios`) y espacios/tarifas (`/admin/espacios`).
-    * `Tecnico UAF`: Ve cotizaciones a partir de Reserva Confirmada (`cotizaciones.paso >= 2`, permiso `uaf.ver_con_boucher`) para validar depósitos, registrar C21 y factura.
-    * `Tecnico Legal`: Ve cotizaciones en Revisión Legal o posterior (`cotizaciones.paso >= 6`, permiso `legal.ver_pagadas`) para contratos e informes legales.
+    * `Jefe`: Supervisión institucional en modo solo lectura (sin edición ni registro en bitácora).
+    * `Tecnico UAF`: Ve cotizaciones a partir de Verificación Financiera (`cotizaciones.paso >= 2`, permiso `uaf.ver_con_boucher` / `uaf.subir_c21_factura`) para validar/desvalidar bouchers y cargar **C31 y Factura** en PDF.
+    * `Tecnico Legal`: Ve cotizaciones en Revisión Jurídica o posterior (`cotizaciones.paso >= 6`, permiso `legal.ver_pagadas`) para contratos e informes legales.
   * **Visibilidad General (`scopeVisiblePara`):** Combina alcances para el `Dashboard` y acceso al detalle de expediente.
+  * **Aislamiento antes de enviar al siguiente paso y bloqueo de edición ajena:**
+    * Lo que sube un usuario en **Paso 1** (`paso < 2`: documentos emitidos/firmados, documentos legales, base, pagos y respaldos) y lo que sube UAF en **Paso 2** (`paso < 3`: `C31` y `FACTURA` en `documentos_uaf_cotizacion`) **no es visible para otros usuarios** hasta enviar el expediente al siguiente paso.
+    * **Solo el usuario que creó o cargó un documento** puede editarlo, reemplazarlo o subir su versión firmada.
 
 ---
 
 ## 6. Flujo del Módulo Comercial (Reglamento Institucional CFCHM)
 
-El expediente comercial recorre 14 etapas obligatorias:
-1. **En gestión (Paso 1):** Creación de cotización (fechas, temporada alta/baja, espacios con tarifas oficiales, servicios adicionales y clientes) junto con los **Documentos Base del Expediente**:
-   * `solicitud_arrendamiento_path`: Solicitud de Arrendamiento (formulario/borrador llenado por el cliente con fechas, espacios y servicios requeridos).
-   * `verificacion_habilitacion_path`: Formulario de Verificación de Habilitación (certificación administrativa de buen cliente / habilitado).
+El reglamento define 14 etapas, pero **el catálogo `estados` solo contiene las implementadas hoy: Cotización, Verificación UAF, Acta, En espera, Liquidación e Informe de inicio**. Cada etapa nueva se agrega al catálogo (seeder + migración) y a `PRESENTACION_ESTADOS` cuando se implementa. Están **normalizados en base de datos** (skill `diseno-bd-idioms-cfchm`, Idiom Catálogo):
+
+* **Modelo:** `estados ──< cotizaciones` (`cotizaciones.estado_id`, reemplazó a la antigua columna `paso`) y `areas ──< users` (`users.area_id`). **Estados no se relaciona con áreas**: qué área actúa en cada estado es regla de negocio (código), no dato. `cotizacion_estado_historial` registra entrada/salida de cada estado y quién lo movió. Seeder idempotente: `AreaEstadoSeeder`.
+* **Datos vs. reglas:** nombre, descripción y orden viven solo en BD (se muestran desde la API, nunca se escriben en el código). Las reglas referencian un estado por su `codigo` (llave estable, como los permisos Spatie). **Solo existe una constante si una regla la usa; prohibido replicar el catálogo en el código.** Nunca comparar por `id` ni por número de orden fijo.
+* **Backend:** constantes `Estado::` solo para los códigos que usa una regla; helpers de `Cotizacion`: `estaEn()`, `alcanzo()`, scopes `enEstado()`, `desdeEstado()`, `antesDeEstado()` y `cambiarEstado($codigo, $user, $observacion)` (única forma de mover el expediente; registra el historial).
+* **Frontend:** el catálogo se carga desde `GET /api/estados` en `stores/estados.js` (guard del router). Dashboard y panel "Flujo de Aprobación" se generan desde ese catálogo y el historial. Usar `obtenerEstado()`, `enEstado()`, `alcanzoEstado()`, `filtrarPorEstado()` y `ESTADO` (solo códigos usados por reglas) de `utils/cotizacionProcesos.js`. **Color e ícono no se guardan en BD**: viven solo en `PRESENTACION_ESTADOS` (por `codigo`).
+
+* **Naturaleza jurídica:** `clientes.naturaleza_juridica_id` es la única referencia (no hay columna de texto ni constante en el código). Catálogo `naturalezas_juridicas` (`GET cliente/naturalezas-juridicas` → `{id, codigo, nombre}`) y requisitos solo en `requisitos_legales_naturaleza` (`GET cliente/naturalezas-juridicas/requisitos` → naturalezas con `inciso`, `titulo` y `requisitos`, formato de `NaturalezaJuridica::requisitosNota()`; sin pantalla de administración, se cargan por `NaturalezaJuridicaSeeder`). Sin naturaleza, una persona se trata como `PERSONA_NATURAL`. Frontend: `utils/naturalezaJuridica.js`.
+* **Catálogos con reglas como datos:** `resultados_habilitacion` (`texto_dictamen`, `permite_avanzar`, `requiere_justificacion`; FK `verificaciones_habilitacion.resultado_id`, `GET resultados-habilitacion`) y `tipos_documento_uaf` (`nombre`, `nombre_corto`, `obligatorio`; FK `documentos_uaf_cotizacion.tipo_documento_uaf_id`, `GET tipos-documento-uaf`). El código no nombra resultados ni documentos: decide por las columnas del catálogo. Color e ícono por `codigo` solo en el frontend (`presentacionResultadoHabilitacion()`).
+* **Firmantes (nada de nombres en código ni plantillas):** catálogo `cargos` + `users.cargo_id` y `users.telefono`. `Cargo::titular(Cargo::JEFE_UNIDAD|ENCARGADO_COMERCIALIZACION|JEFE_UAF)` devuelve quién ocupa hoy el cargo; el remitente es el usuario autenticado. **Canales oficiales** (teléfono y correo que citan todas las notas e informes): los del usuario con `users.contacto_oficial = true` (uno solo, índice único parcial; se marca en Usuarios y al marcar otro se desmarca el anterior), vía `User::canalesOficiales()`; no se deducen del cargo porque varios usuarios comparten `PROFESIONAL_COMERCIALIZACION`, ni del usuario que emite la nota. Se congelan en el documento al guardarlo; `GET firmantes` los devuelve en `canales_oficiales` para el diseñador. Las moscas se calculan con `User::moscas(...)` (iniciales de la cadena de firmantes). Las autoridades sin acceso son usuarios inactivos sin rol (`UserSeeder`). `reservas.jefe_user_id` + `jefe_nombre` congelan la firma al crear la reserva (`Reserva::firmaJefe()`); la Nota de Emisión de Factura congela sus firmantes en `snapshot_datos.firmantes`. API: `GET cargos`, `GET firmantes`. Catálogos con seeder idempotente invocado también desde su migración (`EstadoPagoSeeder`, `ResultadoHabilitacionSeeder`, `TipoDocumentoUafSeeder`, `CargoSeeder`).
+* **Asesoría Jurídica:** sin estado propio todavía; su bandeja (`scope=legal`), visibilidad y notificaciones quedan vacías hasta agregar el estado jurídico.
+* **Regla de nombres:** actividad en curso, máximo 3 palabras, misma forma gramatical (excepciones decididas por el cliente: `Acta` y `Concluido`).
+* **Regla de color (Tag `severity`):** `warn` = trámite a cargo de Comercial · `info` = revisión de área de control (UAF / Legal) · `primary` = evento en curso · `success` = concluido.
+
+1. **Cotización (Paso 1 — Área Comercial · `warn`):** Creación de cotización (fechas, temporada alta/baja, espacios con tarifas oficiales, servicios adicionales y clientes) junto con los documentos requeridos del Paso 1 (`SOLICITUD`, `VERIFICACION_HABILITACION`, `RESPUESTA_ARRENDAMIENTO`, `RESPUESTA_SERVICIOS_ADICIONALES` si hay servicios, `EMISION_FACTURA`, documentos legales según naturaleza jurídica, respaldo y anticipo). Todos los documentos generados requieren su PDF firmado adjunto antes de enviar a UAF.
    * **Almacenamiento Físico:** `storage/app/public/expedientes/{cotizacion_id}/documentos/` expuesto vía symlink `/storage/expedientes/{id}/documentos/...`.
    * **Endpoints:** En creación `POST /api/cotizaciones` (`multipart/form-data`), y en actualización posterior `POST /api/cotizaciones/{id}/documentos-base`.
-2. **Confirmación de Reserva (Paso 2 - Art. 40 y 41):** Cierre comercial y bloqueo del espacio.
-3. **Reunión Operativa (Paso 3):** Coordinación con montaje y operaciones.
-4. **Pago Total + Garantía (Paso 4):** Liquidación del 80% y garantía del 20%.
-5. **Informe de Inicio (Paso 5)**
-6. **En Revisión Legal (Paso 6)**
-7. **Contrato Suscrito (Paso 7)**
-8. **Inicio Premontaje (Paso 8)**
-9. **Acta de Entrega (Paso 9)**
-10. **En Curso (Paso 10)**
-11. **Acta de Devolución (Paso 11)**
-12. **Informe de Cierre (Paso 12)**
-13. **Análisis de Garantía (Paso 13)**
-14. **Cerrado (Paso 14)**
+2. **Verificación UAF (Paso 2 — Tesorería y Finanzas · `info`):** Reserva/bloqueo del espacio (`ReservaController`), validación/desvalidación de bouchers por UAF (`PagoController`, con confirmación `useConfirmar`) y carga separada en PDF de **C31** y **Factura** (`DocumentoUafController::subirDocumento`).
+3. **Acta (Paso 3 — Área Comercial · `warn`, código `REUNION_OPERATIVA`; nombre definido por el cliente en `estados.nombre`, migración `2026_12_06_000022`):** UAF devuelve el expediente a Comercial (`DocumentoUafController::devolverAComercial`, con confirmación `useConfirmar`) una vez validados todos los bouchers y cargados C31 y Factura. Comercial registra el **Acta de Reunión Operativa** (en esta etapa no se registran pagos). No se programan reuniones: fecha, horas, lugar y modalidad se llenan en el acta.
+   * **El acta es un documento de la cotización** (`cotizacion_documentos.codigo_tipo = ACTA_REUNION_OPERATIVA`, sin CITE): esa fila lleva fecha, autor, `html_canvas`, PDF firmado y bloqueo; `actas` (1:1 por `cotizacion_documento_id`) guarda horas, lugar y acuerdos, con sus detalles `acta_condiciones` (copia del texto + `codigo` de la plantilla, `fecha_desde`/`fecha_hasta` tipo date: una actividad puede durar varios días) y `acta_asistentes` (`ActaAsistente::ORGANIZADOR|CFCM`, con `cliente_id` o `user_id` de quien firma y copia congelada de nombre, cargo y teléfono). Los temas de la agenda son texto fijo de la plantilla (sin anotaciones por tema ni copia en BD: quedan en el `html_canvas`). Sin modalidad (no se imprime; el catálogo `modalidades` se eliminó).
+   * API: `GET cotizaciones/{id}/acta-reunion-operativa/formulario` (plantilla, información general de solo lectura y valores guardados o precargados: fechas de montaje/desmontaje de la nota de arrendamiento por `FECHA_CONDICION_ACTA`, y `firmantes` por grupo, resueltos por `firmantesActa()` también al guardar: `precargado` = contacto del cliente / usuario que registra el acta, primera fila, solo lectura, `acta_asistentes.precargado`; `opciones` = contactos de la institución del expediente / personal activo. El formulario solo envía el `id` de cada persona elegida en el combo con búsqueda y el backend rechaza ids fuera de la lista), `POST cotizaciones/{id}/acta-reunion-operativa` y el firmado por el genérico `documentos/acta-reunion-operativa/subir-firmado`. Cada tipo se edita solo en su estado (`TIPOS_DOCUMENTO[...]['editable_en']`, por defecto Cotización; `bloqueoEdicion()`).
+4. **En espera (Paso 4 — Área Comercial · `warn`, código `EN_ESPERA`):** al subir el Acta firmada el expediente pasa solo a esta etapa (`TIPOS_DOCUMENTO['ACTA_REUNION_OPERATIVA']['al_firmar']`, queda en el historial). El propietario registra el saldo del arrendamiento y la garantía, obligatorios al 100 % (`ModalRegistrarDeposito.vue` → `POST cotizaciones/{id}/registrar-pago`, una o varias cuotas; `DELETE cotizaciones/{id}/pagos/{pagoId}` anula un pendiente de la etapa), genera la **segunda Nota de Emisión de Factura** solo con esos depósitos y la sube firmada (con la nota firmada ya no se registran más depósitos). `POST cotizaciones/{id}/enviar-liquidacion` (`PagoController::enviarALiquidacion`) exige precio y garantía cubiertos, la nota firmada y todos los depósitos de la etapa remitidos en ella.
+5. **Liquidación (Paso 5 — UAF · `info`, código `LIQUIDACION`):** UAF valida los depósitos de En espera (no los de la reserva), carga su propio C31 y Factura y devuelve el expediente a Comercial (mismo `devolverAComercial`).
+6. **Informe de inicio (Paso 6 — Comercial · `warn`, código `INFORME_INICIO`):** destino de la devolución de Liquidación; el informe aún no está implementado.
+
+* **Etapas de cobro y revisiones de UAF (reglas en código, `Estado::ETAPAS_COBRO` y `Estado::REVISIONES_UAF`; frontend `REVISIONES_UAF`):** los depósitos y la Nota de Emisión de Factura se registran en Cotización y En espera. Cada revisión de UAF valida solo los depósitos de la etapa de cobro que revisa (Verificación UAF → Cotización; Liquidación → En espera), carga su par C31/Factura y devuelve el expediente a su etapa (Acta; Informe de inicio).
+* **Documentos por etapa:** `cotizacion_documentos.estado_id` y `documentos_uaf_cotizacion.estado_id` guardan la etapa en que se registró el documento (únicos por cotización + tipo + etapa; `CotizacionDocumento` lo toma del expediente al crearse). Un tipo puede repetirse en otra etapa (la Emisión de Factura, el C31 y la Factura de UAF): el que se edita o firma es siempre el de la etapa actual (`Cotizacion::emisionFacturaDe()`, frontend `documentoDeEtapa()`). Los de UAF de la revisión en curso solo los ve quien los cargó hasta devolver el expediente.
+* **Depósitos por etapa:** `pagos.etapa_id` (etapa en que se registró; `pagosDeEtapa()` en el frontend) y `pagos.emision_factura_id` (nota que lo remitió: al guardar la nota se ligan los depósitos no rechazados de su etapa, así nada se factura dos veces). El anticipo y la garantía de la reserva son los de Cotización.
+
+*Etapas del reglamento aún no implementadas (no existen en el catálogo; En espera no es del reglamento, por eso la numeración sigue en 7):*
+
+7. **Revisión legal (Legal · `info`)**
+8. **Firma de contrato (Legal · `info`)**
+9. **Premontaje (Comercial · `warn`)**
+10. **Entrega de ambientes (Comercial · `warn`)**
+11. **Evento en curso (`primary`)**
+12. **Devolución de ambientes (Comercial · `warn`)**
+13. **Informe de cierre (Comercial · `warn`)**
+14. **Liberación de garantía (UAF · `info`)**
+15. **Concluido (`success`)**
 
 ---
 
-## 7. Contrato de Integración: Confirmación de Reserva (`CotizacionDetalle.vue`)
+### Reglas financieras (Art. 39 - 41)
+* **Todo en BD, nada en el código:** `tipos_pago` (`codigo`, `nombre`, `porcentaje_requerido`, `porcentaje_minimo_inicial`, `cubre_precio`, `permite_parcial`, `dias_limite_antes_evento`, `cuenta_bancaria_id`, `activo`) y `cuentas_bancarias` (`banco_id`, `numero`, `nombre`, `titular`, `activo`). Seeder idempotente: `TipoPagoSeeder`. Prohibido escribir porcentajes, plazos o números de cuenta en el código. La antigua tabla `porcentajes` fue eliminada.
+* **Plantillas ≠ tipos de pago:** porcentajes, plazos y cuentas que cita una nota viven en `parametros_default` de su plantilla (editables en el diseñador, `PlantillaDocumento::condicionesPago()`), separados a propósito de `tipos_pago`, que gobierna la validación de pagos. Un cambio en uno se replica a mano en el otro; no unificarlos ni convertir el diseñador en CRUD de tipos de pago. Sin valores de respaldo en el código.
+* **Tipos:** `ARRENDAMIENTO` (precio, 100%, en cuotas) y `GARANTIA` (depósito independiente, 20%, en cuotas). No existe "saldo" como tipo: son las cuotas siguientes del arrendamiento. El **anticipo** es el primer pago de arrendamiento no rechazado (`Cotizacion::pagoAnticipo()`, frontend `pagoAnticipo()`), con mínimo `porcentaje_minimo_inicial`.
+* **`pagos` es detalle de la cotización:** `cotizacion_id`, `tipo_pago_id`, `nro_cuota` (único por cotización y tipo), `user_id` + `username` (quién lo registró), `estado_id` (catálogo `estados_pago`: `EstadoPago::PENDIENTE|VERIFICADO|RECHAZADO`, helper `Pago::estaEn()`; frontend `ESTADO_PAGO`, `pagoEn()`, `presentacionEstadoPago()`) y `motivo_rechazo`. Cada depósito es una fila: un pago rechazado se conserva y el correcto se registra como nueva cuota. Registrar siempre con `Cotizacion::registrarPago()` y validar con `Cotizacion::validarMontoPago()` (ni por debajo del mínimo inicial ni por encima de lo requerido).
+* **Devolver a Comercial** exige que no quede ningún pago `PENDIENTE` (los rechazados son historial y no bloquean) y que estén cargados, en la revisión en curso, los `tipos_documento_uaf` con `obligatorio = true`.
+* **`monto_total_pagado`** suma solo pagos validados de tipos con `cubre_precio` (`recalcularPagado()`).
+* **Ocupación de espacios:** solo cuando UAF validó al menos el anticipo mínimo (`Cotizacion::condicionOcupacion()`); registrar el boucher no bloquea el espacio.
+* **Desde el estado Acta** todos los tipos son obligatorios aunque antes se hayan pagado en cuotas parciales (`resumen_financiero.pagos_obligatorios` / `completo`). El frontend usa solo `cotizacion.resumen_financiero`.
 
-Al pulsar el botón **"Confirmar Reserva / Registrar Anticipo"**, el modal ejecuta 3 operaciones:
+## 7. Contrato de Integración: Envío a UAF / Confirmación de Reserva (`CotizacionDetalle.vue`)
+
+Al pulsar **"Confirmar Reserva / Enviar a UAF"** (cuando todos los documentos requeridos cuentan con su PDF firmado), el flujo registra el respaldo y el anticipo para pasar al **Paso 2**:
 
 1. **Respaldo Legal / Comercial (Art. 40):**
    * Endpoint: `POST /api/cotizaciones/{id}/subir-respaldo`
    * Body (`multipart/form-data`):
      * `id_tipo_respaldo`: ID del tipo de respaldo (Carta, Contrato, etc.).
      * `archivo`: Archivo digital (PDF o imagen).
-   * Almacenamiento: `storage/app/public/respaldos`.
+   * Almacenamiento: `storage/app/public/expedientes/{id}/respaldos`.
 
 2. **Anticipo de Reserva (20% a 100%):**
    * Endpoint: `POST /api/cotizaciones/{id}/registrar-pago`
@@ -140,16 +179,9 @@ Al pulsar el botón **"Confirmar Reserva / Registrar Anticipo"**, el modal ejecu
      * `monto_pagado`: Importe depositado (validado entre el 20% mínimo y el 100% máximo del `monto_total`).
      * `fecha_deposito`: Fecha en formato `YYYY-MM-DD`.
      * `boucher`: Imagen del comprobante (`jpeg,png,jpg`).
-   * Estado inicial: `pendiente` (para validación de Tesorería/UAF).
+   * Estado inicial: `pendiente` (UAF valida o desvalida en Paso 2 con auditoría de usuario y fecha).
 
-3. **Programación de Reunión Operativa (Art. 41):**
-   * Endpoint: `POST /api/cotizaciones/{id}/reuniones`
-   * Body:
-     * `fecha`: `YYYY-MM-DD`
-     * `hora`: `HH:MM`
-     * `modalidad_id`: ID de modalidad (Presencial / Virtual).
-     * `observaciones`: Texto adicional.
-   * Estado: `Programada`.
+*(El **Acta de Reunión Operativa** se registra en el estado Acta con `POST /api/cotizaciones/{id}/acta-reunion-operativa`; sus temas y actividades fijos viven en la plantilla del acta.)*
 
 ---
 
@@ -157,24 +189,26 @@ Al pulsar el botón **"Confirmar Reserva / Registrar Anticipo"**, el modal ejecu
 
 * **Backend (`backend/`):**
   * Rutas API: `backend/routes/api.php`
-  * Controladores: `backend/app/Http/Controllers/` (`CotizacionController.php`, `DocumentoCotizacionController.php`, `EspacioController.php`, `PagoController.php`, `RespaldoController.php`, `ReunionController.php`)
-  * Modelos: `backend/app/Models/` (`Cotizacion.php`, `CotizacionDocumento.php`, `PlantillaDocumento.php`, `Espacio.php`, `Tarifa.php`, `Pago.php`, `Respaldo.php`, `Reunion.php`, `User.php`)
-  * Vistas Blade PDF: `backend/resources/views/cotizaciones/pdf.blade.php`, `backend/resources/views/documentos/plantilla_base.blade.php`, `backend/resources/views/documentos/respuesta_arrendamiento.blade.php`, `backend/resources/views/documentos/respuesta_servicios_adicionales.blade.php`
-  * Seeders: `backend/database/seeders/UserSeeder.php`, `backend/database/seeders/DataSeeder.php`, `backend/database/seeders/PlantillaDocumentoSeeder.php`
+  * Controladores: `backend/app/Http/Controllers/` (`CotizacionController.php`, `DocumentoCotizacionController.php`, `DocumentoUafController.php`, `PlantillaDocumentoController.php`, `BitacoraComercialController.php`, `TipoInteraccionComercialController.php`, `EspacioController.php`, `PagoController.php`, `ReservaController.php`, `RespaldoController.php`)
+  * Modelos: `backend/app/Models/` (`Cotizacion.php`, `Estado.php`, `Area.php`, `CotizacionEstadoHistorial.php`, `CotizacionDocumento.php`, `DocumentoUafCotizacion.php`, `PlantillaDocumento.php`, `BitacoraComercial.php`, `TipoInteraccionComercial.php`, `Espacio.php`, `Tarifa.php`, `Pago.php`, `Acta.php`, `ActaAgendaDetalle.php`, `ActaAsistente.php`, `ActaCondicion.php`, `User.php`)
+  * Vistas Blade PDF (solo documentos sin `html_canvas` y ficha/cotización): `backend/resources/views/cotizaciones/pdf.blade.php`, `backend/resources/views/documentos/plantilla_base.blade.php`, `backend/resources/views/documentos/respuesta_arrendamiento.blade.php`, `backend/resources/views/documentos/respuesta_servicios_adicionales.blade.php`
+  * Seeders: `backend/database/seeders/` (`UserSeeder.php`, `RolePermissionSeeder.php`, `DataSeeder.php`, `PlantillaDocumentoSeeder.php`, `CrmReunionSeeder.php`)
 * **Frontend (`frontend/`):**
   * Vistas:
     * Cotizaciones: `frontend/src/views/admin/cotizacion/` (`CotizacionNuevo.vue`, `CotizacionDetalle.vue`, `Cotizacion.vue`)
     * Espacios y Tarifas: `frontend/src/views/admin/espacios/EspacioList.vue`
     * Usuarios y Roles: `frontend/src/views/admin/usuarios/UsuarioList.vue`
   * Componentes Modulares de Cotización (`frontend/src/components/cotizacion/`):
-    * `SeccionDocumentosPaso1.vue`: Tarjetas de presentación de documentos base, notas de respuesta CITE (Arrendamiento y Servicios Adicionales) y previsualización del boucher de depósito (`<Image preview />`) y respaldo del cliente.
-    * `ModalDocumentosBase.vue`: Modal autocontenido para subir/actualizar PDFs de Solicitud de Arrendamiento y Verificación de Habilitación.
-    * `ModalRespuestaArrendamiento.vue`: Modal autocontenido y parametrizable por `tipoDocumento` (`respuesta-arrendamiento` | `respuesta-servicios-adicionales`) con formulario reactivo, vista previa PDF y emisión del documento.
-    * `ModalVisorPdf.vue`: Visor PDF reutilizable en ventana modal.
+    * `SeccionDocumentosPaso1.vue`: Documentos base, notas CITE, emisión de factura, previsualización de bouchers (con confirmación `useConfirmar` al validar y botón Desvalidar en Paso 2) y respaldos.
+    * `SeccionDocumentosUaf.vue`: Sección exclusiva de UAF para **C31 y Factura** en PDF con miniaturas, una por revisión (prop `etapa`: Verificación UAF o Liquidación), confirmación `useConfirmar` al reemplazar archivos o devolver a Comercial, oculta para otros usuarios hasta la devolución.
+    * `SeccionEnEspera.vue`: depósitos de En espera (registrar y anular para Comercial; validar y desvalidar para UAF en Liquidación), su Nota de Emisión de Factura (pendiente → pendiente de firma → firmada) y el botón **Enviar a UAF**. `ModalRegistrarDeposito.vue`: formulario del depósito (errores del backend en cada campo).
+    * `BitacoraComercial.vue`: Historial y registro de interacciones comerciales habilitado para Comercial, UAF, Legal y Administrador en cualquier paso (solo lectura para Jefe).
+    * `SeccionActaReunion.vue`: Sección del estado Acta (nombre y descripción desde el catálogo `estados`) con la tarjeta de 3 estados del Acta de Reunión Operativa (pendiente → pendiente de firma → firmada); las actas antiguas solo con escaneo no muestran "Original".
+    * `ModalActaReunionOperativa.vue`: Formulario del acta (consume su plantilla: temas, actividades y títulos fijos; información general de solo lectura; fecha, horas con selector, lugar, condiciones con selector de fecha o rango, acuerdos y firmantes: todos como texto, el primero precargado y los demás elegidos con un `Select` con filtro) con vista previa en vivo del canvas; cada tabla de firmas dibuja una fila por asistente (mínimo una).
+    * `ModalDocumentosBase.vue`, `ModalRespuestaArrendamiento.vue`, `DocumentoHojaCanvas.vue`, `DocumentoBloqueItem.vue`, `ModalVisorPdf.vue`.
   * Componentes Modulares de Espacios (`frontend/src/components/espacios/`):
-    * `ModalEspacioForm.vue`: Ventana modal dedicada exclusivamente al CRUD de los datos físicos y clasificación de un `Espacio` (`nombre`, `tipo_espacio_id`, `bloque_id`, `area_m2`, `aforo`, `dias_max`, `descripcion`).
-    * `ModalEspacioTarifas.vue`: Ventana modal independiente dedicada exclusivamente a la asignación de costos por día (`PUT /api/espacios/{id}/tarifas`) en Temporada Baja y Temporada Alta por Tipo de Evento.
-  * Servicios: `frontend/src/services/` (`cotizacion.services.js`, `documento.services.js`, `espacio.services.js`, `bloque.services.js`, `tipoespacio.services.js`, `evento.services.js`, `temporada.services.js`, `pago.services.js`, `banco.services.js`, `tiporespaldo.services.js`)
+    * `ModalEspacioForm.vue` y `ModalEspacioTarifas.vue`.
+  * Servicios: `frontend/src/services/` (`cotizacion.services.js`, `documento.services.js`, `documentoUaf.services.js`, `bitacoraComercial.services.js`, `tipoInteraccionComercial.services.js`, `espacio.services.js`, `bloque.services.js`, `tipoespacio.services.js`, `evento.services.js`, `temporada.services.js`, `pago.services.js`, `banco.services.js`, `tiporespaldo.services.js`)
   * Configuración HTTP: `frontend/src/api/axios.js` y `frontend/src/services/ApiService.js`
 
 ---
@@ -200,32 +234,49 @@ Al pulsar el botón **"Confirmar Reserva / Registrar Anticipo"**, el modal ejecu
 
 ---
 
-## 10. Sistema de Plantillas Base Institucionales para Documentos y Cartas (DomPDF)
+## 10. Sistema de Plantillas de Documentos (diseño en el canvas, DomPDF solo imprime)
 
-* **Plantilla Maestra:** `backend/resources/views/documentos/plantilla_base.blade.php`
-  * Las cartas o notas hijas extienden esta plantilla usando `@extends('documentos.plantilla_base')` y definen su contenido dentro de `@section('contenido')`.
+* **Renderizado (una sola fuente):** todo el diseño del documento se hace en el frontend. `DocumentoHojaCanvas.vue` arma la lista de bloques y la pagina en el navegador, y `DocumentoBloqueItem.vue` dibuja cada bloque. Vista previa, descarga e impresión usan el mismo HTML:
+  * `POST /api/plantillas-documentos/html-a-pdf` (`PlantillaDocumentoController::htmlAPdf` → `construirPdfDesdeHtml`) recibe el HTML de las hojas y DomPDF solo lo imprime (`Pdf::loadHTML`, sin vista Blade). Las imágenes solo se aceptan desde `public/image` y `storage/app/public` y se embeben en base64; cualquier otra ruta se descarta. Opciones: `isRemoteEnabled => false`, `isPhpEnabled => false`, `chroot` en `public` y `storage`. La numeración `Página X de Y` la escribe el canvas en el HTML.
+  * Al guardar una nota, el frontend envía `html_canvas` (obligatorio en respuestas, verificación y emisión de factura) y se congela en `snapshot_datos.html_canvas`. `GET /api/cotizaciones/{id}/documentos/{documentoId}/pdf` imprime ese HTML congelado.
+  * **Blade solo para documentos antiguos:** `plantilla_base.blade.php` y las vistas `respuesta_*`/`documento_generico` solo se usan en `verPdf` cuando un documento guardado no tiene `html_canvas`. No agregar vistas Blade para documentos nuevos.
+* **Datos de la plantilla (`plantillas_documentos`):**
+  * `contenido_estatico.tipo_estructura` es la única forma de saber el tipo: `arrendamiento`, `servicios`, `nota_externa`, `nota_interna`, `informe_tecnico`, `memorandum`, `en_blanco`, `formulario_verificacion`, `emision_factura`, `acta_reunion_operativa`. Prohibido deducirlo buscando fragmentos del `codigo`.
+  * Lo dinámico de cada documento se captura en el formulario de emisión; lo estático (textos, logos, marca de agua) vive en `contenido_estatico` y se edita en el diseñador. Porcentajes, plazos y cuentas en `parametros_default` (ver "Plantillas ≠ tipos de pago").
+  * **Sin textos en el código:** el canvas no tiene textos de respaldo; todo párrafo, inciso, referencia, saludo, fórmula de cierre, adjuntos/copia (factura) y lugar/nota de horarios (acta) sale de `contenido_estatico` (claves en la skill 3). Los textos admiten marcas `{clave}`, `**negrita**` y `[tramo opcional]` (`utils/textoPlantilla.js`, `DocumentoTextoPlantilla.vue`). El backend las envía al formulario de la nota con `...$estatico`. Arrendamiento (`TEXTOS_NOTA_RESPUESTA`, formato oficial 4A) y Servicios Adicionales (`TEXTOS_NOTA_SERVICIOS`, formato 4B) tienen cada una sus textos; el canvas recorre la unión de ambas secuencias y cada plantilla llena solo los bloques que usa (sin texto, no hay bloque). El sufijo del evento en la referencia también es texto de la plantilla (`[ - {evento_nombre_mayusculas}]`).
+  * **Requisitos legales:** solo en `requisitos_legales_naturaleza` (la misma tabla que exige los documentos legales de la cotización). La nota los recibe como `requisitos_filtrados` desde `NaturalezaJuridica::requisitosNota()`. Las plantillas no guardan copia.
+* **Diseñador (`/admin/plantillas`, `PlantillaDocumentoStudio.vue`, permiso `catalogos.gestionar`):** pestañas según `tipo_estructura`; la vista previa es 100% en el cliente (sin llamadas al teclear) con firmantes reales (`GET firmantes`). Los textos de las notas de respuesta se editan con `components/plantillas/EditorTextosRespuesta.vue` (v-model sobre `contenido_estatico`); al crear una plantilla de respuesta se copia el contenido de la existente. El Acta tiene sus pestañas (Información General, Agenda, Condiciones, Firmas; `components/plantillas/EditorActaReunion.vue`), y la pestaña Membrete de toda plantilla edita los logos a la derecha del principal (`logos_adicionales`, lista ordenada) y los márgenes propios (`EditorMargenesHoja.vue`). La pestaña Requisitos es de solo lectura (`GET cliente/naturalezas-juridicas/requisitos`) y el selector "Simular" usa ese catálogo. Avisa antes de descartar cambios sin guardar (cambio de plantilla, crear plantilla, salir o cerrar la pestaña).
 * **Activos Institucionales:**
-  * Imágenes: `backend/public/image/plantilla/`
-    * `logo-ucpp.jpg`: Encabezado superior izquierdo (Escudo de Bolivia + UCPP).
-    * `fondo-agua.png`: Marca de agua centrada en el fondo (Escudo de Bolivia atenuado).
-    * `logo-mefp.png`: Pie de página inferior izquierdo (Ministerio de Economía con línea tricolor).
-    * `info-oficina.png`: Pie de página inferior derecho (Chuquiago Marka Oficina Central).
+  * **Plantilla base = solo la hoja** (carta, márgenes por defecto, paginación y numerador, en el canvas; `utils/hojaCarta.js`). Una plantilla cuyo formato oficial trae otros márgenes los guarda en `contenido_estatico.margenes` (hoy solo el Acta, con los del Word: 1,75 / 1,27 cm). Logos, marca de agua (base por defecto, cada tipo puede apagarla o cambiarla), imágenes del pie y todo el contenido son de cada plantilla (`contenido_estatico`: `logo_url`, `fondo_agua_*`, `mostrar_pie_pagina`, `pie_logo_izquierdo_url`, `pie_logo_derecho_url`) y se editan en el diseñador. El canvas no tiene imágenes por defecto (ver skill 3, §1.1).
+  * Imágenes institucionales vigentes (`backend/public/image/plantilla/`), valores iniciales de una plantilla nueva:
+    * `logo-ucpp-oficial.png` / `logo-ucpp.jpg`: logo del encabezado (Escudo de Bolivia + UCPP).
+    * `logo-ministerio.png`, `logo-ucpp-nuevo.png`, `logo-cfchm-nuevo.png`: fila de tres logos del encabezado del Acta (Ministerio como principal, UCPP y Campo Ferial en `logos_adicionales`).
+    * `fondo-agua.png`: marca de agua (Escudo de Bolivia atenuado).
+    * `logo-mefp.png`: imagen izquierda del pie (Ministerio de Economía con línea tricolor).
+    * `info-oficina.png`: imagen derecha del pie (Chuquiago Marka Oficina Central).
+    * Cada imagen de plantilla existe en `backend/public/image/plantilla/` (la lee DomPDF) y en `frontend/public/image/plantilla/` (la muestra el canvas): al agregar una, copiarla en ambas.
   * Fuentes Tipográficas: `backend/public/fonts/`
     * `CenturyGothic.ttf`, `CenturyGothic-Bold.ttf`, `CenturyGothic-Italic.ttf`, `CenturyGothic-BoldItalic.ttf` (fuentes TrueType que garantizan renderizado perfecto en DomPDF sin caracteres corruptos ni advertencias).
 * **Parámetros Oficiales:**
   * Tamaño: Carta (`letter`).
-  * Márgenes de página: Superior `3,76 cm`, Inferior `4,01 cm`, Izquierdo `2,54 cm`, Derecho `2,54 cm`.
+  * Márgenes de página por defecto: Superior `3,76 cm`, Inferior `3,35 cm`, Izquierdo `2,55 cm`, Derecho `2,55 cm` (los del canvas, `MARGENES_BASE`). El Acta usa los suyos (skill 3, §1.2).
   * Tipografía: Century Gothic tamaño 11pt.
-  * Opciones requeridas en DomPDF: `isPhpEnabled => true` (indispensable para numeración dinámica `Página X de Y`).
 * **Arquitectura Modular de Documentos:**
   * **Tipos Soportados (`PlantillaDocumentoSeeder.php`):**
-    1. `RESPUESTA_ARRENDAMIENTO` (`respuesta-arrendamiento`): Vista `documentos.respuesta_arrendamiento` (Anticipo 20%, Saldo 80%, Garantía 20%).
-    2. `RESPUESTA_SERVICIOS_ADICIONALES` (`respuesta-servicios-adicionales`): Vista `documentos.respuesta_servicios_adicionales` (Pago total 100% en Recursos Propios, Garantía 10% en Fondo Rotativo, glosa `"SERVICIOS ADICIONALES – {EVENTO}"`).
+    1. `RESPUESTA_ARRENDAMIENTO` (`respuesta-arrendamiento`, `tipo_estructura` `arrendamiento`): anticipo, saldo, garantía y cuentas en `parametros_default` de la plantilla.
+    2. `RESPUESTA_SERVICIOS_ADICIONALES` (`respuesta-servicios-adicionales`, `tipo_estructura` `servicios`): pago total (`cuenta_pago_*`) y garantía con su propio % en `parametros_default`, glosa `"SERVICIOS ADICIONALES – {EVENTO}"`. Su plazo de formalización (3 días hábiles desde la recepción de la nota) es `parametros_default.plazo_formalizacion_dias` y manda sobre el del tipo de evento; no es `tipos_pago.dias_limite_antes_evento` (eso cuenta hacia atrás desde el evento). La nota no cita fecha de solicitud ni montaje/desmontaje (el formulario los oculta).
+    3. `VERIFICACION_HABILITACION` (`verificacion-habilitacion`): Criterios administrativos y dictamen (`HABILITADO`, `INHABILITADO`, `OBSERVADO`).
+    4. `EMISION_FACTURA` (`emision-factura`): Nota Interna de Remisión de Depósito y Emisión de Factura.
+    5. Documentos financieros UAF (`documentos_uaf_cotizacion`): `C31` y `FACTURA` cargados en PDF en Paso 2 antes de devolver a Comercial (Paso 3).
+    6. `ACTA_REUNION_OPERATIVA` (`acta-reunion-operativa`, `tipo_estructura` `acta_reunion_operativa`): sin CITE, márgenes propios del Word; temas, actividades, títulos y filas de firma fijos en su `contenido_estatico` (skill 3, §1.2). Se registra en el estado Acta (ver §6, paso 3).
   * **Ciclo de Vida, Almacenamiento e Inmutabilidad (`cotizacion_documentos`):**
-    * **PDF sin firmar (Generación al vuelo):** Al guardar el formulario (`POST /api/cotizaciones/{id}/documentos/{tipo}`), solo se persisten los datos y `snapshot_datos` en la base de datos (**no se guarda archivo en disco**). Cada vez que un usuario necesita ver, descargar o imprimir el documento sin firmar (`GET /api/cotizaciones/{id}/documentos/{documentoId}/pdf`), DomPDF lo genera en memoria al instante.
+    * **PDF sin firmar (Generación al vuelo):** Al guardar el formulario (`POST /api/cotizaciones/{id}/documentos/{tipo}`), solo se persisten los datos y `snapshot_datos` (con `html_canvas`) en la base de datos (**no se guarda archivo en disco**). Cada vez que un usuario necesita ver, descargar o imprimir el documento sin firmar (`GET /api/cotizaciones/{id}/documentos/{documentoId}/pdf`), DomPDF imprime en memoria el HTML congelado.
     * **PDF Firmado (Único almacenado en disco):** Cuando el usuario imprime, hace firmar y sube el PDF escaneado (`POST /api/cotizaciones/{id}/documentos/{tipo}/subir-firmado`), el archivo se guarda físicamente en `storage/app/public/expedientes/{cotizacion_id}/documentos/` (junto a la Solicitud de Arrendamiento y la Verificación de Habilitación).
     * **Bloqueo permanente:** Al subir el PDF firmado se registra `pdf_firmado_path`, `fecha_firma` y `bloqueado = true`, impidiendo cualquier edición posterior tanto en Frontend como en Backend (`422`).
-    * **Requisito para Confirmar Reserva (Paso 2):** Tanto `CotizacionDetalle.vue` como `ReservaController::confirmarReserva()` exigen siempre el PDF firmado de `RESPUESTA_ARRENDAMIENTO`, y exigen además el PDF firmado de `RESPUESTA_SERVICIOS_ADICIONALES` **únicamente si la cotización cuenta con servicios adicionales seleccionados** (`cotizacion.servicios.length > 0`). Si no tiene servicios, la segunda tarjeta no se muestra ni bloquea el paso a reserva.
+    * **Requisito para Enviar a UAF / Confirmar Reserva (Paso 2):** Tanto `CotizacionDetalle.vue` como `ReservaController::confirmarReserva()` exigen que `VERIFICACION_HABILITACION`, `RESPUESTA_ARRENDAMIENTO`, `EMISION_FACTURA` y `RESPUESTA_SERVICIOS_ADICIONALES` (si `cotizacion.servicios.length > 0`) cuenten con su **PDF firmado adjunto**.
+    * **Confirmaciones Frontend:** usar siempre el `ConfirmDialog` de PrimeVue mediante `useConfirmar()` (`src/composables/useConfirmar.js`, devuelve una promesa: `if (!(await confirmar({ titulo, mensaje, detalle, aceptar, severity }))) return;`). Existe **un único `<ConfirmDialog />` global en `AppLayout.vue`**: no agregar otro en las vistas (se abrirían diálogos duplicados). SweetAlert2 fue retirado del proyecto.
+    * **Avisos visibles:** el éxito de un registro y los errores de guardado se muestran con `useAvisar()` (`src/composables/useAvisar.js`), no con toast ni con el ConfirmDialog: lo dibuja `components/AvisoGlobal.vue` (un `Dialog` de PrimeVue montado **una sola vez** en `AppLayout.vue`) con un solo botón "Aceptar"; el de éxito se cierra solo a los 4 s (`CIERRE_AUTOMATICO_MS`) y los de error o advertencia esperan al usuario. El ConfirmDialog queda solo para preguntas (`useConfirmar`). Igual que el diálogo, existe **un único `<Toast />` global en `AppLayout.vue`**: no agregarlo en las vistas (cada aviso saldría duplicado).
+    * **Validación en una sola fuente (backend):** las reglas de los formularios viven solo en el `validate()` del controlador, con mensajes en español que no repiten el nombre del campo (`DocumentoCotizacionController::MENSAJES_VALIDACION`). El frontend no repite reglas: `useErroresValidacion(() => payload)` toma el 422, pinta en rojo cada campo (`:invalid` + `<small data-error-campo="clave">`, misma clave que Laravel, p. ej. `facturas_detalle.0.nit`), quita el error cuando el usuario cambia el valor y lleva lo que no tiene campo en pantalla al diálogo. Al guardar bien, el modal se cierra y se avisa con `useAvisar()`. Aplicado en los modales de Respuesta, Emisión de Factura, Verificación y Acta.
 
 ---
 
@@ -291,6 +342,7 @@ Cualquier agente de IA o desarrollador que opere en este repositorio debe cumpli
      ```bash
      docker exec gestion_backend_laravel php artisan route:list
      ```
+   * **No ejecutar `php artisan test`:** `phpunit.xml` no define una base de pruebas y varios tests usan `RefreshDatabase`, así que vaciarían la base de desarrollo. Probar con scripts PHP dentro de una transacción con `rollBack()` o con llamadas a la API.
 
 4. **Principio Human-in-the-Loop:**
    * En refactorizaciones de impacto o migraciones de base de datos (`migrate:fresh`), explicar primero el impacto y solicitar la confirmación del usuario antes de ejecutar acciones destructivas.
@@ -299,17 +351,29 @@ Cualquier agente de IA o desarrollador que opere en este repositorio debe cumpli
 
 ## 14. Catálogo de Skills Oficiales del Proyecto (`.agents/skills/`)
 
-El repositorio cuenta con 4 skills especializadas y modulares en `.agents/skills/`. Los agentes deben invocarlas según el tipo de tarea:
+El repositorio cuenta con 8 skills especializadas y modulares en `.agents/skills/`. Los agentes deben invocarlas según el tipo de tarea:
 
 1. **Metodología y Asesor de Desarrollo con IA:**
    * Archivo: [`.agents/skills/asesor-desarrollo-ia-cfchm/SKILL.md`](file:///.agents/skills/asesor-desarrollo-ia-cfchm/SKILL.md)
-   * Uso: Guía metodológica para el agente y el desarrollador. Explica el porqué de cada decisión técnica, el árbol de decisión (Prompt vs Skill vs Tool vs Regla) y el ciclo de calidad de 5 fases.
+   * Uso: Guía metodológica para el agente y el desarrollador, árbol de decisión y ciclo de calidad.
 2. **Arquitectura Modular y Reglas de Dominio:**
    * Archivo: [`.agents/skills/arquitectura-modular-cfchm/SKILL.md`](file:///.agents/skills/arquitectura-modular-cfchm/SKILL.md)
    * Uso: Crear o refactorizar controladores (Slim Controllers), servicios de red (`src/services/`), separación de vistas y componentes modulares.
-3. **Maquetado y Estándar Visual Institucional:**
+3. **Creación de Plantillas de Documentos:**
+   * Archivo: [`.agents/skills/creacion-plantillas-documentos-cfchm/SKILL.md`](file:///.agents/skills/creacion-plantillas-documentos-cfchm/SKILL.md)
+   * Uso: Plantillas institucionales, diseñador (Studio), canvas de documentos, impresión DomPDF desde HTML y calibración de hojas físicas.
+4. **Diseño de Base de Datos (Idioms E-R):**
+   * Archivo: [`.agents/skills/diseno-bd-idioms-cfchm/SKILL.md`](file:///.agents/skills/diseno-bd-idioms-cfchm/SKILL.md)
+   * Uso: Nuevas tablas, migraciones, modelos Eloquent, relaciones y catálogos normalizados.
+5. **Estándar de Formularios y Validación:**
+   * Archivo: [`.agents/skills/estandar-formularios-cfchm/SKILL.md`](file:///.agents/skills/estandar-formularios-cfchm/SKILL.md)
+   * Uso: Tipado estricto de inputs, sanitización (`trim`), validación con reglas solo en el backend y errores pintados en cada campo (`useErroresValidacion`), y avisos de éxito/error en el diálogo global (`useAvisar`). Consultarla al crear cualquier formulario o modal con guardado.
+6. **Flujo de Documentos de Cotización:**
+   * Archivo: [`.agents/skills/flujo-documentos-cotizacion-cfchm/SKILL.md`](file:///.agents/skills/flujo-documentos-cotizacion-cfchm/SKILL.md)
+   * Uso: Ciclo de vida de documentos vinculados a cotizaciones, descarga PDF y bloqueo por firma.
+7. **Maquetado y Estándar Visual Institucional:**
    * Archivo: [`.agents/skills/maquetado-vistas-cfchm/SKILL.md`](file:///.agents/skills/maquetado-vistas-cfchm/SKILL.md)
-   * Uso: Maquetación de vistas, tipografía (14px base, cero `text-[10px]`), paleta semántica PrimeVue Aura y diseño ejecutivo de modales/tablas.
-4. **Previsualización Interactiva de Documentos:**
+   * Uso: Maquetación de vistas, tipografía (14px base, cero `text-[10px]`), paleta semántica PrimeVue Aura y diseño ejecutivo.
+8. **Previsualización Interactiva de Documentos:**
    * Archivo: [`.agents/skills/previsualizacion-documentos-cfchm/SKILL.md`](file:///.agents/skills/previsualizacion-documentos-cfchm/SKILL.md)
-   * Uso: Carga, visualización y descarga de comprobantes, vouchers de pago, respaldos y resoluciones con el componente oficial de 3 botones.
+   * Uso: Carga, visualización y descarga de comprobantes, vouchers de pago, respaldos, C31/Factura y resoluciones.

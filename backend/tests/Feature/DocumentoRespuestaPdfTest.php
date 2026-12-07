@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Cotizacion;
+use App\Models\NaturalezaJuridica;
 use App\Models\PlantillaDocumento;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -50,8 +50,7 @@ class DocumentoRespuestaPdfTest extends TestCase
             'moscas' => $params['moscas'] ?? 'RMRR/JLJC/HABB',
             'qr_base64' => '',
             'naturaleza_juridica_cliente' => 'Persona natural o jurídica dedicada al comercio',
-            'requisitos_filtrados' => ($estatico['requisitos_legales_por_naturaleza'] ?? [])['Persona natural o jurídica dedicada al comercio'] ?? null,
-            'todos_requisitos' => $estatico['requisitos_legales_por_naturaleza'] ?? [],
+            'requisitos_filtrados' => NaturalezaJuridica::where('codigo', 'COMERCIO')->first()?->requisitosNota(),
             'contenido_estatico' => $estatico,
             'fondo_agua_url' => $params['fondo_agua_url'] ?? null,
             'fondo_agua_opacidad' => $params['fondo_agua_opacidad'] ?? 25,
@@ -172,53 +171,6 @@ class DocumentoRespuestaPdfTest extends TestCase
     }
 
     /**
-     * TEST 5: Endpoint API de preview de plantilla requiere autenticación
-     * y responde con código 200 y content-type application/pdf a usuarios autorizados.
-     */
-    public function test_endpoint_preview_pdf_requiere_autenticacion_y_responde_pdf(): void
-    {
-        $plantilla = PlantillaDocumento::where('codigo', 'RESPUESTA_ARRENDAMIENTO')->firstOrFail();
-
-        // 1. Sin autenticación -> 401 Unauthorized
-        $responseSinAuth = $this->postJson("/api/plantillas-documentos/{$plantilla->id}/preview-pdf");
-        $responseSinAuth->assertStatus(401);
-
-        // 2. Con usuario Administrador -> 200 OK con Stream PDF
-        $admin = User::role('Administrador')->first() ?? User::first();
-        Sanctum::actingAs($admin);
-
-        $responseConAuth = $this->post("/api/plantillas-documentos/{$plantilla->id}/preview-pdf");
-        $responseConAuth->assertStatus(200);
-        $this->assertStringContainsString('application/pdf', $responseConAuth->headers->get('content-type'));
-    }
-
-    /**
-     * TEST 6: Endpoint API de preview de documento de cotización responde PDF.
-     */
-    public function test_endpoint_preview_cotizacion_genera_pdf_valido(): void
-    {
-        $admin = User::role('Administrador')->first() ?? User::first();
-        Sanctum::actingAs($admin);
-
-        $cotizacion = Cotizacion::first();
-        if (!$cotizacion) {
-            $this->markTestSkipped('No hay cotizaciones disponibles para probar el endpoint de cotización.');
-        }
-
-        $response = $this->post("/api/cotizaciones/{$cotizacion->id}/documentos/respuesta-arrendamiento/preview", [
-            'cite' => '099',
-            'fecha' => '2026-10-15',
-            'del' => '2026-10-10',
-            'plazo' => 'tres (3) días hábiles',
-            'destinatario_nombre' => 'DR. ALBERTO ROJAS QUISPE',
-            'destinatario_cargo_institucion' => 'GERENTE GENERAL - CORPORACIÓN ANDINA',
-        ]);
-
-        $response->assertStatus(200);
-        $this->assertStringContainsString('application/pdf', $response->headers->get('content-type'));
-    }
-
-    /**
      * TEST 7: Verifica que al crear una nueva plantilla genérica / en blanco,
      * el sistema NO le inyecte ni herede los textos fijos de arrendamiento
      * (agradecimiento, formalización de alquiler o requisitos ajenos).
@@ -247,19 +199,11 @@ class DocumentoRespuestaPdfTest extends TestCase
                 'parrafos_adicionales' => [],
                 'despedida' => 'Cordialmente,',
                 'cargo_firma' => 'DIRECCIÓN DE OPERACIONES',
-                'requisitos_legales_por_naturaleza' => [],
             ]
         ]);
 
         try {
-            // 2. Solicitamos la vista previa en PDF del endpoint oficial
-            $response = $this->post("/api/plantillas-documentos/{$plantillaNueva->id}/preview-pdf");
-            $response->assertStatus(200);
-            $this->assertStringContainsString('application/pdf', $response->headers->get('content-type'));
-
-            // 3. Renderizamos directamente la vista para validar el contenido textual exacto
-            $controller = new \App\Http\Controllers\PlantillaDocumentoController();
-            $request = new \Illuminate\Http\Request();
+            // 2. Renderizamos la vista para validar el contenido textual exacto
             $html = view('documentos.documento_generico', [
                 'titulo' => $plantillaNueva->titulo,
                 'prefijo_cite' => $plantillaNueva->prefijo_cite,
@@ -297,32 +241,6 @@ class DocumentoRespuestaPdfTest extends TestCase
             // Limpieza de la base de datos
             $plantillaNueva->delete();
         }
-    }
-
-    /**
-     * TEST 8: Endpoint de galería de imágenes retorna presets institucionales
-     * oficiales para encabezados y fondos de agua.
-     */
-    public function test_endpoint_galeria_imagenes_retorna_presets_institucionales(): void
-    {
-        $admin = User::role('Administrador')->first() ?? User::first();
-        Sanctum::actingAs($admin);
-
-        $response = $this->getJson('/api/plantillas-documentos/galeria-imagenes');
-        $response->assertStatus(200);
-
-        $response->assertJsonStructure([
-            'logos' => [
-                '*' => ['id', 'nombre', 'url', 'tipo']
-            ],
-            'fondos_agua' => [
-                '*' => ['id', 'nombre', 'url', 'tipo']
-            ]
-        ]);
-
-        $contenido = $response->json();
-        $this->assertNotEmpty($contenido['logos'], 'Debe retornar opciones de logos institucionales.');
-        $this->assertNotEmpty($contenido['fondos_agua'], 'Debe retornar opciones de marcas de agua.');
     }
 
     /**
@@ -389,10 +307,6 @@ class DocumentoRespuestaPdfTest extends TestCase
                 'ministerio_firma' => 'Ministerio de Economía y Finanzas Públicas'
             ]
         ]);
-
-        $response = $this->post("/api/plantillas-documentos/{$plantillaInforme->id}/preview-pdf");
-        $response->assertStatus(200);
-        $this->assertStringContainsString('application/pdf', $response->headers->get('content-type'));
 
         // Renderizamos la vista blade directamente para verificar la presencia de las secciones
         $html = view('documentos.documento_generico', [

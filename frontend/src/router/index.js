@@ -18,6 +18,7 @@ import ClienteList from '@/views/admin/clientes/ClienteList.vue';
 import InstitucionList from '@/views/admin/clientes/InstitucionList.vue';
 import BitacoraList from '@/views/admin/bitacora/BitacoraList.vue';
 import { useAuthStore } from '@/stores/auth';
+import { useEstadosStore } from '@/stores/estados';
 
 const routes = [
     {
@@ -189,6 +190,13 @@ router.beforeEach(async (to, from) => {
                 authStore.logout();
                 return { name: 'login' };
             }
+        }
+
+        // Catálogo de estados del expediente (una vez por sesión)
+        try {
+            await useEstadosStore().cargar();
+        } catch (e) {
+            console.error('No se pudo cargar el catálogo de estados:', e);
         }
 
         // Validación de permisos en la ruta actual o ancestros

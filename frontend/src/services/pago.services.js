@@ -11,6 +11,12 @@ export default {
         return res;
     },
     
+    // Anula un depósito pendiente de la etapa de cobro actual (antes de firmar su nota de factura)
+    eliminar: (cotizacionId, pagoId) => Api().delete(`cotizaciones/${cotizacionId}/pagos/${pagoId}`),
+
+    // En espera → Liquidación
+    enviarALiquidacion: (cotizacionId) => Api().post(`cotizaciones/${cotizacionId}/enviar-liquidacion`),
+
     listarPendientes: () => {
         return Api().get("administrativo/pagos-pendientes");
     },

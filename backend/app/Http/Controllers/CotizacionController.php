@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cotizacion;
+use App\Models\Estado;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -32,11 +33,11 @@ class CotizacionController extends Controller
         } elseif ($scope === 'bandeja') {
             $query->bandejaInstitucional($user);
         } elseif ($scope === 'uaf') {
-            // Específico para UAF: cotizaciones desde paso 2 (con depósitos/vouchers/pagos)
-            $query->where('cotizaciones.paso', '>=', 2);
+            // Específico para UAF: cotizaciones desde Verificación UAF, limitadas a lo que el rol puede ver
+            $query->bandejaInstitucional($user)->desdeEstado(Estado::VERIFICACION_UAF);
         } elseif ($scope === 'legal') {
-            // Específico para Legal: cotizaciones desde paso 6 (aprobadas para contrato e informe)
-            $query->where('cotizaciones.paso', '>=', 6);
+            // Asesoría Jurídica aún no tiene estado en el catálogo `estados`: bandeja vacía
+            $query->whereRaw('1 = 0');
         } else {
             $query->visiblePara($user);
         }
@@ -132,19 +133,11 @@ class CotizacionController extends Controller
                 ->join('tarifas as t', 'ct.tarifa_id', '=', 't.id')
                 ->join('espacios as e', 't.espacio_id', '=', 'e.id')
                 ->join('cotizaciones as c', 'ct.cotizacion_id', '=', 'c.id')
-                ->leftJoin('reservas as r', 'r.cotizacion_id', '=', 'c.id')
-                ->leftJoin('cotizacion_pago as cp', 'cp.cotizacion_id', '=', 'c.id')
-                ->leftJoin('pagos as p', 'cp.pago_id', '=', 'p.id')
                 ->whereNull('c.deleted_at')
                 ->where('c.vencido', false)
                 ->whereIn('t.espacio_id', $espacioIds)
-                ->where(function ($q) {
-                    $q->where('r.estado', 'confirmada')
-                      ->orWhere(function ($sub) {
-                          $sub->where('p.estado', 'verificado')
-                              ->whereRaw('c.monto_total_pagado >= (c.monto_total * 0.20)');
-                      });
-                })
+                // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
+                ->where(Cotizacion::condicionOcupacion('c'))
                 ->where(function ($q) use ($ventanaIni, $ventanaFin) {
                     $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
                       ->whereRaw("(c.fecha_fin + INTERVAL '1 day')::date >= ?", [$ventanaIni]);
@@ -247,7 +240,7 @@ class CotizacionController extends Controller
                 'descripcion' => $request->descripcion,
                 'fecha_ini' => $request->fecha_ini,
                 'fecha_fin' => $request->fecha_fin,
-                'paso' => 1,
+                'estado_id' => Estado::idDe(Estado::COTIZACION),
                 'user_id' => $userId,
                 'evento_id' => $request->evento_id,
                 'monto_tarifas' => $montoTarifas,
@@ -258,6 +251,13 @@ class CotizacionController extends Controller
             ]);
             $cotizacion->id = $nextId;
             $cotizacion->save();
+
+            $cotizacion->historialEstados()->create([
+                'estado_id' => $cotizacion->estado_id,
+                'user_id' => $userId,
+                'fecha_inicio' => now(),
+                'observacion' => 'Registro de la cotización',
+            ]);
 
             // 6. Sincronizar clientes
             if ($request->has('clientes')) {
@@ -302,7 +302,7 @@ class CotizacionController extends Controller
                             'telefono_codigo' => $cliente['telefono_codigo'] ?? '591',
                             'telefono_fijo' => $cliente['telefono_fijo'] ?? null,
                             'direccion' => $cliente['direccion'] ?? null,
-                            'naturaleza_juridica' => $cliente['naturaleza_juridica'] ?? null,
+                            'naturaleza_juridica_id' => $cliente['naturaleza_juridica_id'] ?? null,
                             'tipo_cliente_id' => $tipoId,
                             'cliente_id' => $padreId ? (int) $padreId : null
                         ]);
@@ -352,15 +352,16 @@ class CotizacionController extends Controller
             'pagos.banco',
             'pagos.verificadoPor:id,name',
             'respaldos.tipoRespaldo',
-            'reuniones.modalidad',
-            'reuniones.acta',
-            'reuniones.user',
             'bitacorasComerciales.tipoInteraccion',
-            'bitacorasComerciales.user',
+            'bitacorasComerciales.user:id,name,area_id',
+            'bitacorasComerciales.user.area:id,codigo,nombre',
+            'bitacorasComerciales.user.roles:id,name',
             'reserva.user',
             'documentos',
             'documentosUaf.user',
-            'verificacionHabilitacion.usuario'
+            'verificacionHabilitacion.usuario',
+            'historialEstados.estado',
+            'historialEstados.user:id,name',
         ])->visiblePara(Auth::user())->find($id);
 
         if (!$cotizacion) {
@@ -369,8 +370,8 @@ class CotizacionController extends Controller
 
         $userId = (int) Auth::id();
 
-        // Lo que sube un usuario en Paso 1 no lo ven otros hasta enviarlo al Paso 2
-        if ((int) $cotizacion->paso < 2) {
+        // Lo que sube un usuario en Cotización no lo ven otros hasta enviarlo a Verificación UAF
+        if ($cotizacion->estaEn(Estado::COTIZACION)) {
             $cotizacion->setRelation(
                 'documentos',
                 $cotizacion->documentos->filter(fn($d) => (int) $d->usuario_id === $userId)->values()
@@ -384,20 +385,31 @@ class CotizacionController extends Controller
             }
         }
 
-        // Lo que sube UAF (C31 y Factura) en Paso 2 no lo ven otros hasta devolverlo al Paso 3
-        if ((int) $cotizacion->paso < 3) {
-            $cotizacion->setRelation(
-                'documentosUaf',
-                $cotizacion->documentosUaf->filter(fn($d) => (int) $d->user_id === $userId)->values()
-            );
-        }
+        // Lo que sube UAF (C31 y Factura) en la revisión en curso no lo ven otros hasta devolverlo a Comercial
+        $cotizacion->setRelation(
+            'documentosUaf',
+            $cotizacion->documentosUaf
+                ->filter(fn($d) => (int) $d->estado_id !== (int) $cotizacion->estado_id || (int) $d->user_id === $userId)
+                ->values()
+        );
+
+        // Situación financiera calculada en el servidor (precio y garantía por separado)
+        $cotizacion->setAttribute('resumen_financiero', $cotizacion->resumenFinanciero());
 
         return response()->json($cotizacion);
     }
 
     public function update(Request $request, string $id)
     {
-        $cotizacion = Cotizacion::findOrFail($id);
+        $cotizacion = Cotizacion::visiblePara(Auth::user())->findOrFail($id);
+
+        if (!$cotizacion->puedeModificarPaso1(Auth::user())) {
+            return response()->json([
+                'message' => $cotizacion->alcanzo(Estado::VERIFICACION_UAF)
+                    ? 'La cotización está bloqueada porque el expediente ya fue enviado al siguiente paso.'
+                    : 'Solo el ejecutivo que creó la cotización puede modificarla.',
+            ], $cotizacion->alcanzo(Estado::VERIFICACION_UAF) ? 422 : 403);
+        }
 
         $request->validate([
             'nombre_evento' => 'sometimes|required|string|max:200',
@@ -405,7 +417,6 @@ class CotizacionController extends Controller
             'fecha_ini' => 'sometimes|required|date',
             'fecha_fin' => 'sometimes|required|date|after_or_equal:fecha_ini',
             'evento_id' => 'sometimes|required|exists:eventos,id',
-            'paso' => 'sometimes|integer',
             'vencido' => 'sometimes|boolean',
             'motivo' => 'nullable|string|min:3'
         ]);
@@ -429,20 +440,12 @@ class CotizacionController extends Controller
                     ->join('tarifas as t', 'ct.tarifa_id', '=', 't.id')
                     ->join('espacios as e', 't.espacio_id', '=', 'e.id')
                     ->join('cotizaciones as c', 'ct.cotizacion_id', '=', 'c.id')
-                    ->leftJoin('reservas as r', 'r.cotizacion_id', '=', 'c.id')
-                    ->leftJoin('cotizacion_pago as cp', 'cp.cotizacion_id', '=', 'c.id')
-                    ->leftJoin('pagos as p', 'cp.pago_id', '=', 'p.id')
                     ->whereNull('c.deleted_at')
                     ->where('c.vencido', false)
                     ->where('c.id', '!=', $cotizacion->id)
                     ->whereIn('t.espacio_id', $espacioIds)
-                    ->where(function ($q) {
-                        $q->where('r.estado', 'confirmada')
-                          ->orWhere(function ($sub) {
-                              $sub->where('p.estado', 'verificado')
-                                  ->whereRaw('c.monto_total_pagado >= (c.monto_total * 0.20)');
-                          });
-                    })
+                    // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
+                    ->where(Cotizacion::condicionOcupacion('c'))
                     ->where(function ($q) use ($ventanaIni, $ventanaFin) {
                         $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
                           ->whereRaw("(c.fecha_fin + INTERVAL '1 day')::date >= ?", [$ventanaIni]);
@@ -465,7 +468,7 @@ class CotizacionController extends Controller
             // Guardamos los cambios realizados (opcionalmente)
             $oldData = $cotizacion->toArray();
             
-            $cotizacion->update($request->only(['nombre_evento', 'descripcion', 'fecha_ini', 'fecha_fin', 'paso', 'vencido', 'evento_id']));
+            $cotizacion->update($request->only(['nombre_evento', 'descripcion', 'fecha_ini', 'fecha_fin', 'vencido', 'evento_id']));
 
             if ($request->has('clientes')) {
                 $syncData = [];
@@ -511,7 +514,7 @@ class CotizacionController extends Controller
                 'cotizacion_id' => $cotizacion->id,
                 'user_id' => Auth::id() ?? 1, // Fallback si no hay sesión para pruebas
                 'accion' => 'actualizacion',
-                'motivo' => $request->motivo ?? ('Actualización a paso ' . ($request->paso ?? $cotizacion->paso)),
+                'motivo' => $request->motivo ?? 'Actualización de cotización',
                 'cambios' => [
                     'antes' => $oldData,
                     'despues' => $cotizacion->fresh()->toArray()
@@ -524,7 +527,15 @@ class CotizacionController extends Controller
 
     public function destroy(string $id)
     {
-        $cotizacion = Cotizacion::findOrFail($id);
+        $cotizacion = Cotizacion::visiblePara(Auth::user())->findOrFail($id);
+
+        if (!$cotizacion->puedeModificarPaso1(Auth::user())) {
+            return response()->json([
+                'message' => $cotizacion->alcanzo(Estado::VERIFICACION_UAF)
+                    ? 'La cotización está bloqueada porque el expediente ya fue enviado al siguiente paso.'
+                    : 'Solo el ejecutivo que creó la cotización puede modificarla.',
+            ], $cotizacion->alcanzo(Estado::VERIFICACION_UAF) ? 422 : 403);
+        }
         $cotizacion->delete();
         return response()->json(['message' => 'Cotización eliminada correctamente']);
     }
@@ -787,6 +798,14 @@ class CotizacionController extends Controller
     public function subirDocumentosBase(Request $request, string $id)
     {
         $cotizacion = Cotizacion::visiblePara(Auth::user())->findOrFail($id);
+
+        if (!$cotizacion->puedeModificarPaso1(Auth::user())) {
+            return response()->json([
+                'message' => $cotizacion->alcanzo(Estado::VERIFICACION_UAF)
+                    ? 'Los documentos base están bloqueados porque el expediente ya fue enviado al siguiente paso.'
+                    : 'Solo el ejecutivo que creó la cotización puede modificar sus documentos base.',
+            ], $cotizacion->alcanzo(Estado::VERIFICACION_UAF) ? 422 : 403);
+        }
 
         $request->validate([
             'solicitud_arrendamiento' => [

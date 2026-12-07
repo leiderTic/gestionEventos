@@ -10,25 +10,23 @@ class ActaCondicion extends Model
 
     protected $fillable = [
         'acta_id',
-        'actividad_tipo_id',
+        'codigo',
         'orden',
         'actividad_nombre',
-        'fecha',
+        'fecha_desde',
+        'fecha_hasta',
         'hora_inicio',
         'hora_conclusion',
     ];
 
     protected $casts = [
         'orden' => 'integer',
+        'fecha_desde' => 'date',
+        'fecha_hasta' => 'date',
     ];
 
     public function acta()
     {
         return $this->belongsTo(Acta::class, 'acta_id');
-    }
-
-    public function actividadTipo()
-    {
-        return $this->belongsTo(ActaActividadTipo::class, 'actividad_tipo_id');
     }
 }

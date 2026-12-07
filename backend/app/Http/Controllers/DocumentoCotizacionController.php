@@ -2,15 +2,27 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Acta;
+use App\Models\ActaAsistente;
+use App\Models\Cliente;
 use App\Models\Cotizacion;
+use App\Models\Estado;
 use App\Models\CotizacionDocumento;
 use App\Models\PlantillaDocumento;
 use App\Models\NaturalezaJuridica;
 use App\Models\VerificacionHabilitacion;
 use App\Models\DocumentoLegalCotizacion;
 use App\Models\RequisitoLegalNaturaleza;
+use App\Models\EstadoPago;
+use App\Models\Pago;
+use App\Models\ResultadoHabilitacion;
+use App\Models\Cargo;
+use App\Models\User;
+use App\Support\NumeroLiteral;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -19,6 +31,18 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class DocumentoCotizacionController extends Controller
 {
+    /**
+     * Mensajes de validación de los formularios de documentos: se muestran debajo de cada campo del modal
+     * (frontend useErroresValidacion), por eso no repiten el nombre del campo.
+     */
+    private const MENSAJES_VALIDACION = [
+        'required' => 'Este campo es obligatorio.',
+        'date' => 'Ingrese una fecha válida.',
+        'email' => 'Ingrese un correo electrónico válido.',
+        'max' => 'No puede superar :max caracteres.',
+        'html_canvas.required' => 'No se pudo capturar el documento del lienzo. Cierre y vuelva a abrir el formulario.',
+    ];
+
     /**
      * Mapa de configuración por tipo de documento oficial.
      */
@@ -41,12 +65,43 @@ class DocumentoCotizacionController extends Controller
             'mensaje_exito' => 'Formulario de Verificación de Habilitación registrado exitosamente.',
             'qr_titulo' => 'VERIFICACION DE HABILITACION',
         ],
+        // Una nota por etapa de cobro: la del anticipo (Cotización) y la de saldo y garantía (En espera)
         'EMISION_FACTURA' => [
             'vista' => 'documentos.documento_generico',
             'prefijo_archivo' => 'emision_factura',
             'mensaje_exito' => 'Nota Interna de Emisión de Factura generada exitosamente.',
             'qr_titulo' => 'SOLICITUD DE EMISION DE FACTURA',
+            'editable_en' => Estado::ETAPAS_COBRO,
         ],
+        // editable_en: estado(s) en que se registra y firma (sin la clave: Cotización); al_firmar: estado al que pasa el expediente
+        'ACTA_REUNION_OPERATIVA' => [
+            'vista' => 'documentos.documento_generico',
+            'prefijo_archivo' => 'acta_reunion_operativa',
+            'mensaje_exito' => 'Acta de Reunión Operativa guardada exitosamente.',
+            'qr_titulo' => 'ACTA DE REUNION OPERATIVA',
+            'editable_en' => Estado::REUNION_OPERATIVA,
+            'al_firmar' => Estado::EN_ESPERA,
+        ],
+    ];
+
+    /**
+     * Precarga de la fecha de cada actividad del Acta (por `codigo` de su plantilla): de la nota de respuesta
+     * (montaje / desmontaje) o de las fechas del evento. Una actividad sin regla queda en blanco.
+     */
+    // Columna de acta_asistentes con el registro que firma, según el grupo
+    private const REGISTRO_ASISTENTE_ACTA = [
+        ActaAsistente::ORGANIZADOR => 'cliente_id',
+        ActaAsistente::CFCM => 'user_id',
+    ];
+
+    private const FECHA_CONDICION_ACTA = [
+        'ENTREGA_AMBIENTES' => 'montaje',
+        'MONTAJE' => 'montaje',
+        'INGRESO_ORGANIZADORES' => 'evento',
+        'INGRESO_PUBLICO' => 'evento',
+        'DESARROLLO_EVENTO' => 'evento',
+        'DESMONTAJE' => 'desmontaje',
+        'DEVOLUCION' => 'desmontaje',
     ];
 
     /**
@@ -59,56 +114,21 @@ class DocumentoCotizacionController extends Controller
             'respuesta-servicios-adicionales', 'respuesta_servicios_adicionales' => 'RESPUESTA_SERVICIOS_ADICIONALES',
             'verificacion-habilitacion', 'verificacion_habilitacion' => 'VERIFICACION_HABILITACION',
             'emision-factura', 'emision_factura' => 'EMISION_FACTURA',
+            'acta-reunion-operativa', 'acta_reunion_operativa' => 'ACTA_REUNION_OPERATIVA',
             default => abort(404, 'Tipo de documento no soportado.'),
         };
     }
 
     /**
-     * Convierte los días de plazo configurados en el tipo de evento a su formato literal institucional.
+     * Días hábiles para formalizar (contados desde la recepción de la nota) y su literal institucional.
+     * Si la plantilla fija su propio plazo (parametros_default.plazo_formalizacion_dias, p. ej. Servicios Adicionales)
+     * manda ese; si no, el del tipo de evento.
      */
-    private function resolverPlazoEvento(Cotizacion $cotizacion): array
+    private function resolverPlazoEvento(Cotizacion $cotizacion, array $params = []): array
     {
-        $dias = (int) ($cotizacion->evento?->plazo_formalizacion_dias ?: 5);
-        $palabras = [
-            1 => 'un (1) día hábil',
-            2 => 'dos (2) días hábiles',
-            3 => 'tres (3) días hábiles',
-            4 => 'cuatro (4) días hábiles',
-            5 => 'cinco (5) días hábiles',
-            6 => 'seis (6) días hábiles',
-            7 => 'siete (7) días hábiles',
-            10 => 'diez (10) días hábiles',
-            15 => 'quince (15) días hábiles',
-        ];
-        $literal = $palabras[$dias] ?? "{$dias} días hábiles";
+        $dias = (int) ($params['plazo_formalizacion_dias'] ?? 0) ?: $cotizacion->evento?->plazo_formalizacion_dias;
+        $literal = $dias ? NumeroLiteral::dias($dias, 'habiles') : '';
         return ['dias' => $dias, 'literal' => $literal];
-    }
-
-    /**
-     * Resuelve los requisitos legales desde la tabla normalizada naturalezas_juridicas (con fallback al JSON de plantilla).
-     */
-    private function resolverRequisitosPorNaturaleza(?string $nombreNaturaleza, ?int $naturalezaId, array $todosRequisitosPlantilla): ?array
-    {
-        $natModel = null;
-        if ($naturalezaId) {
-            $natModel = NaturalezaJuridica::find($naturalezaId);
-        } elseif ($nombreNaturaleza) {
-            $natModel = NaturalezaJuridica::where('nombre', $nombreNaturaleza)->first();
-        }
-
-        if ($natModel) {
-            return [
-                'titulo' => $natModel->titulo_documento,
-                'inciso' => $natModel->inciso,
-                'requisitos' => $natModel->requisitos ?? [],
-            ];
-        }
-
-        if ($nombreNaturaleza && isset($todosRequisitosPlantilla[$nombreNaturaleza])) {
-            return $todosRequisitosPlantilla[$nombreNaturaleza];
-        }
-
-        return null;
     }
 
     /**
@@ -185,9 +205,10 @@ class DocumentoCotizacionController extends Controller
             $espacios = 'las instalaciones solicitadas';
         }
 
-        // 4. Parámetros por defecto de la plantilla
+        // 4. Parámetros y contenido estático (textos, logo, marca de agua) de la plantilla
         $params = $plantilla ? ($plantilla->parametros_default ?? []) : [];
-        $plazoEvento = $this->resolverPlazoEvento($cotizacion);
+        $estatico = $plantilla ? ($plantilla->contenido_estatico ?? []) : [];
+        $plazoEvento = $this->resolverPlazoEvento($cotizacion, $params);
         $prefijoCite = $plantilla ? $plantilla->prefijo_cite : 'MEFP/UCPP/ UCFCM/NE N°';
 
         // 5. Documento previamente guardado (si existe)
@@ -197,6 +218,9 @@ class DocumentoCotizacionController extends Controller
             ->first();
 
         $snapshot = $docExistente ? ($docExistente->snapshot_datos ?? []) : [];
+        $sujeto = $this->resolverSujetoJuridico($cotizacion);
+        // Remitente: el usuario que emite la nota (moscas). Los canales oficiales son los del contacto oficial.
+        $remitente = Auth::user();
 
         return response()->json([
             'cotizacion' => [
@@ -205,15 +229,18 @@ class DocumentoCotizacionController extends Controller
                 'evento_nombre' => $cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : 'EVENTO')),
             ],
             'valores_defecto' => [
+                // Textos, logo y marca de agua de la plantilla (lo estático); los datos de la nota van después
+                ...$estatico,
                 'fecha' => $docExistente ? $docExistente->fecha->format('Y-m-d') : Carbon::today()->format('Y-m-d'),
                 'cite' => $docExistente ? $docExistente->cite : '',
                 'del' => $docExistente ? ($docExistente->del ? Carbon::parse($docExistente->del)->format('Y-m-d') : '') : '',
                 'plazo' => $docExistente ? $docExistente->plazo : $plazoEvento['literal'],
                 'plazo_dias_evento' => $plazoEvento['dias'],
-                'telefono' => $docExistente ? $docExistente->telefono : ($params['telefono'] ?? '77240445'),
-                'correo_electronico' => $docExistente ? $docExistente->correo_electronico : ($params['correo_electronico'] ?? 'heidy.burgoa@economiayfinanzas.gob.bo'),
+                // Canales oficiales de coordinación: los mismos en toda nota (usuario marcado como contacto oficial)
+                ...User::canalesOficiales(),
                 'hoja_ruta' => $docExistente ? $docExistente->hoja_ruta : '',
-                'moscas' => $docExistente ? $docExistente->moscas : ($params['moscas'] ?? 'RMRR/JLJC/HABB'),
+                'moscas' => $docExistente ? $docExistente->moscas
+                    : User::moscas(Cargo::titular(Cargo::JEFE_UNIDAD), Cargo::titular(Cargo::ENCARGADO_COMERCIALIZACION), $remitente),
                 'destinatario_nombre' => !empty($snapshot['destinatario_nombre']) ? $snapshot['destinatario_nombre'] : $destinatarioNombre,
                 'destinatario_cargo_institucion' => !empty($snapshot['destinatario_cargo_institucion']) ? $snapshot['destinatario_cargo_institucion'] : $destinatarioCargoInstitucion,
                 'fecha_evento_ini' => $fechaIni->format('Y-m-d'),
@@ -226,20 +253,7 @@ class DocumentoCotizacionController extends Controller
                 'espacios_texto' => $espacios,
                 'evento_nombre' => !empty($snapshot['evento_nombre']) ? $snapshot['evento_nombre'] : ($cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : 'EVENTO'))),
                 'prefijo_cite' => $prefijoCite,
-                'cuenta_anticipo_banco' => $params['cuenta_anticipo_banco'] ?? ($params['cuenta_pago_banco'] ?? 'Banco Unión S.A.'),
-                'cuenta_anticipo_numero' => $params['cuenta_anticipo_numero'] ?? ($params['cuenta_pago_numero'] ?? '10000041434220'),
-                'cuenta_anticipo_titular' => $params['cuenta_anticipo_titular'] ?? ($params['cuenta_pago_titular'] ?? 'MEFP-UCPP-RECURSOS PROPIOS'),
-                'plazo_saldo' => $params['plazo_saldo'] ?? 'hasta diez (10) días calendario',
-                'porcentaje_anticipo' => $params['porcentaje_anticipo'] ?? 20,
-                'porcentaje_saldo' => $params['porcentaje_saldo'] ?? 80,
-                'porcentaje_garantia' => $params['porcentaje_garantia'] ?? ($codigoTipo === 'RESPUESTA_SERVICIOS_ADICIONALES' ? 10 : 20),
-                'cuenta_garantia_banco' => $params['cuenta_garantia_banco'] ?? 'Banco Unión S.A.',
-                'cuenta_garantia_numero' => $params['cuenta_garantia_numero'] ?? '10000041433686',
-                'cuenta_garantia_titular' => $params['cuenta_garantia_titular'] ?? 'MEFP-UCPP-FONDO ROTATIVO',
-                'logo_url' => $estatico['logo_url'] ?? '/image/plantilla/logo-ucpp.jpg',
-                'fondo_agua_url' => $estatico['fondo_agua_url'] ?? '/image/plantilla/fondo-agua.png',
-                'fondo_agua_opacidad' => $estatico['fondo_agua_opacidad'] ?? 25,
-                'mostrar_fondo_agua' => $estatico['mostrar_fondo_agua'] ?? true,
+                ...PlantillaDocumento::condicionesPago($params),
             ],
             'documento_guardado' => $docExistente ? [
                 'id' => $docExistente->id,
@@ -249,20 +263,9 @@ class DocumentoCotizacionController extends Controller
                 'fecha_firma' => $docExistente->fecha_firma ? $docExistente->fecha_firma->format('d/m/Y H:i') : null,
                 'created_at' => $docExistente->created_at->format('d/m/Y H:i'),
             ] : null,
-            'naturaleza_juridica_cliente' => $institucion?->naturaleza_juridica ?: ($contacto?->naturaleza_juridica ?: ($primerCliente?->naturaleza_juridica ?? null)),
-            'requisitos_filtrados' => (($institucion?->naturaleza_juridica ?: ($contacto?->naturaleza_juridica ?: ($primerCliente?->naturaleza_juridica ?? null))) && isset(($plantilla->contenido_estatico['requisitos_legales_por_naturaleza'] ?? [])[$institucion?->naturaleza_juridica ?: ($contacto?->naturaleza_juridica ?: ($primerCliente?->naturaleza_juridica ?? null))]))
-                ? ($plantilla->contenido_estatico['requisitos_legales_por_naturaleza'][$institucion?->naturaleza_juridica ?: ($contacto?->naturaleza_juridica ?: ($primerCliente?->naturaleza_juridica ?? null))])
-                : null,
-            'todos_requisitos' => $plantilla?->contenido_estatico['requisitos_legales_por_naturaleza'] ?? [],
+            'naturaleza_juridica_cliente' => $sujeto['naturaleza']?->nombre,
+            'requisitos_filtrados' => $sujeto['naturaleza']?->requisitosNota(),
         ]);
-    }
-
-    /**
-     * Alias retrocompatible para Respuesta Arrendamiento.
-     */
-    public function formularioRespuestaArrendamiento($cotizacionId)
-    {
-        return $this->formularioPorTipo($cotizacionId, 'RESPUESTA_ARRENDAMIENTO');
     }
 
     /**
@@ -272,7 +275,7 @@ class DocumentoCotizacionController extends Controller
     {
         $plantilla = PlantillaDocumento::where('codigo', $codigoTipo)->first();
         $params = $plantilla ? ($plantilla->parametros_default ?? []) : [];
-        $plazoEvento = $this->resolverPlazoEvento($cotizacion);
+        $plazoEvento = $this->resolverPlazoEvento($cotizacion, $params);
         $estatico = $plantilla ? ($plantilla->contenido_estatico ?? []) : [];
         $prefijoCite = $plantilla ? $plantilla->prefijo_cite : 'MEFP/UCPP/ UCFCM/NE N°';
 
@@ -330,18 +333,7 @@ class DocumentoCotizacionController extends Controller
         $qrTexto = "DOC: {$qrTitulo}\nCITE: {$prefijoCite} {$cite}/{$anio}\nEVENTO: {$eventoNom}\nFECHA: {$fechaFormateada}";
         $qrBase64 = base64_encode(QrCode::format('svg')->size(120)->generate($qrTexto));
 
-        $defaultGarantia = $codigoTipo === 'RESPUESTA_SERVICIOS_ADICIONALES' ? 10 : 20;
-
-        $institucion = $cotizacion->clientes->firstWhere('tipo_cliente_id', 1);
-        $contacto = $cotizacion->clientes->firstWhere('tipo_cliente_id', 2);
-        $primerCliente = $cotizacion->clientes->first();
-        $clienteRef = $institucion ?: ($contacto ?: $primerCliente);
-        $clienteNaturaleza = $clienteRef?->naturalezaJuridicaCatalogo?->nombre ?: ($clienteRef?->naturaleza_juridica ?? null);
-        $clienteNaturalezaId = $clienteRef?->naturaleza_juridica_id;
-
-        $todosRequisitos = $estatico['requisitos_legales_por_naturaleza'] ?? [];
-        $requisitosFiltrados = $this->resolverRequisitosPorNaturaleza($clienteNaturaleza, $clienteNaturalezaId, $todosRequisitos);
-        $plazoEvento = $this->resolverPlazoEvento($cotizacion);
+        $naturalezaCliente = $this->resolverSujetoJuridico($cotizacion)['naturaleza'];
 
         return [
             'html_canvas' => $request->input('html_canvas'),
@@ -362,24 +354,13 @@ class DocumentoCotizacionController extends Controller
             'fecha_desmontaje_texto' => $fechaDesmontajeTexto,
             'espacios_texto' => $espacios,
             'plazo' => $request->input('plazo', $plazoEvento['literal']),
-            'porcentaje_anticipo' => $params['porcentaje_anticipo'] ?? 20,
-            'cuenta_anticipo_banco' => $params['cuenta_anticipo_banco'] ?? ($params['cuenta_pago_banco'] ?? 'Banco Unión S.A.'),
-            'cuenta_anticipo_numero' => $params['cuenta_anticipo_numero'] ?? ($params['cuenta_pago_numero'] ?? '10000041434220'),
-            'cuenta_anticipo_titular' => $params['cuenta_anticipo_titular'] ?? ($params['cuenta_pago_titular'] ?? 'MEFP-UCPP-RECURSOS PROPIOS'),
-            'plazo_saldo' => $params['plazo_saldo'] ?? 'hasta diez (10) días calendario',
-            'porcentaje_saldo' => $params['porcentaje_saldo'] ?? 80,
-            'porcentaje_garantia' => $params['porcentaje_garantia'] ?? $defaultGarantia,
-            'cuenta_garantia_banco' => $params['cuenta_garantia_banco'] ?? 'Banco Unión S.A.',
-            'cuenta_garantia_numero' => $params['cuenta_garantia_numero'] ?? '10000041433686',
-            'cuenta_garantia_titular' => $params['cuenta_garantia_titular'] ?? 'MEFP-UCPP-FONDO ROTATIVO',
-            'telefono' => $request->input('telefono', $params['telefono'] ?? '77240445'),
-            'correo_electronico' => $request->input('correo_electronico', $params['correo_electronico'] ?? 'heidy.burgoa@economiayfinanzas.gob.bo'),
+            ...PlantillaDocumento::condicionesPago($params),
+            ...User::canalesOficiales(),
             'hoja_ruta' => $request->input('hoja_ruta'),
             'moscas' => $request->input('moscas'),
             'qr_base64' => $qrBase64,
-            'naturaleza_juridica_cliente' => $clienteNaturaleza,
-            'requisitos_filtrados' => $requisitosFiltrados,
-            'todos_requisitos' => $todosRequisitos,
+            'naturaleza_juridica_cliente' => $naturalezaCliente?->nombre,
+            'requisitos_filtrados' => $naturalezaCliente?->requisitosNota(),
             'contenido_estatico' => $estatico,
             ...$estatico,
         ];
@@ -388,18 +369,23 @@ class DocumentoCotizacionController extends Controller
     /**
      * Reglas de validación para la nota de respuesta a cotización.
      */
-    private function reglasValidacionRespuesta(): array
+    private function reglasValidacionRespuesta(?PlantillaDocumento $plantilla): array
     {
+        // La nota de arrendamiento cita las fechas de montaje y desmontaje
+        $citaMontaje = ($plantilla?->contenido_estatico['tipo_estructura'] ?? null) === 'arrendamiento';
+
         return [
             'fecha' => 'required|date',
             'cite' => 'required|string|max:50',
             'plazo' => 'required|string|max:100',
             'destinatario_nombre' => 'required|string',
             'destinatario_cargo_institucion' => 'required|string',
-            'telefono' => 'nullable|string|max:50',
-            'correo_electronico' => 'nullable|email|max:100',
             'hoja_ruta' => 'nullable|string|max:100',
             'moscas' => 'nullable|string|max:100',
+            'fecha_montaje' => ($citaMontaje ? 'required' : 'nullable') . '|date',
+            'fecha_desmontaje' => ($citaMontaje ? 'required' : 'nullable') . '|date',
+            // HTML del lienzo: el PDF del documento es siempre ese HTML impreso por DomPDF
+            'html_canvas' => 'required|string',
         ];
     }
 
@@ -422,32 +408,6 @@ class DocumentoCotizacionController extends Controller
     }
 
     /**
-     * Vista previa en PDF por tipo de documento (stream sin guardar en disco).
-     */
-    public function previewPorTipo(Request $request, $cotizacionId, string $tipo)
-    {
-        $codigoTipo = $this->resolverCodigoTipo($tipo);
-        $config = self::TIPOS_DOCUMENTO[$codigoTipo];
-
-        $request->validate($this->reglasValidacionRespuesta());
-
-        $cotizacion = Cotizacion::with(['evento', 'tarifas.espacio', 'servicios'])->findOrFail($cotizacionId);
-        $data = $this->prepararDatosDocumento($request, $cotizacion, $codigoTipo);
-
-        $pdf = $this->crearInstanciaPdf($config['vista'], $data);
-
-        return $pdf->stream("preview_{$config['prefijo_archivo']}_{$cotizacion->id}.pdf");
-    }
-
-    /**
-     * Alias retrocompatible para preview de Arrendamiento.
-     */
-    public function previewRespuestaArrendamiento(Request $request, $cotizacionId)
-    {
-        return $this->previewPorTipo($request, $cotizacionId, 'RESPUESTA_ARRENDAMIENTO');
-    }
-
-    /**
      * Guarda los datos y el snapshot en base de datos para cualquier tipo de documento
      * SIN almacenar el PDF sin firmar en disco (el PDF sin firmar se genera al vuelo cuando se requiera).
      * Si el documento ya fue firmado y bloqueado, impide cualquier edición.
@@ -458,10 +418,8 @@ class DocumentoCotizacionController extends Controller
         $config = self::TIPOS_DOCUMENTO[$codigoTipo];
 
         $cotizacion = Cotizacion::with(['evento', 'tarifas.espacio', 'servicios'])->findOrFail($cotizacionId);
-        if ((int) $cotizacion->paso >= 2) {
-            return response()->json([
-                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
-            ], 422);
+        if ($bloqueo = $this->bloqueoEdicion($cotizacion)) {
+            return $bloqueo;
         }
 
         $docExistente = CotizacionDocumento::where('cotizacion_id', $cotizacionId)
@@ -480,8 +438,13 @@ class DocumentoCotizacionController extends Controller
             ], 422);
         }
 
-        $request->validate($this->reglasValidacionRespuesta());
         $plantilla = PlantillaDocumento::where('codigo', $codigoTipo)->first();
+        $request->validate($this->reglasValidacionRespuesta($plantilla), [
+            ...self::MENSAJES_VALIDACION,
+            'plazo.required' => 'El tipo de evento no tiene plazo de formalización definido.',
+            'destinatario_nombre.required' => 'La cotización no tiene destinatario: registre el cliente.',
+            'destinatario_cargo_institucion.required' => 'La cotización no tiene el cargo o institución del destinatario.',
+        ]);
         $data = $this->prepararDatosDocumento($request, $cotizacion, $codigoTipo);
 
         $doc = CotizacionDocumento::updateOrCreate(
@@ -495,8 +458,8 @@ class DocumentoCotizacionController extends Controller
                 'cite' => $request->input('cite'),
                 'del' => $request->input('del'),
                 'plazo' => $request->input('plazo'),
-                'telefono' => $request->input('telefono'),
-                'correo_electronico' => $request->input('correo_electronico'),
+                // Se congelan los canales oficiales vigentes al emitir la nota
+                ...User::canalesOficiales(),
                 'hoja_ruta' => $request->input('hoja_ruta'),
                 'moscas' => $request->input('moscas'),
                 'snapshot_datos' => $data,
@@ -521,18 +484,18 @@ class DocumentoCotizacionController extends Controller
         $config = self::TIPOS_DOCUMENTO[$codigoTipo];
 
         $cotizacion = Cotizacion::findOrFail($cotizacionId);
-        if ((int) $cotizacion->paso >= 2) {
-            return response()->json([
-                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
-            ], 422);
+        if ($bloqueo = $this->bloqueoEdicion($cotizacion, $config['editable_en'] ?? Estado::COTIZACION)) {
+            return $bloqueo;
         }
 
         $request->validate([
             'pdf_firmado' => 'required|file|mimes:pdf|max:10240',
         ]);
 
+        // El documento de la etapa actual (un tipo puede repetirse en otra etapa)
         $doc = CotizacionDocumento::where('cotizacion_id', $cotizacionId)
             ->where('codigo_tipo', $codigoTipo)
+            ->where('estado_id', $cotizacion->estado_id)
             ->first();
 
         if (!$doc) {
@@ -557,7 +520,8 @@ class DocumentoCotizacionController extends Controller
         Storage::disk('public')->makeDirectory($dir);
 
         $file = $request->file('pdf_firmado');
-        $citeLimpio = preg_replace('/[^A-Za-z0-9_-]/', '_', $doc->cite ?? 'SN');
+        // Sin CITE (p. ej. el Acta) el archivo se nombra con el código de la cotización
+        $citeLimpio = preg_replace('/[^A-Za-z0-9_-]/', '_', $doc->cite ?: $cotizacion->codigo);
         $fileName = "{$config['prefijo_archivo']}_firmado_{$citeLimpio}_" . time() . ".pdf";
         $filePath = $file->storeAs($dir, $fileName, 'public');
 
@@ -572,19 +536,23 @@ class DocumentoCotizacionController extends Controller
             VerificacionHabilitacion::where('cotizacion_id', $cotizacionId)->update(['bloqueado' => true]);
         }
 
+        // Documentos cuya firma cierra la etapa (el Acta deja el expediente En espera)
+        if (!empty($config['al_firmar'])) {
+            $cotizacion->cambiarEstado($config['al_firmar'], Auth::user(), 'Firmado: ' . ($doc->plantilla?->nombre ?? $codigoTipo));
+
+            return response()->json([
+                'message' => 'Documento firmado adjuntado con éxito. El expediente pasó a ' . Estado::porCodigo($config['al_firmar'])->nombre . '.',
+                'documento' => $doc,
+                'pdf_firmado_url' => Storage::url($filePath),
+                'estado' => $cotizacion->estado,
+            ]);
+        }
+
         return response()->json([
-            'message' => 'Documento firmado adjuntado con éxito. La edición de esta nota ha quedado bloqueada.',
+            'message' => 'Documento firmado adjuntado con éxito. La edición de este documento ha quedado bloqueada.',
             'documento' => $doc,
             'pdf_firmado_url' => Storage::url($filePath),
         ]);
-    }
-
-    /**
-     * Alias retrocompatible para guardar Arrendamiento.
-     */
-    public function guardarRespuestaArrendamiento(Request $request, $cotizacionId)
-    {
-        return $this->guardarPorTipo($request, $cotizacionId, 'RESPUESTA_ARRENDAMIENTO');
     }
 
     /**
@@ -599,7 +567,7 @@ class DocumentoCotizacionController extends Controller
         $codigoTipo = $documento->codigo_tipo;
         $config = self::TIPOS_DOCUMENTO[$codigoTipo] ?? self::TIPOS_DOCUMENTO['RESPUESTA_ARRENDAMIENTO'];
         $data = $documento->snapshot_datos ?? [];
-        $citeLimpio = preg_replace('/[^A-Za-z0-9_-]/', '_', $documento->cite ?? 'SN');
+        $citeLimpio = preg_replace('/[^A-Za-z0-9_-]/', '_', $documento->cite ?: $documento->cotizacion->codigo);
 
         if (!empty($data['html_canvas'])) {
             $pdf = PlantillaDocumentoController::construirPdfDesdeHtml($data['html_canvas'], "{$config['prefijo_archivo']}_{$citeLimpio}");
@@ -668,12 +636,7 @@ class DocumentoCotizacionController extends Controller
             ->values()
             ->implode(', ');
 
-        $criteriosPlantilla = $estatico['criterios_verificacion'] ?? [
-            'Existe disponibilidad de espacios en las fechas requeridas.',
-            'Existen deudas y/o compromisos pendientes con la UCPP a nombre del solicitante o por la denominación del evento que se pretende realizar.',
-            'El evento y/o el solicitante se encuentra inhabilitado para la realización de eventos en el Campo Ferial Chuquiago Marka.',
-            'La naturaleza del evento es compatible con la funcionalidad, imagen y estándares de preservación del Campo Ferial Chuquiago Marka.',
-        ];
+        $criteriosPlantilla = $estatico['criterios_verificacion'] ?? [];
 
         $verifExistente = $cotizacion->verificacionHabilitacion;
         $docExistente = $cotizacion->documentos->firstWhere('codigo_tipo', 'VERIFICACION_HABILITACION');
@@ -714,9 +677,10 @@ class DocumentoCotizacionController extends Controller
                 'nit_ci' => $verifExistente?->nit_ci ?? $nitCiDefault,
                 'telefono_contacto' => $verifExistente?->telefono_contacto ?? $telefonoDefault,
                 'criterios_respuestas' => $criteriosRespuestas,
-                'resultado' => $verifExistente?->resultado ?? null,
+                'resultado' => $verifExistente?->resultado?->codigo,
                 'justificacion' => $verifExistente?->justificacion ?? '',
             ],
+            'opciones_resultado' => ResultadoHabilitacion::activos(),
             'verificacion' => $verifExistente,
             'documento' => $docExistente,
         ]);
@@ -730,10 +694,8 @@ class DocumentoCotizacionController extends Controller
     {
         $cotizacion = Cotizacion::with(['evento', 'clientes', 'tarifas.espacio', 'verificacionHabilitacion'])->findOrFail($cotizacionId);
 
-        if ((int) $cotizacion->paso >= 2) {
-            return response()->json([
-                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
-            ], 422);
+        if ($bloqueo = $this->bloqueoEdicion($cotizacion)) {
+            return $bloqueo;
         }
 
         $docExistente = CotizacionDocumento::where('cotizacion_id', $cotizacionId)
@@ -762,14 +724,23 @@ class DocumentoCotizacionController extends Controller
             'criterios_respuestas.*.numero' => 'required|integer|min:1',
             'criterios_respuestas.*.criterio' => 'required|string',
             'criterios_respuestas.*.respuesta' => 'required|in:si,no',
-            'resultado' => 'required|in:HABILITADO,INHABILITADO,OBSERVADO',
-            'justificacion' => 'required_if:resultado,INHABILITADO,OBSERVADO|nullable|string|max:4000',
-            'html_canvas' => 'nullable|string',
+            'resultado' => 'required|string|exists:resultados_habilitacion,codigo',
+            // Obligatoria cuando el resultado elegido la exige (regla del catálogo resultados_habilitacion)
+            'justificacion' => [
+                Rule::requiredIf(fn () => (bool) ResultadoHabilitacion::where('codigo', $request->input('resultado'))->value('requiere_justificacion')),
+                'nullable', 'string', 'max:4000',
+            ],
+            'html_canvas' => 'required|string',
         ], [
-            'criterios_respuestas.*.respuesta.required' => 'Debe marcar Sí o No en todos los criterios de verificación.',
-            'resultado.required' => 'Debe seleccionar el resultado de la verificación.',
-            'justificacion.required_if' => 'La justificación / observaciones es obligatoria cuando el resultado es INHABILITADO u OBSERVADO.',
+            ...self::MENSAJES_VALIDACION,
+            'criterios_respuestas.required' => 'La plantilla no tiene criterios de verificación.',
+            'criterios_respuestas.*.respuesta.required' => 'Marque Sí o No en este criterio.',
+            'criterios_respuestas.*.respuesta.in' => 'Marque Sí o No en este criterio.',
+            'resultado.required' => 'Seleccione el resultado de la verificación.',
+            'justificacion.required' => 'La justificación es obligatoria con este resultado.',
         ]);
+
+        $resultado = ResultadoHabilitacion::where('codigo', $validated['resultado'])->firstOrFail();
 
         $plantilla = PlantillaDocumento::where('codigo', 'VERIFICACION_HABILITACION')->first();
         $estatico = $plantilla ? ($plantilla->contenido_estatico ?? []) : [];
@@ -821,13 +792,14 @@ class DocumentoCotizacionController extends Controller
             'telefono_contacto' => trim($telefonoBd),
             'tipo_evento' => $cotizacion->evento?->descripcion ?? '',
             'criterios_respuestas' => $validated['criterios_respuestas'],
-            'resultado' => $validated['resultado'],
+            'resultado' => $resultado->codigo,
+            'opciones_resultado' => ResultadoHabilitacion::activos()->map(fn($r) => ['codigo' => $r->codigo, 'texto' => $r->texto_dictamen])->all(),
             'justificacion' => isset($validated['justificacion']) ? trim($validated['justificacion']) : '',
             'plantilla_estatico' => $estatico,
             'html_canvas' => $validated['html_canvas'] ?? null,
         ];
 
-        $result = DB::transaction(function () use ($cotizacion, $plantilla, $validated, $snapshot, $representanteBd, $nitCiBd, $telefonoBd) {
+        $result = DB::transaction(function () use ($cotizacion, $plantilla, $validated, $resultado, $snapshot, $representanteBd, $nitCiBd, $telefonoBd) {
             $doc = CotizacionDocumento::updateOrCreate(
                 [
                     'cotizacion_id' => $cotizacion->id,
@@ -854,13 +826,13 @@ class DocumentoCotizacionController extends Controller
                     'nit_ci' => trim($nitCiBd),
                     'telefono_contacto' => $telefonoBd ?: null,
                     'criterios_respuestas' => $validated['criterios_respuestas'],
-                    'resultado' => $validated['resultado'],
+                    'resultado_id' => $resultado->id,
                     'justificacion' => isset($validated['justificacion']) ? trim($validated['justificacion']) : null,
                     'bloqueado' => false,
                 ]
             );
 
-            return ['verificacion' => $verificacion->load('usuario'), 'documento' => $doc];
+            return ['verificacion' => $verificacion->load(['resultado', 'usuario']), 'documento' => $doc];
         });
 
         return response()->json([
@@ -881,10 +853,7 @@ class DocumentoCotizacionController extends Controller
      */
     private function resolverSujetoJuridico(Cotizacion $cotizacion): array
     {
-        $cotizacion->loadMissing([
-            'clientes.institucion.naturalezaJuridicaCatalogo',
-            'clientes.naturalezaJuridicaCatalogo',
-        ]);
+        $cotizacion->loadMissing('clientes.institucion');
 
         $institucionDirecta = $cotizacion->clientes->firstWhere('tipo_cliente_id', 1);
         $contacto = $cotizacion->clientes->firstWhere('tipo_cliente_id', 2);
@@ -893,36 +862,24 @@ class DocumentoCotizacionController extends Controller
         $institucion = $institucionDirecta ?: $contacto?->institucion;
 
         if ($institucion) {
-            $natObj = $institucion->naturalezaJuridicaCatalogo;
-            if (!$natObj && !empty($institucion->naturaleza_juridica)) {
-                $natObj = NaturalezaJuridica::where('nombre', $institucion->naturaleza_juridica)->first();
-            }
             return [
                 'es_institucion' => true,
                 'solicitante_tipo' => 'INSTITUCION',
                 'solicitante_nombre' => $institucion->nombre,
                 'cliente' => $institucion,
-                'naturaleza' => $natObj,
-                'naturaleza_nombre' => $natObj?->nombre ?: ($institucion->naturaleza_juridica ?? null),
+                'naturaleza' => $institucion->naturalezaJuridica,
             ];
         }
 
         $persona = $contacto ?: $primerCliente;
-        $natObj = $persona?->naturalezaJuridicaCatalogo;
-        if (!$natObj && !empty($persona?->naturaleza_juridica)) {
-            $natObj = NaturalezaJuridica::where('nombre', $persona->naturaleza_juridica)->first();
-        }
-        if (!$natObj) {
-            $natObj = NaturalezaJuridica::where('codigo', 'PERSONA_NATURAL')->first();
-        }
 
         return [
             'es_institucion' => false,
             'solicitante_tipo' => 'PERSONA',
             'solicitante_nombre' => $persona?->nombre ?? 'Solicitante',
             'cliente' => $persona,
-            'naturaleza' => $natObj,
-            'naturaleza_nombre' => $natObj?->nombre ?: ($persona?->naturaleza_juridica ?? 'Persona Natural'),
+            'naturaleza' => $persona?->naturalezaJuridica
+                ?? NaturalezaJuridica::where('codigo', NaturalezaJuridica::PERSONA_NATURAL)->first(),
         ];
     }
     public function documentosLegales($cotizacionId)
@@ -964,11 +921,11 @@ class DocumentoCotizacionController extends Controller
             'solicitante_tipo' => $sujeto['solicitante_tipo'],
             'solicitante_nombre' => $sujeto['solicitante_nombre'],
             'naturaleza_juridica_id' => $naturalezaObj?->id,
-            'naturaleza_juridica' => $sujeto['naturaleza_nombre'] ?? 'General',
+            'naturaleza_juridica' => $naturalezaObj?->nombre ?? 'General',
             'titulo_requisitos' => $naturalezaObj?->titulo_documento ?: 'Documentación Legal Requerida',
             'requisitos' => $requisitosLista,
             'subidos' => $cotizacion->documentosLegales
-                ->filter(fn($d) => (int) $cotizacion->paso >= 2 || (int) $d->user_id === (int) Auth::id())
+                ->filter(fn($d) => $cotizacion->alcanzo(Estado::VERIFICACION_UAF) || (int) $d->user_id === (int) Auth::id())
                 ->map(fn($d) => [
                     'id' => $d->id,
                     'requisito_legal_id' => $d->requisito_legal_id,
@@ -989,10 +946,8 @@ class DocumentoCotizacionController extends Controller
     {
         $cotizacion = Cotizacion::findOrFail($cotizacionId);
 
-        if ((int) $cotizacion->paso >= 2) {
-            return response()->json([
-                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
-            ], 422);
+        if ($bloqueo = $this->bloqueoEdicion($cotizacion)) {
+            return $bloqueo;
         }
 
         $validated = $request->validate([
@@ -1043,10 +998,8 @@ class DocumentoCotizacionController extends Controller
     public function eliminarDocumentoLegal($cotizacionId, $docLegalId)
     {
         $cotizacion = Cotizacion::findOrFail($cotizacionId);
-        if ((int) $cotizacion->paso >= 2) {
-            return response()->json([
-                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
-            ], 422);
+        if ($bloqueo = $this->bloqueoEdicion($cotizacion)) {
+            return $bloqueo;
         }
 
         $doc = DocumentoLegalCotizacion::where('cotizacion_id', $cotizacionId)->findOrFail($docLegalId);
@@ -1073,19 +1026,15 @@ class DocumentoCotizacionController extends Controller
             'evento',
             'tarifas.espacio',
             'servicios',
-            'pagos.banco',
             'clientes.institucion',
         ])->findOrFail($cotizacionId);
 
         $plantilla = PlantillaDocumento::where('codigo', 'EMISION_FACTURA')->first();
-        $params = $plantilla?->parametros_default ?? [];
         $estatico = $plantilla?->contenido_estatico ?? [];
         $sujeto = $this->resolverSujetoJuridico($cotizacion);
 
-        $docExistente = CotizacionDocumento::where('cotizacion_id', $cotizacion->id)
-            ->where('codigo_tipo', 'EMISION_FACTURA')
-            ->latest()
-            ->first();
+        // La nota de la etapa de cobro actual
+        $docExistente = $cotizacion->emisionFacturaDe();
         $snapshot = $docExistente?->snapshot_datos ?? [];
 
         Carbon::setLocale('es');
@@ -1112,25 +1061,25 @@ class DocumentoCotizacionController extends Controller
 
         $depositosDefault = [];
         $montoFacturable = 0;
-        foreach ($cotizacion->pagos as $idx => $pago) {
-            $tipo = strtoupper($pago->tipo_pago ?? 'ANTICIPO');
+        // Solo los depósitos de esta etapa de cobro (los de una etapa anterior ya los remitió su propia nota)
+        foreach ($this->depositosPorFacturar($cotizacion) as $idx => $pago) {
+            $tipoPago = $pago->tipoPago;
             $montoNum = (float) $pago->monto_pagado;
-            $esGarantia = $tipo === 'GARANTIA';
+            $esGarantia = !$tipoPago->cubre_precio;
             if (!$esGarantia) {
                 $montoFacturable += $montoNum;
             }
             $porc = $montoTotal > 0 ? round(($montoNum / $montoTotal) * 100) : 0;
             $conceptoDefault = $esGarantia
-                ? 'PAGO POR GARANTÍA'
+                ? 'PAGO POR ' . mb_strtoupper($tipoPago->nombre)
                 : ($porc >= 99 ? 'PAGO POR 100% DE ARRENDAMIENTO DE ESPACIO' : "PAGO POR {$porc}% DE ARRENDAMIENTO DE ESPACIO");
 
-            $bancoCuenta = $esGarantia
-                ? '10000041433686 – MEFP-UCPP-FONDO ROTATIVO'
-                : '10000041434220 – MEFP-UCPP-RECURSOS PROPIOS';
+            $cuenta = $tipoPago->cuentaBancaria;
+            $bancoCuenta = $cuenta ? trim("{$cuenta->numero} – {$cuenta->titular}", ' –') : '';
 
             $depositosDefault[] = [
                 'numero' => $idx + 1,
-                'tipo_pago' => $tipo,
+                'tipo_pago' => $tipoPago->nombre,
                 'banco_cuenta' => $bancoCuenta,
                 'concepto' => $conceptoDefault,
                 'fecha' => $pago->fecha_deposito ? Carbon::parse($pago->fecha_deposito)->format('d/m/Y') : Carbon::today()->format('d/m/Y'),
@@ -1158,36 +1107,28 @@ class DocumentoCotizacionController extends Controller
         ]];
 
         $eventoNombre = $cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ($cotizacion->evento?->descripcion ?? 'EVENTO'));
-        $usuarioActual = Auth::user();
+        $usuarioActual = Auth::user()->load('cargo');
+
+        // Firmantes congelados en la nota guardada o titulares vigentes de cada cargo
+        $firmantes = $this->firmantesEmisionFactura($docExistente);
 
         return response()->json([
             'bloqueado' => (bool) ($docExistente && ($docExistente->bloqueado || !empty($docExistente->pdf_firmado_path))),
             'documento' => $docExistente,
+            // Textos, logo y marca de agua de la plantilla (lo estático) más los firmantes
             'plantilla' => [
-                'prefijo_cite' => $plantilla?->prefijo_cite ?: 'MEFP/UCPP/UCFCM/NI Nº',
-                'titulo_superior' => $estatico['titulo_superior'] ?? 'UNIDAD DE COORDINACIÓN DE PROGRAMAS Y PROYECTOS',
-                'subtitulo_documento' => $estatico['subtitulo_documento'] ?? 'NOTA INTERNA',
-                'referencia_titulo' => $estatico['referencia_titulo'] ?? 'REMISIÓN DE DEPÓSITO Y SOLICITUD DE EMISIÓN DE FACTURA',
-                'parrafo_intro' => $estatico['parrafo_intro'] ?? '',
-                'parrafo_factura' => $estatico['parrafo_factura'] ?? '',
-                'formula_cierre' => $estatico['formula_cierre'] ?? 'Es cuanto se informa para fines consiguientes.',
-                'destinatario_nombre' => $params['destinatario_nombre'] ?? 'Humberto Nina Apaza',
-                'destinatario_cargo_institucion' => $params['destinatario_cargo_institucion'] ?? 'JEFE DE LA UNIDAD ADMINISTRATIVA FINANCIERA',
-                'via_personas' => $params['via_personas'] ?? [],
-                'remitente_cargo' => $params['remitente_cargo'] ?? 'PROFESIONAL EN COMERCIALIZACIÓN Y VENTAS',
-                'adjuntos' => $params['adjuntos'] ?? 'Adj. Boucher de Deposito Bancario',
-                'copia' => $params['copia'] ?? 'CC: Arch',
-                'logo_url' => $estatico['logo_url'] ?? '/image/plantilla/logo-ucpp-oficial.png',
-                'fondo_agua_url' => $estatico['fondo_agua_url'] ?? '/image/plantilla/fondo-agua.png',
-                'fondo_agua_opacidad' => $estatico['fondo_agua_opacidad'] ?? 25,
-                'mostrar_fondo_agua' => $estatico['mostrar_fondo_agua'] ?? true,
+                ...$estatico,
+                'prefijo_cite' => $plantilla?->prefijo_cite,
+                ...$firmantes,
             ],
             'valores_defecto' => [
                 'fecha' => $docExistente?->fecha ? $docExistente->fecha->format('Y-m-d') : Carbon::today()->format('Y-m-d'),
                 'cite' => $docExistente?->cite ?? '',
-                'hoja_ruta' => $docExistente?->hoja_ruta ?? ($params['hoja_ruta'] ?? ''),
-                'moscas' => $docExistente?->moscas ?? ($params['moscas'] ?? 'HNA/RMRR/JLJC/HABB'),
-                'remitente_nombre' => $snapshot['remitente_nombre'] ?? ($usuarioActual?->name ?? 'Usuario'),
+                'hoja_ruta' => $docExistente?->hoja_ruta ?? '',
+                'moscas' => $docExistente?->moscas ?? User::moscas(
+                    Cargo::titular(Cargo::JEFE_UAF), Cargo::titular(Cargo::JEFE_UNIDAD), Cargo::titular(Cargo::ENCARGADO_COMERCIALIZACION), $usuarioActual
+                ),
+                'remitente_nombre' => $snapshot['remitente_nombre'] ?? $usuarioActual->name,
                 'evento_nombre' => $eventoNombre,
                 'espacios_texto' => $espacios,
                 'fechas_evento_texto' => $fechasEventoTexto,
@@ -1201,21 +1142,39 @@ class DocumentoCotizacionController extends Controller
     }
 
     /**
+     * Firmantes de la Nota de Emisión de Factura: los ya congelados en la nota o los titulares vigentes.
+     */
+    private function firmantesEmisionFactura(?CotizacionDocumento $doc): array
+    {
+        if (!empty($doc?->snapshot_datos['firmantes'])) {
+            return $doc->snapshot_datos['firmantes'];
+        }
+
+        $cargo = fn(?User $u) => $u?->cargo ? mb_strtoupper($u->cargo->nombre) : '';
+        $jefeUaf = Cargo::titular(Cargo::JEFE_UAF);
+        $remitente = Auth::user()->load('cargo');
+
+        return [
+            'destinatario_nombre' => $jefeUaf?->name ?? '',
+            'destinatario_cargo_institucion' => $cargo($jefeUaf),
+            'via_personas' => collect([Cargo::titular(Cargo::JEFE_UNIDAD), Cargo::titular(Cargo::ENCARGADO_COMERCIALIZACION)])
+                ->filter()->map(fn($u) => ['nombre' => $u->name, 'cargo' => $cargo($u)])->values()->all(),
+            'remitente_cargo' => $cargo($remitente),
+        ];
+    }
+
+    /**
      * Guarda / actualiza la Nota Interna de Emisión de Factura antes de su firma.
      */
     public function guardarEmisionFactura(Request $request, $cotizacionId)
     {
         $cotizacion = Cotizacion::findOrFail($cotizacionId);
 
-        if ((int) $cotizacion->paso >= 2) {
-            return response()->json([
-                'message' => 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.',
-            ], 422);
+        if ($bloqueo = $this->bloqueoEdicion($cotizacion, self::TIPOS_DOCUMENTO['EMISION_FACTURA']['editable_en'])) {
+            return $bloqueo;
         }
 
-        $docExistente = CotizacionDocumento::where('cotizacion_id', $cotizacion->id)
-            ->where('codigo_tipo', 'EMISION_FACTURA')
-            ->first();
+        $docExistente = $cotizacion->emisionFacturaDe();
 
         if ($docExistente && $docExistente->usuario_id && (int) $docExistente->usuario_id !== (int) Auth::id()) {
             return response()->json([
@@ -1236,9 +1195,17 @@ class DocumentoCotizacionController extends Controller
             'moscas' => 'nullable|string|max:80',
             'depositos_detalle' => 'required|array|min:1',
             'facturas_detalle' => 'required|array|min:1',
+            'facturas_detalle.*.nombre' => 'required|string|max:255',
+            'facturas_detalle.*.nit' => 'required|string|max:50',
+            'facturas_detalle.*.monto' => 'required|string|max:50',
+            'facturas_detalle.*.concepto' => 'required|string|max:255',
             'contacto_entrega_nombre' => 'required|string|max:200',
             'contacto_entrega_telefono' => 'nullable|string|max:60',
-            'html_canvas' => 'nullable|string',
+            'html_canvas' => 'required|string',
+        ], [
+            ...self::MENSAJES_VALIDACION,
+            'depositos_detalle.required' => 'La cotización no tiene depósitos registrados para remitir.',
+            'facturas_detalle.required' => 'Debe detallar al menos una factura.',
         ]);
 
         $plantilla = PlantillaDocumento::where('codigo', 'EMISION_FACTURA')->first();
@@ -1247,6 +1214,7 @@ class DocumentoCotizacionController extends Controller
             [
                 'cotizacion_id' => $cotizacion->id,
                 'codigo_tipo' => 'EMISION_FACTURA',
+                'estado_id' => $cotizacion->estado_id,
             ],
             [
                 'plantilla_id' => $plantilla?->id,
@@ -1255,7 +1223,8 @@ class DocumentoCotizacionController extends Controller
                 'hoja_ruta' => isset($validated['hoja_ruta']) ? trim($validated['hoja_ruta']) : null,
                 'moscas' => isset($validated['moscas']) ? mb_strtoupper(trim($validated['moscas'])) : null,
                 'snapshot_datos' => [
-                    'remitente_nombre' => Auth::user()?->name ?? 'Usuario',
+                    'remitente_nombre' => Auth::user()->name,
+                    'firmantes' => $this->firmantesEmisionFactura($docExistente),
                     'depositos_detalle' => $validated['depositos_detalle'],
                     'facturas_detalle' => $validated['facturas_detalle'],
                     'contacto_entrega_nombre' => trim($validated['contacto_entrega_nombre']),
@@ -1267,9 +1236,313 @@ class DocumentoCotizacionController extends Controller
             ]
         );
 
+        // Los depósitos de la etapa quedan ligados a la nota que los remite
+        Pago::whereIn('id', $this->depositosPorFacturar($cotizacion)->pluck('id'))->update(['emision_factura_id' => $doc->id]);
+
         return response()->json([
             'message' => 'Nota Interna de Emisión de Factura guardada exitosamente.',
             'documento' => $doc,
         ]);
+    }
+
+    /**
+     * Datos del formulario del Acta de Reunión Operativa: lo fijo de su plantilla, la información general de la
+     * cotización (solo lectura) y los valores guardados o precargados (fechas de la nota, asistentes).
+     */
+    public function formularioActaReunion($cotizacionId)
+    {
+        $cotizacion = Cotizacion::visiblePara(Auth::user())->with([
+            'evento',
+            'clientes.institucion',
+            'tarifas.espacio',
+            'documentos.acta.condiciones',
+            'documentos.acta.asistentes',
+        ])->findOrFail($cotizacionId);
+
+        $plantilla = PlantillaDocumento::where('codigo', 'ACTA_REUNION_OPERATIVA')->first();
+        $estatico = $plantilla?->contenido_estatico ?? [];
+        $doc = $cotizacion->documentos->firstWhere('codigo_tipo', 'ACTA_REUNION_OPERATIVA');
+        $acta = $doc?->acta;
+
+        $fecha = fn($f) => $f ? Carbon::parse($f)->format('d/m/Y') : '';
+        $hora = fn($h) => $h ? substr($h, 0, 5) : '';
+        $rango = fn(string $ini, string $fin) => ($ini && $fin && $ini !== $fin) ? "{$ini} al {$fin}" : $ini;
+
+        $fechaEvento = $rango($fecha($cotizacion->fecha_ini), $fecha($cotizacion->fecha_fin));
+        $nota = $cotizacion->documentos->firstWhere('codigo_tipo', 'RESPUESTA_ARRENDAMIENTO')?->snapshot_datos ?? [];
+        // Fechas que precargan las condiciones (Y-m-d): desde y, si la actividad dura varios días, hasta
+        $ymd = fn($f) => $f ? Carbon::parse($f)->format('Y-m-d') : null;
+        $finEvento = $ymd($cotizacion->fecha_fin);
+        $fechasCondicion = [
+            'montaje' => [$ymd($nota['fecha_montaje'] ?? null), null],
+            'evento' => [$ymd($cotizacion->fecha_ini), $finEvento !== $ymd($cotizacion->fecha_ini) ? $finEvento : null],
+            'desmontaje' => [$ymd($nota['fecha_desmontaje'] ?? null), null],
+        ];
+
+        $sujeto = $this->resolverSujetoJuridico($cotizacion);
+        $contacto = $cotizacion->clientes->firstWhere('tipo_cliente_id', 2) ?: $cotizacion->clientes->first();
+
+        $condiciones = $acta
+            ? $acta->condiciones->map(fn($c) => [
+                'codigo' => $c->codigo,
+                'actividad_nombre' => $c->actividad_nombre,
+                'fecha_desde' => $c->fecha_desde?->format('Y-m-d'),
+                'fecha_hasta' => $c->fecha_hasta?->format('Y-m-d'),
+                'hora_inicio' => $hora($c->hora_inicio),
+                'hora_conclusion' => $hora($c->hora_conclusion),
+            ])->values()
+            : collect($estatico['actividades_condiciones'] ?? [])->map(function ($a) use ($fechasCondicion) {
+                [$desde, $hasta] = $fechasCondicion[self::FECHA_CONDICION_ACTA[$a['codigo'] ?? ''] ?? ''] ?? [null, null];
+                return [
+                    'codigo' => $a['codigo'] ?? null,
+                    'actividad_nombre' => $a['nombre'] ?? '',
+                    'fecha_desde' => $desde,
+                    'fecha_hasta' => $hasta,
+                    'hora_inicio' => '',
+                    'hora_conclusion' => '',
+                ];
+            })->values();
+
+        // Asistentes agregados en el formulario (los precargados se recalculan en el backend)
+        $asistentes = fn(string $tipo) => $acta ? $acta->asistentes->where('tipo', $tipo)->where('precargado', false)->map(fn($a) => [
+            'id' => $a->{self::REGISTRO_ASISTENTE_ACTA[$tipo]},
+            'nombre' => $a->nombre,
+            'cargo_entidad' => $a->cargo_entidad ?? '',
+            'telefono' => $a->telefono ?? '',
+        ])->values() : [];
+
+        return response()->json([
+            'bloqueado' => (bool) ($doc && ($doc->bloqueado || !empty($doc->pdf_firmado_path))),
+            'documento' => $doc?->withoutRelations(),
+            'plantilla' => $estatico,
+            // Datos de la cotización (solo lectura), por el `codigo` de cada fila de información general
+            'info_general' => [
+                'nombre_evento' => $cotizacion->nombre_evento ?: ($cotizacion->descripcion ?? ''),
+                'tipo_evento' => $cotizacion->evento?->descripcion ?? '',
+                'fecha_evento' => $fechaEvento,
+                'lugar_evento' => $cotizacion->tarifas->map(fn($t) => $t->espacio?->nombre)->filter()->unique()->implode(', '),
+                'organizador' => $sujeto['solicitante_nombre'],
+                'contacto_evento' => collect([$contacto?->nombre, $contacto?->telefono, $contacto?->correo])->filter()->implode(' · '),
+            ],
+            'valores_defecto' => [
+                'fecha' => $doc?->fecha ? $doc->fecha->format('Y-m-d') : Carbon::today()->format('Y-m-d'),
+                'hora_inicio' => $hora($acta?->hora_inicio),
+                'hora_fin' => $hora($acta?->hora_fin),
+                'lugar' => $acta?->lugar ?? ($estatico['lugar_default'] ?? ''),
+                'acuerdos_observaciones' => $acta?->acuerdos_observaciones ?? '',
+                'condiciones' => $condiciones,
+                'asistentes_organizador' => $asistentes(ActaAsistente::ORGANIZADOR),
+                'asistentes_cfcm' => $asistentes(ActaAsistente::CFCM),
+            ],
+            // Por grupo de firmas: el precargado (solo lectura) y las personas que se pueden agregar
+            'firmantes' => $this->firmantesActa($cotizacion),
+        ]);
+    }
+
+    /**
+     * Guarda / actualiza el Acta de Reunión Operativa (documento + contenido) antes de su firma.
+     */
+    public function guardarActaReunion(Request $request, $cotizacionId)
+    {
+        $cotizacion = Cotizacion::findOrFail($cotizacionId);
+
+        if ($bloqueo = $this->bloqueoEdicion($cotizacion, Estado::REUNION_OPERATIVA)) {
+            return $bloqueo;
+        }
+
+        $docExistente = CotizacionDocumento::where('cotizacion_id', $cotizacion->id)
+            ->where('codigo_tipo', 'ACTA_REUNION_OPERATIVA')
+            ->first();
+
+        if ($docExistente && $docExistente->usuario_id && (int) $docExistente->usuario_id !== (int) Auth::id()) {
+            return response()->json([
+                'message' => 'Otro usuario registró esta acta. Solo el usuario que la registró puede editarla.',
+            ], 403);
+        }
+
+        if ($docExistente && ($docExistente->bloqueado || !empty($docExistente->pdf_firmado_path))) {
+            return response()->json([
+                'message' => 'El Acta de Reunión Operativa ya cuenta con su versión firmada y se encuentra bloqueada.',
+            ], 422);
+        }
+
+        $firmantes = $this->firmantesActa($cotizacion);
+        $precargados = collect($firmantes)->map(fn($g) => $g['precargado'])->all();
+        $idsElegibles = fn(string $tipo) => collect($firmantes[$tipo]['opciones'])->pluck('id')->all();
+
+        $validated = $request->validate([
+            'fecha' => 'required|date',
+            'hora_inicio' => 'required|date_format:H:i',
+            'hora_fin' => 'nullable|date_format:H:i|after:hora_inicio',
+            'lugar' => 'required|string|max:150',
+            'acuerdos_observaciones' => 'nullable|string',
+            'condiciones' => 'required|array|min:1',
+            'condiciones.*.codigo' => 'nullable|string|max:60',
+            'condiciones.*.actividad_nombre' => 'required|string|max:255',
+            'condiciones.*.fecha_desde' => 'nullable|date',
+            'condiciones.*.fecha_hasta' => 'nullable|date|after_or_equal:condiciones.*.fecha_desde',
+            'condiciones.*.hora_inicio' => 'nullable|date_format:H:i',
+            'condiciones.*.hora_conclusion' => 'nullable|date_format:H:i',
+            // Cada grupo necesita al menos un firmante: el precargado o uno agregado
+            'asistentes_organizador' => [$precargados[ActaAsistente::ORGANIZADOR] ? 'nullable' : 'required', 'array'],
+            // Solo personas de la lista (contactos de la institución / personal activo); sus datos salen de la base
+            'asistentes_organizador.*.id' => ['required', 'integer', 'distinct', Rule::in($idsElegibles(ActaAsistente::ORGANIZADOR))],
+            'asistentes_cfcm' => [$precargados[ActaAsistente::CFCM] ? 'nullable' : 'required', 'array'],
+            'asistentes_cfcm.*.id' => ['required', 'integer', 'distinct', Rule::in($idsElegibles(ActaAsistente::CFCM))],
+            'html_canvas' => 'required|string',
+        ], [
+            ...self::MENSAJES_VALIDACION,
+            'date_format' => 'Ingrese una hora válida (HH:MM).',
+            'after' => 'Debe ser posterior a la hora de inicio.',
+            'after_or_equal' => 'La fecha final no puede ser anterior a la inicial.',
+            'distinct' => 'Esta persona ya está en la lista.',
+            'in' => 'Seleccione una persona de la lista.',
+            'condiciones.required' => 'La plantilla del acta no tiene actividades de condiciones.',
+            'asistentes_organizador.required' => 'Registre al menos un asistente del organizador.',
+            'asistentes_cfcm.required' => 'Registre al menos un asistente del personal.',
+        ]);
+
+        $plantilla = PlantillaDocumento::where('codigo', 'ACTA_REUNION_OPERATIVA')->first();
+
+        return DB::transaction(function () use ($cotizacion, $validated, $plantilla, $firmantes) {
+            $doc = CotizacionDocumento::updateOrCreate(
+                ['cotizacion_id' => $cotizacion->id, 'codigo_tipo' => 'ACTA_REUNION_OPERATIVA'],
+                [
+                    'plantilla_id' => $plantilla?->id,
+                    'fecha' => $validated['fecha'],
+                    'cite' => '',
+                    'snapshot_datos' => ['html_canvas' => $validated['html_canvas']],
+                    'pdf_path' => null,
+                    'usuario_id' => Auth::id(),
+                ]
+            );
+
+            $acta = Acta::updateOrCreate(
+                ['cotizacion_documento_id' => $doc->id],
+                [
+                    'hora_inicio' => $validated['hora_inicio'],
+                    'hora_fin' => $validated['hora_fin'] ?? null,
+                    'lugar' => $validated['lugar'],
+                    'acuerdos_observaciones' => $validated['acuerdos_observaciones'] ?? null,
+                ]
+            );
+
+            $acta->condiciones()->delete();
+            foreach ($validated['condiciones'] as $idx => $cond) {
+                $acta->condiciones()->create([
+                    'codigo' => $cond['codigo'] ?? null,
+                    'orden' => $idx + 1,
+                    'actividad_nombre' => $cond['actividad_nombre'],
+                    'fecha_desde' => $cond['fecha_desde'] ?? null,
+                    'fecha_hasta' => $cond['fecha_hasta'] ?? null,
+                    'hora_inicio' => $cond['hora_inicio'] ?? null,
+                    'hora_conclusion' => $cond['hora_conclusion'] ?? null,
+                ]);
+            }
+
+            $acta->asistentes()->delete();
+            foreach ([ActaAsistente::ORGANIZADOR => 'asistentes_organizador', ActaAsistente::CFCM => 'asistentes_cfcm'] as $tipo => $clave) {
+                $opciones = collect($firmantes[$tipo]['opciones'])->keyBy('id');
+                $filas = collect($validated[$clave] ?? [])->map(fn($a) => [...$opciones[$a['id']], 'precargado' => false]);
+                if ($firmantes[$tipo]['precargado']) {
+                    $filas->prepend([...$firmantes[$tipo]['precargado'], 'precargado' => true]);
+                }
+                foreach ($filas->values() as $idx => $asistente) {
+                    $acta->asistentes()->create([
+                        'tipo' => $tipo,
+                        'precargado' => $asistente['precargado'],
+                        self::REGISTRO_ASISTENTE_ACTA[$tipo] => $asistente['id'],
+                        'orden' => $idx + 1,
+                        'nombre' => $asistente['nombre'],
+                        'cargo_entidad' => ($asistente['cargo_entidad'] ?? '') ?: null,
+                        'telefono' => ($asistente['telefono'] ?? '') ?: null,
+                    ]);
+                }
+            }
+
+            return response()->json([
+                'message' => self::TIPOS_DOCUMENTO['ACTA_REUNION_OPERATIVA']['mensaje_exito'],
+                'documento' => $doc,
+            ]);
+        });
+    }
+
+    /**
+     * Firmantes del acta por grupo, resueltos desde la base (nunca desde el formulario):
+     *  - `precargado`: primera fila, solo lectura. Contacto del cliente (organizador) y usuario que registra el acta (personal).
+     *  - `opciones`: personas que se pueden agregar. Contactos de la institución del expediente y personal activo del sistema.
+     * Cada persona: id (cliente o usuario), nombre, cargo_entidad y teléfono.
+     *
+     * @return array{ORGANIZADOR: array{precargado: ?array, opciones: array}, CFCM: array{precargado: array, opciones: array}}
+     */
+    private function firmantesActa(Cotizacion $cotizacion): array
+    {
+        $cotizacion->loadMissing('clientes.institucion');
+        $sujeto = $this->resolverSujetoJuridico($cotizacion);
+        $entidad = $sujeto['es_institucion'] ? $sujeto['solicitante_nombre'] : '';
+        $contacto = $cotizacion->clientes->firstWhere('tipo_cliente_id', 2) ?: $cotizacion->clientes->first();
+        $autor = Auth::user();
+
+        $deCliente = fn(Cliente $c) => ['id' => $c->id, 'nombre' => $c->nombre, 'cargo_entidad' => $entidad, 'telefono' => $c->telefono ?? ''];
+        $deUsuario = fn(User $u) => ['id' => $u->id, 'nombre' => $u->name, 'cargo_entidad' => $u->cargo?->nombre ?? '', 'telefono' => $u->telefono ?? ''];
+
+        $contactos = $sujeto['es_institucion'] ? $sujeto['cliente']->contactos()->orderBy('nombre')->get() : collect();
+        $personal = User::with('cargo')->where('activo', true)->orderBy('name')->get();
+
+        return [
+            ActaAsistente::ORGANIZADOR => [
+                'precargado' => $contacto?->nombre ? $deCliente($contacto) : null,
+                'opciones' => $contactos->reject(fn($c) => $c->id === $contacto?->id)->map($deCliente)->values()->all(),
+            ],
+            ActaAsistente::CFCM => [
+                'precargado' => $deUsuario($autor->loadMissing('cargo')),
+                'opciones' => $personal->reject(fn($u) => $u->id === $autor->id)->map($deUsuario)->values()->all(),
+            ],
+        ];
+    }
+
+    /**
+     * Cada documento se registra, modifica y firma solo en el estado al que pertenece (por defecto Cotización),
+     * y únicamente por el ejecutivo propietario del expediente.
+     * Ningún rol (incluido Administrador) puede alterar archivos de un expediente ajeno.
+     */
+    /**
+     * Depósitos que remite la nota de factura de la etapa actual: los registrados en esta etapa, sin rechazar,
+     * aún sin nota o ya ligados a la de esta etapa (al editarla antes de firmar).
+     */
+    private function depositosPorFacturar(Cotizacion $cotizacion): \Illuminate\Support\Collection
+    {
+        $nota = $cotizacion->emisionFacturaDe();
+
+        return Pago::with(['tipoPago.cuentaBancaria', 'banco'])
+            ->where('cotizacion_id', $cotizacion->id)
+            ->where('etapa_id', $cotizacion->estado_id)
+            ->where('estado_id', '!=', EstadoPago::id(EstadoPago::RECHAZADO))
+            ->where(fn($q) => $q->whereNull('emision_factura_id')->when($nota, fn($q) => $q->orWhere('emision_factura_id', $nota->id)))
+            ->orderBy('id')
+            ->get();
+    }
+
+    private function bloqueoEdicion(Cotizacion $cotizacion, string|array $estadoEditable = Estado::COTIZACION): ?JsonResponse
+    {
+        if (!Cotizacion::visiblePara(Auth::user())->whereKey($cotizacion->id)->exists()) {
+            abort(403, 'No tiene acceso a esta cotización.');
+        }
+
+        $etapas = (array) $estadoEditable;
+        if (!$cotizacion->estaEnAlguno($etapas)) {
+            return response()->json([
+                'message' => 'Este documento solo puede registrarse o modificarse en la etapa '
+                    . collect($etapas)->map(fn($e) => Estado::porCodigo($e)->nombre)->join(', ', ' o ') . '.',
+            ], 422);
+        }
+
+        if (!$cotizacion->esPropietario(Auth::user())) {
+            return response()->json([
+                'message' => 'Solo el ejecutivo que creó la cotización puede registrar o modificar sus documentos.',
+            ], 403);
+        }
+
+        return null;
     }
 }

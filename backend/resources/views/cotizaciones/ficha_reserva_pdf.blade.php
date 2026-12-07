@@ -258,7 +258,7 @@
         </tr>
         <tr>
             <td class="label">Ejecutivo Asignado:</td>
-            <td class="value" colspan="3">{{ $datos['ejecutivo_comercial'] ?? 'Patricia Castillo Santander' }}</td>
+            <td class="value" colspan="3">{{ $datos['ejecutivo_comercial'] }}</td>
         </tr>
     </table>
 
@@ -320,14 +320,14 @@
             <td>
                 <div style="height: 40px;"></div>
                 <div class="sign-line"></div>
-                <div class="sign-name">{{ $datos['ejecutivo_comercial'] ?? 'Patricia Castillo Santander' }}</div>
-                <div class="sign-cargo">Ejecutivo Comercial - UCFCM</div>
+                <div class="sign-name">{{ $datos['ejecutivo_comercial'] }}</div>
+                <div class="sign-cargo">{{ $datos['ejecutivo_cargo'] }}</div>
             </td>
             <td>
                 <div style="height: 40px;"></div>
                 <div class="sign-line"></div>
-                <div class="sign-name">{{ $datos['jefe_ucfchm'] ?? 'Sergio N. Rivera Céspedes' }}</div>
-                <div class="sign-cargo">Jefe de Unidad - UCFCM / UCPP</div>
+                <div class="sign-name">{{ $datos['jefe_nombre'] }}</div>
+                <div class="sign-cargo">{{ $datos['jefe_cargo'] }}</div>
             </td>
         </tr>
     </table>

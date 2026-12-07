@@ -1,6 +1,6 @@
 <template>
     <div
-        v-if="cotizacion?.paso >= 3 || (cotizacion?.paso === 2 && puedeGestionarUaf)"
+        v-if="devuelto || (enRevision && puedeGestionarUaf)"
         class="mb-6 p-4 sm:p-5 rounded-xl bg-amber-50/40 dark:bg-amber-950/15 border border-amber-200 dark:border-amber-800/50 space-y-4"
     >
         <!-- CABECERA DIFERENCIADA UAF -->
@@ -12,17 +12,17 @@
                 <div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <h3 class="text-sm font-bold text-surface-900 dark:text-surface-0 m-0">
-                            Documentos Financieros UAF (C31 y Factura)
+                            Documentos Financieros UAF · {{ estadosStore.porCodigo[etapa]?.nombre }}
                         </h3>
                         <Tag
-                            v-if="cotizacion.paso >= 3"
+                            v-if="devuelto"
                             value="Devuelto a Comercial"
                             severity="info"
                             icon="pi pi-check-circle"
                             class="text-[11px] font-bold"
                         />
                         <Tag
-                            v-else-if="tieneAmbosDocs"
+                            v-else-if="obligatoriosCompletos"
                             value="Listo para devolver a Comercial"
                             severity="success"
                             class="text-[11px] font-bold"
@@ -35,12 +35,12 @@
                         />
                     </div>
                     <p class="text-xs text-surface-600 dark:text-surface-400 m-0 mt-0.5">
-                        Sección exclusiva de Tesorería / UAF para adjuntar por separado el comprobante C31 y la Factura emitida.
+                        Sección exclusiva de Tesorería / UAF para adjuntar por separado: {{ tiposDocumento.map((t) => t.nombre).join(', ') }}.
                     </p>
                 </div>
             </div>
 
-            <div v-if="cotizacion.paso === 2 && puedeGestionarUaf" v-tooltip.bottom="tooltipDevolver" class="shrink-0">
+            <div v-if="enRevision && puedeGestionarUaf" v-tooltip.bottom="tooltipDevolver" class="shrink-0">
                 <Button
                     label="Devolver a Comercial"
                     icon="pi pi-reply"
@@ -145,7 +145,7 @@
                             <i class="pi pi-download text-xs"></i>
                         </a>
                         <Button
-                            v-if="cotizacion.paso === 2 && puedeGestionarUaf && esPropietarioDoc(item.doc)"
+                            v-if="enRevision && puedeGestionarUaf && esPropietarioDoc(item.doc)"
                             label="Cambiar"
                             icon="pi pi-refresh"
                             severity="warning"
@@ -157,7 +157,7 @@
                     </template>
                     <template v-else>
                         <Button
-                            v-if="cotizacion.paso === 2 && puedeGestionarUaf"
+                            v-if="enRevision && puedeGestionarUaf"
                             :label="`Subir ${item.corto} (PDF)`"
                             icon="pi pi-upload"
                             severity="primary"
@@ -184,11 +184,14 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { useToast } from 'primevue/usetoast';
 import { useAuthStore } from '@/stores/auth';
+import { enEstado, alcanzoEstado, idEstado, pagosDeEtapa, REVISIONES_UAF, ESTADO_PAGO, pagoEn } from '@/utils/cotizacionProcesos';
+import { useEstadosStore } from '@/stores/estados';
 import documentoUafServices from '@/services/documentoUaf.services';
-import Swal from 'sweetalert2/dist/sweetalert2.esm.all.js';
+import tipoDocumentoUafServices from '@/services/tipoDocumentoUaf.services';
+import { useConfirmar } from '@/composables/useConfirmar';
 
 const getStorageUrl = (path) => {
     if (!path) return '';
@@ -202,16 +205,27 @@ const getStorageUrl = (path) => {
     return `${baseUrl}/storage/${path.replace(/^\/+/, '')}`;
 };
 
+// Una sección por revisión de UAF (Verificación UAF, Liquidación): cada una con sus bouchers y su propio C31 y Factura
 const props = defineProps({
     cotizacion: {
         type: Object,
+        required: true
+    },
+    etapa: {
+        type: String,
         required: true
     }
 });
 
 const emit = defineEmits(['updated', 'ver-pdf']);
 const toast = useToast();
+const confirmar = useConfirmar();
 const authStore = useAuthStore();
+const estadosStore = useEstadosStore();
+
+const revision = computed(() => REVISIONES_UAF[props.etapa]);
+const enRevision = computed(() => enEstado(props.cotizacion, props.etapa));
+const devuelto = computed(() => alcanzoEstado(props.cotizacion, revision.value.devuelveA));
 
 const fileInputRef = ref(null);
 const tipoObjetivo = ref(null);
@@ -219,59 +233,53 @@ const subiendoTipo = ref(null);
 const devolviendo = ref(false);
 
 const puedeGestionarUaf = computed(() => {
-    return authStore.can(['uaf.subir_c21_factura', 'uaf.ver_con_boucher', 'admin']) ||
-        authStore.user?.roles?.some(r => r.name === 'Tecnico UAF' || r.name === 'Administrador') ||
-        authStore.user?.es_admin;
+    return !authStore.isJefe && authStore.can('uaf.subir_c21_factura');
 });
 
 const esPropietarioDoc = (doc) => {
-    if (!doc || !doc.user_id) return true;
+    if (!doc?.user_id) return false;
     return Number(doc.user_id) === Number(authStore.user?.id);
 };
 
-const docC31 = computed(() => {
-    return (props.cotizacion?.documentos_uaf || []).find(d => d.tipo_documento === 'C31') || null;
+// Tipos de documento desde el catálogo `tipos_documento_uaf` (cuáles son obligatorios es dato del catálogo)
+const tiposDocumento = ref([]);
+onMounted(async () => {
+    try {
+        tiposDocumento.value = (await tipoDocumentoUafServices.listar()).data || [];
+    } catch (e) {
+        console.error('Error al cargar tipos de documento UAF', e);
+    }
 });
 
-const docFactura = computed(() => {
-    return (props.cotizacion?.documentos_uaf || []).find(d => d.tipo_documento === 'FACTURA') || null;
-});
+const tarjetasUaf = computed(() =>
+    tiposDocumento.value.map((t) => ({
+        tipo: t.codigo,
+        corto: t.nombre_corto,
+        titulo: t.nombre,
+        subtitulo: t.descripcion,
+        obligatorio: t.obligatorio,
+        doc: (props.cotizacion?.documentos_uaf || []).find((d) => d.tipo_documento?.codigo === t.codigo && Number(d.estado_id) === Number(idEstado(props.etapa))) || null
+    }))
+);
 
-const tieneAmbosDocs = computed(() => Boolean(docC31.value && docFactura.value));
+const obligatoriosFaltantes = computed(() => tarjetasUaf.value.filter((t) => t.obligatorio && !t.doc));
+const obligatoriosCompletos = computed(() => tiposDocumento.value.length > 0 && obligatoriosFaltantes.value.length === 0);
 
+// Los bouchers de la etapa de cobro que revisa; los rechazados son historial: solo bloquean los que UAF aún no revisó
 const bouchersValidados = computed(() => {
-    const pagos = props.cotizacion?.pagos || [];
-    return pagos.length > 0 && pagos.every(p => p.estado === 'verificado');
+    const pagos = pagosDeEtapa(props.cotizacion, revision.value.revisa);
+    return pagos.length > 0 && !pagos.some((p) => pagoEn(p, ESTADO_PAGO.PENDIENTE));
 });
 
 const puedeDevolverAComercial = computed(() => {
-    return props.cotizacion?.paso === 2 && tieneAmbosDocs.value && bouchersValidados.value;
+    return enRevision.value && obligatoriosCompletos.value && bouchersValidados.value;
 });
 
 const tooltipDevolver = computed(() => {
     if (!bouchersValidados.value) return 'Primero valide todos los bouchers registrados en UAF.';
-    if (!docC31.value && !docFactura.value) return 'Debe subir los archivos C31 y Factura en PDF.';
-    if (!docC31.value) return 'Falta subir el comprobante C31 en PDF.';
-    if (!docFactura.value) return 'Falta subir la Factura en PDF.';
-    return 'Todo listo: Devolver expediente a Comercial (Paso 3)';
+    if (obligatoriosFaltantes.value.length) return `Falta subir en PDF: ${obligatoriosFaltantes.value.map((t) => t.titulo).join(', ')}.`;
+    return `Todo listo: devolver el expediente a Comercial (${estadosStore.porCodigo[revision.value.devuelveA]?.nombre})`;
 });
-
-const tarjetasUaf = computed(() => [
-    {
-        tipo: 'C31',
-        corto: 'C31',
-        titulo: 'Comprobante C31 (UAF)',
-        subtitulo: 'Registro presupuestario / contable UAF',
-        doc: docC31.value
-    },
-    {
-        tipo: 'FACTURA',
-        corto: 'Factura',
-        titulo: 'Factura Emitida (UAF)',
-        subtitulo: 'Factura fiscal emitida por Tesorería',
-        doc: docFactura.value
-    }
-]);
 
 const triggerUpload = (tipo) => {
     tipoObjetivo.value = tipo;
@@ -291,23 +299,18 @@ const onFileSelected = async (event) => {
         return;
     }
 
-    const docExistente = tipo === 'C31' ? docC31.value : docFactura.value;
+    const tarjeta = tarjetasUaf.value.find((t) => t.tipo === tipo);
+    const docExistente = tarjeta?.doc;
     if (docExistente) {
-        const nombreTipo = tipo === 'C31' ? 'Comprobante C31' : 'Factura Emitida';
-        const confirmacion = await Swal.fire({
-            title: `¿Reemplazar ${nombreTipo}?`,
-            html: `<p class="text-sm text-slate-600 mb-2">Ya existe un archivo cargado: <b>${docExistente.nombre_archivo_original || 'documento actual'}</b>.</p><p class="text-sm text-slate-700">¿Está seguro de reemplazarlo por <b>${file.name}</b>?</p>`,
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d97706',
-            cancelButtonColor: '#64748b',
-            confirmButtonText: 'Sí, reemplazar PDF',
-            cancelButtonText: 'Cancelar',
-            reverseButtons: true
+        const confirmado = await confirmar({
+            titulo: `¿Reemplazar ${tarjeta.titulo}?`,
+            mensaje: `Ya existe un archivo cargado: ${docExistente.nombre_archivo_original || 'documento actual'}.`,
+            detalle: `Se reemplazará por ${file.name}.`,
+            aceptar: 'Sí, reemplazar PDF',
+            severity: 'warn',
+            icono: 'pi pi-exclamation-triangle'
         });
-        if (!confirmacion.isConfirmed) {
-            return;
-        }
+        if (!confirmado) return;
     }
 
     const fd = new FormData();
@@ -339,18 +342,15 @@ const onFileSelected = async (event) => {
 const devolverAComercial = async () => {
     if (!props.cotizacion?.id || !puedeDevolverAComercial.value) return;
 
-    const confirmacion = await Swal.fire({
-        title: '¿Devolver expediente a Comercial?',
-        html: '<p class="text-sm text-slate-600 mb-2">Se enviará la cotización al <b>Área Comercial (Paso 3)</b> con el <b>C31</b> y la <b>Factura</b> adjuntos.</p><p class="text-sm text-slate-700">Una vez devuelto, los documentos UAF quedarán visibles para Comercial y ya no podrán modificarse.</p>',
-        icon: 'question',
-        showCancelButton: true,
-        confirmButtonColor: '#059669',
-        cancelButtonColor: '#64748b',
-        confirmButtonText: 'Sí, devolver a Comercial',
-        cancelButtonText: 'Cancelar',
-        reverseButtons: true
+    const confirmado = await confirmar({
+        titulo: '¿Devolver expediente a Comercial?',
+        mensaje: 'Se enviará la cotización al Área Comercial con los documentos UAF adjuntos.',
+        detalle: 'Una vez devuelto, los documentos UAF quedarán visibles para Comercial y ya no podrán modificarse.',
+        aceptar: 'Sí, devolver a Comercial',
+        severity: 'success',
+        icono: 'pi pi-send'
     });
-    if (!confirmacion.isConfirmed) return;
+    if (!confirmado) return;
 
     try {
         devolviendo.value = true;

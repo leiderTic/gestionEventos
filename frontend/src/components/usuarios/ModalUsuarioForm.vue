@@ -1,6 +1,8 @@
 <script setup>
 import { ref, watch, computed } from 'vue';
 import usuarioServices from '@/services/usuario.services';
+import areaServices from '@/services/area.services';
+import cargoServices from '@/services/cargo.services';
 import { useToast } from 'primevue/usetoast';
 
 const props = defineProps({
@@ -30,8 +32,35 @@ const form = ref({
     email: '',
     password: '',
     activo: true,
+    area_id: null,
+    cargo_id: null,
+    telefono: '',
+    contacto_oficial: false,
     roles: []
 });
+
+const areas = ref([]);
+const cargos = ref([]);
+
+async function cargarCargos() {
+    if (cargos.value.length) return;
+    try {
+        const { data } = await cargoServices.listar();
+        cargos.value = data || [];
+    } catch (e) {
+        console.error('No se pudo cargar el catálogo de cargos:', e);
+    }
+}
+
+async function cargarAreas() {
+    if (areas.value.length) return;
+    try {
+        const { data } = await areaServices.listar();
+        areas.value = data || [];
+    } catch (e) {
+        console.error('No se pudo cargar el catálogo de áreas:', e);
+    }
+}
 
 const catalogoRoles = [
     {
@@ -48,7 +77,7 @@ const catalogoRoles = [
     },
     {
         name: 'Tecnico UAF',
-        desc: 'Verificación de depósitos, C21 y facturación'
+        desc: 'Verificación de depósitos, C31 y Factura'
     },
     {
         name: 'Tecnico Legal',
@@ -67,6 +96,10 @@ function inicializar() {
             email: props.usuario.email || '',
             password: '',
             activo: Boolean(props.usuario.activo),
+            area_id: props.usuario.area_id ?? null,
+            cargo_id: props.usuario.cargo_id ?? null,
+            telefono: props.usuario.telefono || '',
+            contacto_oficial: Boolean(props.usuario.contacto_oficial),
             roles: [...(props.usuario.roles || [])]
         };
     } else {
@@ -78,6 +111,10 @@ function inicializar() {
             email: '',
             password: '',
             activo: true,
+            area_id: null,
+            cargo_id: null,
+            telefono: '',
+            contacto_oficial: false,
             roles: ['Tecnico Comercial']
         };
     }
@@ -87,6 +124,8 @@ watch(
     () => props.visible,
     (val) => {
         if (val) {
+            cargarAreas();
+            cargarCargos();
             inicializar();
         }
     }
@@ -122,7 +161,8 @@ function cerrar() {
 
 async function guardar() {
     errors.value = {};
-    if (form.value.roles.length === 0) {
+    // Los firmantes sin acceso (inactivos) pueden no tener rol
+    if (form.value.activo && form.value.roles.length === 0) {
         errors.value.roles = ['Seleccione al menos un rol para el usuario.'];
         return;
     }
@@ -231,7 +271,7 @@ async function guardar() {
             </div>
 
             <!-- Contraseña -->
-            <div class="md:col-span-12">
+            <div class="md:col-span-6">
                 <label class="block text-sm font-medium text-surface-700 dark:text-surface-200 mb-1">
                     {{ esEdicion ? 'Nueva contraseña (opcional)' : 'Contraseña *' }}
                 </label>
@@ -247,10 +287,60 @@ async function guardar() {
                 <small v-if="errors.password" class="text-red-500 text-xs">{{ errors.password[0] }}</small>
             </div>
 
+            <!-- Área institucional -->
+            <div class="md:col-span-6">
+                <label class="block text-sm font-medium text-surface-700 dark:text-surface-200 mb-1">Área</label>
+                <Select
+                    v-model="form.area_id"
+                    :options="areas"
+                    optionLabel="nombre"
+                    optionValue="id"
+                    placeholder="Sin área asignada"
+                    showClear
+                    fluid
+                    :invalid="!!errors.area_id"
+                />
+                <small v-if="errors.area_id" class="text-red-500 text-xs">{{ errors.area_id[0] }}</small>
+            </div>
+
+            <!-- Cargo institucional (firmas de notas y fichas) -->
+            <div class="md:col-span-6">
+                <label class="block text-sm font-medium text-surface-700 dark:text-surface-200 mb-1">Cargo</label>
+                <Select
+                    v-model="form.cargo_id"
+                    :options="cargos"
+                    optionLabel="nombre"
+                    optionValue="id"
+                    placeholder="Sin cargo asignado"
+                    showClear
+                    fluid
+                    :invalid="!!errors.cargo_id"
+                />
+                <small v-if="errors.cargo_id" class="text-red-500 text-xs">{{ errors.cargo_id[0] }}</small>
+            </div>
+
+            <!-- Teléfono (canal oficial de las notas si el usuario es el contacto oficial) -->
+            <div class="md:col-span-6">
+                <label class="block text-sm font-medium text-surface-700 dark:text-surface-200 mb-1">Teléfono</label>
+                <InputText v-model.trim="form.telefono" placeholder="Ej: 70000000" class="w-full" :invalid="!!errors.telefono" />
+                <small v-if="errors.telefono" class="text-red-500 text-xs">{{ errors.telefono[0] }}</small>
+            </div>
+
+            <!-- Contacto oficial: su teléfono y correo son los canales oficiales que citan todas las notas -->
+            <div class="md:col-span-12 flex items-start gap-3 p-3 rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/60">
+                <ToggleSwitch v-model="form.contacto_oficial" inputId="contacto_oficial_switch" />
+                <label for="contacto_oficial_switch" class="cursor-pointer">
+                    <span class="block text-sm font-medium text-surface-800 dark:text-surface-100">Contacto oficial de las notas e informes</span>
+                    <span class="block text-sm text-surface-600 dark:text-surface-400">
+                        Su teléfono y correo se citan como canales oficiales de coordinación en todas las notas. Solo puede haber uno: al marcarlo se desmarca el anterior.
+                    </span>
+                </label>
+            </div>
+
             <!-- Roles -->
             <div class="md:col-span-12 pt-2 border-t border-surface-200 dark:border-surface-700">
                 <label class="block text-sm font-medium text-surface-700 dark:text-surface-200 mb-2">
-                    Roles asignados *
+                    Roles asignados <span v-if="form.activo">*</span>
                 </label>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

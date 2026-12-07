@@ -81,8 +81,9 @@
                             class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-tight mb-1.5">
                             Fecha de la Nota <span class="text-red-500">*</span>
                         </label>
-                        <DatePicker v-model="form.fecha" dateFormat="yy-mm-dd" showIcon fluid
+                        <DatePicker v-model="form.fecha" dateFormat="yy-mm-dd" showIcon fluid :invalid="!!errores.fecha"
                             placeholder="aaaa-mm-dd" @input="onDateTyping('fecha', $event)" />
+                        <small v-if="errores.fecha" data-error-campo="fecha" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores.fecha }}</small>
                         <p class="text-[11px] text-muted-color mt-1">Fecha con la que se emitirá la nota oficial.</p>
                     </div>
 
@@ -93,7 +94,8 @@
                             CITE / Número de Nota <span class="text-red-500">*</span>
                         </label>
                         <div
-                            class="flex items-stretch rounded-lg overflow-hidden border border-surface-300 dark:border-surface-600 focus-within:ring-1 focus-within:ring-primary focus-within:border-primary">
+                            :class="['flex items-stretch rounded-lg overflow-hidden border focus-within:ring-1 focus-within:ring-primary focus-within:border-primary',
+                                errores.cite ? 'border-red-500 dark:border-red-400' : 'border-surface-300 dark:border-surface-600']">
                             <span
                                 class="bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 px-3 flex items-center text-xs font-semibold select-none border-r border-surface-300 dark:border-surface-600">
                                 {{ form.prefijo_cite || 'MEFP/UCPP/ UCFCM/NE N°' }}
@@ -105,11 +107,12 @@
                                 /{{ form.anio }}
                             </span>
                         </div>
+                        <small v-if="errores.cite" data-error-campo="cite" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores.cite }}</small>
                         <p class="text-[11px] text-muted-color mt-1">Número correlativo asignado a esta nota.</p>
                     </div>
 
-                    <!-- Del (Fecha solicitud del cliente) -->
-                    <div>
+                    <!-- Del (Fecha solicitud del cliente): la nota de Servicios no la cita -->
+                    <div v-if="!esServiciosAdicionales">
                         <label
                             class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-tight mb-1.5">
                             En atención a solicitud de fecha (Del)
@@ -120,25 +123,19 @@
                             cliente.</p>
                     </div>
 
-                    <!-- Teléfono -->
-                    <div>
-                        <label
-                            class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-tight mb-1.5">
-                            Teléfono de Contacto
-                        </label>
-                        <InputText v-model.trim="form.telefono" fluid placeholder="77240445" />
-                        <p class="text-[11px] text-muted-color mt-1">Número de coordinación de la UCFCM.</p>
-                    </div>
-
-                    <!-- Correo electrónico -->
-                    <div>
-                        <label
-                            class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-tight mb-1.5">
-                            Correo Electrónico
-                        </label>
-                        <InputText v-model.trim="form.correo_electronico" fluid
-                            placeholder="correo@economiayfinanzas.gob.bo" />
-                        <p class="text-[11px] text-muted-color mt-1">Correo institucional de referencia.</p>
+                    <!-- Canales oficiales: iguales en toda nota (usuario marcado como contacto oficial), no editables aquí -->
+                    <div class="md:col-span-2 p-3 rounded-lg bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-700">
+                        <span class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-tight mb-1.5">
+                            Canales oficiales de coordinación
+                        </span>
+                        <div v-if="valoresDefecto.telefono || valoresDefecto.correo_electronico" class="flex flex-wrap gap-x-5 gap-y-1 text-sm text-surface-800 dark:text-surface-100">
+                            <span v-if="valoresDefecto.telefono"><i class="pi pi-phone text-primary mr-1.5"></i>{{ valoresDefecto.telefono }}</span>
+                            <span v-if="valoresDefecto.correo_electronico"><i class="pi pi-envelope text-primary mr-1.5"></i>{{ valoresDefecto.correo_electronico }}</span>
+                        </div>
+                        <p v-else class="m-0 text-sm font-semibold text-amber-700 dark:text-amber-300">
+                            No hay un usuario marcado como contacto oficial (se marca en Usuarios).
+                        </p>
+                        <p class="text-xs text-muted-color mt-1 mb-0">Son los mismos en todas las notas: los del usuario marcado como contacto oficial (se cambia en Usuarios).</p>
                     </div>
 
                     <!-- Hoja de Ruta -->
@@ -157,7 +154,7 @@
                             class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-tight mb-1.5">
                             Moscas / Iniciales
                         </label>
-                        <InputText v-model.trim="form.moscas" fluid placeholder="RMRR/JLJC/HABB" />
+                        <InputText v-model.trim="form.moscas" fluid placeholder="Iniciales de los firmantes" />
                         <p class="text-[11px] text-muted-color mt-1">Iniciales del personal que elaboró y revisó la
                             nota.</p>
                     </div>
@@ -237,18 +234,20 @@
                         <div>
                             <label
                                 class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-tight mb-1">
-                                Fecha de Montaje (1 día antes)
+                                Fecha de Montaje (1 día antes) <span class="text-red-500">*</span>
                             </label>
-                            <DatePicker v-model="form.fecha_montaje" dateFormat="yy-mm-dd" showIcon fluid
+                            <DatePicker v-model="form.fecha_montaje" dateFormat="yy-mm-dd" showIcon fluid :invalid="!!errores.fecha_montaje"
                                 placeholder="aaaa-mm-dd" @input="onDateTyping('fecha_montaje', $event)" />
+                            <small v-if="errores.fecha_montaje" data-error-campo="fecha_montaje" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores.fecha_montaje }}</small>
                         </div>
                         <div>
                             <label
                                 class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-tight mb-1">
-                                Fecha de Desmontaje (1 día después)
+                                Fecha de Desmontaje (1 día después) <span class="text-red-500">*</span>
                             </label>
-                            <DatePicker v-model="form.fecha_desmontaje" dateFormat="yy-mm-dd" showIcon fluid
+                            <DatePicker v-model="form.fecha_desmontaje" dateFormat="yy-mm-dd" showIcon fluid :invalid="!!errores.fecha_desmontaje"
                                 placeholder="aaaa-mm-dd" @input="onDateTyping('fecha_desmontaje', $event)" />
+                            <small v-if="errores.fecha_desmontaje" data-error-campo="fecha_desmontaje" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores.fecha_desmontaje }}</small>
                         </div>
                     </div>
                 </div>
@@ -259,14 +258,8 @@
             <div class="lg:col-span-7 xl:col-span-7 max-h-[76vh] overflow-y-auto p-2 sm:p-4 rounded-2xl bg-surface-100/80 dark:bg-surface-950/80 border border-surface-200 dark:border-surface-800 shadow-inner flex flex-col">
                 <DocumentoHojaCanvas
                     ref="canvasModalRef"
-                    :loading="cargandoPdf"
-                    :tipo-documento="tipoDocumento"
                     :naturaleza-juridica="naturalezaCliente"
-                    :imprimiendo="imprimiendoPdf"
                     :datos="datosCanvasModal"
-                    @actualizar="() => actualizarVistaPreviaPdf(true)"
-                    @descargar-pdf="descargarArchivoPdf"
-                    @imprimir-pdf="imprimirPdfDirecto"
                 />
             </div>
         </div>
@@ -300,13 +293,15 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch, onUnmounted } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
 import { useToast } from 'primevue/usetoast';
+import { useAvisar } from '@/composables/useAvisar';
+import { useErroresValidacion } from '@/composables/useErroresValidacion';
 import documentoServices from '@/services/documento.services';
 import plantillaDocumentoServices from '@/services/plantillaDocumento.services';
 import DocumentoHojaCanvas from './DocumentoHojaCanvas.vue';
-import { imprimirPdfBlob } from '@/utils/pdfPrinter';
 import { sanitizarPayload, normalizarCodigoCite } from '@/utils/formSanitizer';
+import { plazoDiasHabiles } from '@/utils/textoPlantilla';
 
 const props = defineProps({
     visible: {
@@ -347,74 +342,46 @@ const descripcionBanner = computed(() =>
 const cargandoFormulario = ref(false);
 const cargandoPreview = ref(false);
 const descargandoPdf = ref(false);
-const imprimiendoPdf = ref(false);
 const guardando = ref(false);
 const seccionEventoColapsada = ref(true);
 
 const naturalezaCliente = ref(null);
 const requisitosFiltrados = ref(null);
-const todosRequisitos = ref({});
 const valoresDefecto = ref({});
 
 const canvasModalRef = ref(null);
 const plazoDias = ref(null);
 
+// Errores de validación del backend (las reglas viven allí) pintados en cada campo del formulario
+const { errores, reiniciar: reiniciarValidacion, manejarError } = useErroresValidacion(() => prepararPayload());
+// Las fechas de montaje/desmontaje están en una sección plegable: se abre si el servidor las rechaza
+watch(() => errores.value.fecha_montaje || errores.value.fecha_desmontaje, (hay) => {
+    if (hay) seccionEventoColapsada.value = false;
+});
+const avisar = useAvisar();
+
 const datosCanvasModal = computed(() => ({
     ...valoresDefecto.value,
     ...form,
     resaltar_variables: false,
-    esArrendamiento: !esServiciosAdicionales.value,
-    esServiciosAdicionales: esServiciosAdicionales.value,
     anio: form.fecha instanceof Date && !isNaN(form.fecha.getTime()) ? form.fecha.getFullYear() : form.anio,
     del_texto: formatFechaLargaEs(form.del, ''),
     fecha_montaje_texto: formatFechaLargaEs(form.fecha_montaje, valoresDefecto.value.fecha_montaje_texto || ''),
     fecha_desmontaje_texto: formatFechaLargaEs(form.fecha_desmontaje, valoresDefecto.value.fecha_desmontaje_texto || ''),
     plazo: plazoTexto.value,
     requisitos_filtrados: requisitosFiltrados.value,
-    requisitos_legales_por_naturaleza: todosRequisitos.value,
-    naturaleza_simulada: naturalezaCliente.value,
     titulo: tituloModal.value,
-    logo_url: valoresDefecto.value.logo_url || '/image/plantilla/logo-ucpp-oficial.png',
 }));
 
-function numeroALetras(num) {
-    const unidades = ['', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve', 'diez',
-        'once', 'doce', 'trece', 'catorce', 'quince', 'dieciséis', 'diecisiete', 'dieciocho', 'diecinueve'];
-    const decenas = ['', '', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
-
-    const n = Math.floor(num);
-    if (n <= 0) return 'cero';
-    if (n < 20) return unidades[n];
-    if (n === 20) return 'veinte';
-    if (n === 21) return 'veintiún';
-    if (n < 30) return 'veinti' + unidades[n - 20];
-    if (n < 100) {
-        const dec = Math.floor(n / 10);
-        const uni = n % 10;
-        if (uni === 0) return decenas[dec];
-        if (uni === 1) return `${decenas[dec]} y un`;
-        return `${decenas[dec]} y ${unidades[uni]}`;
-    }
-    return String(n);
-}
-
-const plazoTexto = computed(() => {
-    if (!plazoDias.value || plazoDias.value <= 0) return '';
-    const dias = Number(plazoDias.value);
-    const palabra = numeroALetras(dias);
-    const sufijo = dias === 1 ? 'día hábil' : 'días hábiles';
-    return `${palabra} (${dias}) ${sufijo}`;
-});
+const plazoTexto = computed(() => plazoDiasHabiles(plazoDias.value));
 
 const form = reactive({
     fecha: new Date(),
     cite: '',
     del: null,
     plazo: '',
-    telefono: '77240445',
-    correo_electronico: 'heidy.burgoa@economiayfinanzas.gob.bo',
     hoja_ruta: '',
-    moscas: 'RMRR/JLJC/HABB',
+    moscas: '',
     destinatario_nombre: '',
     destinatario_cargo_institucion: '',
     evento_nombre: '',
@@ -457,12 +424,12 @@ const cargarDatosFormulario = async () => {
     if (!props.cotizacion?.id) return;
     try {
         cargandoFormulario.value = true;
+        reiniciarValidacion();
         const res = await documentoServices.getFormularioPorTipo(props.cotizacion.id, props.tipoDocumento);
         const data = res.data.valores_defecto || {};
 
         naturalezaCliente.value = res.data.naturaleza_juridica_cliente || null;
         requisitosFiltrados.value = res.data.requisitos_filtrados || null;
-        todosRequisitos.value = res.data.todos_requisitos || {};
         valoresDefecto.value = data;
 
         form.fecha = data.fecha ? new Date(data.fecha + 'T12:00:00') : new Date();
@@ -471,15 +438,13 @@ const cargarDatosFormulario = async () => {
         form.plazo = '';
         if (props.docEmitido && props.docEmitido.plazo) {
             const matchPlazo = String(props.docEmitido.plazo).match(/\((\d+)\)/) || String(props.docEmitido.plazo).match(/\b(\d+)\b/);
-            plazoDias.value = matchPlazo ? parseInt(matchPlazo[1], 10) : (data.plazo_dias_evento || 5);
+            plazoDias.value = matchPlazo ? parseInt(matchPlazo[1], 10) : (data.plazo_dias_evento || null);
         } else {
-            // Prellenado automático según tipo de evento desde BD (7 días Ferias y Exposiciones, 5 días resto)
-            plazoDias.value = data.plazo_dias_evento || 5;
+            // Prellenado desde BD: plazo propio de la plantilla (Servicios) o el del tipo de evento
+            plazoDias.value = data.plazo_dias_evento || null;
         }
-        form.telefono = data.telefono || '77240445';
-        form.correo_electronico = data.correo_electronico || 'heidy.burgoa@economiayfinanzas.gob.bo';
         form.hoja_ruta = data.hoja_ruta || '';
-        form.moscas = data.moscas || 'RMRR/JLJC/HABB';
+        form.moscas = data.moscas || '';
 
         form.destinatario_nombre = data.destinatario_nombre || '';
         form.destinatario_cargo_institucion = data.destinatario_cargo_institucion || '';
@@ -491,15 +456,9 @@ const cargarDatosFormulario = async () => {
         form.espacios_texto = data.espacios_texto || '';
         form.prefijo_cite = data.prefijo_cite || 'MEFP/UCPP/ UCFCM/NE N°';
         form.anio = form.fecha ? form.fecha.getFullYear() : new Date().getFullYear();
-        actualizarVistaPreviaPdf(true);
     } catch (e) {
         console.error('Error al cargar formulario de respuesta', e);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'No se pudieron cargar los datos del formulario de respuesta.',
-            life: 4000
-        });
+        avisar({ titulo: 'Error', mensaje: 'No se pudieron cargar los datos del formulario de respuesta.', severity: 'danger', icono: 'pi pi-times-circle' });
         emit('update:visible', false);
     } finally {
         cargandoFormulario.value = false;
@@ -530,8 +489,6 @@ const prepararPayload = () => {
         cite: normalizarCodigoCite(form.cite),
         del: form.del ? formatLocalDate(form.del) : null,
         plazo: plazoTexto.value,
-        telefono: form.telefono,
-        correo_electronico: form.correo_electronico,
         hoja_ruta: form.hoja_ruta,
         moscas: form.moscas ? String(form.moscas).trim().toUpperCase() : '',
         destinatario_nombre: form.destinatario_nombre,
@@ -542,66 +499,15 @@ const prepararPayload = () => {
     });
 };
 
-const pdfBlobUrl = ref(null);
-const cargandoPdf = ref(false);
-let debounceTimerModal = null;
-
-const actualizarVistaPreviaPdf = (inmediato = false) => {
-    if (!props.cotizacion?.id || !props.tipoDocumento) return;
-    if (debounceTimerModal) clearTimeout(debounceTimerModal);
-
-    const ejecutar = async () => {
-        try {
-            cargandoPdf.value = true;
-            const payload = prepararPayload();
-            const res = await documentoServices.previewPorTipo(props.cotizacion.id, props.tipoDocumento, payload);
-            const oldUrl = pdfBlobUrl.value;
-            pdfBlobUrl.value = URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-            if (oldUrl) URL.revokeObjectURL(oldUrl);
-        } catch (e) {
-            console.error('Error al compilar vista previa DomPDF en modal:', e);
-        } finally {
-            cargandoPdf.value = false;
-        }
-    };
-
-    if (inmediato) {
-        ejecutar();
-    } else {
-        debounceTimerModal = setTimeout(ejecutar, 400);
-    }
-};
-
 watch(
     () => props.visible,
     (newVal) => {
         if (newVal) {
             cargarDatosFormulario();
-        } else {
-            if (debounceTimerModal) clearTimeout(debounceTimerModal);
-            if (pdfBlobUrl.value) {
-                URL.revokeObjectURL(pdfBlobUrl.value);
-                pdfBlobUrl.value = null;
-            }
         }
     },
     { immediate: true }
 );
-
-watch(
-    form,
-    () => {
-        if (props.visible) {
-            actualizarVistaPreviaPdf(false);
-        }
-    },
-    { deep: true }
-);
-
-onUnmounted(() => {
-    if (debounceTimerModal) clearTimeout(debounceTimerModal);
-    if (pdfBlobUrl.value) URL.revokeObjectURL(pdfBlobUrl.value);
-});
 
 const capturarHtmlCanvas = () => {
     const htmlScoped = canvasModalRef.value?.capturarHtml?.();
@@ -613,20 +519,17 @@ const capturarHtmlCanvas = () => {
 
 const generarVistaPrevia = async () => {
     if (!form.cite) {
-        toast.add({
-            severity: 'warn',
-            summary: 'CITE requerido',
-            detail: 'Por favor ingrese el número correlativo de CITE para generar la vista previa.',
-            life: 4000
-        });
+        avisar({ titulo: 'CITE requerido', mensaje: 'Por favor ingrese el número correlativo de CITE para generar la vista previa.', severity: 'warn', icono: 'pi pi-exclamation-triangle' });
         return;
     }
     try {
         cargandoPreview.value = true;
         const htmlCanvas = capturarHtmlCanvas();
-        const response = htmlCanvas
-            ? await plantillaDocumentoServices.htmlAPdf({ html: htmlCanvas, titulo: tituloModal.value })
-            : await documentoServices.previewPorTipo(props.cotizacion.id, props.tipoDocumento, prepararPayload());
+        if (!htmlCanvas) {
+            avisar({ titulo: 'Lienzo no disponible', mensaje: 'No se pudo capturar el documento del lienzo. Cierre y vuelva a abrir el formulario.', severity: 'danger', icono: 'pi pi-times-circle' });
+            return;
+        }
+        const response = await plantillaDocumentoServices.htmlAPdf({ html: htmlCanvas, titulo: tituloModal.value });
         const blob = new Blob([response.data], { type: 'application/pdf' });
         const blobUrl = URL.createObjectURL(blob);
 
@@ -638,7 +541,7 @@ const generarVistaPrevia = async () => {
     } catch (e) {
         console.error('Error al generar vista previa', e);
         const msg = e.response?.data?.message || 'No se pudo generar la vista previa del documento.';
-        toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 5000 });
+        avisar({ titulo: 'Error', mensaje: msg, severity: 'danger', icono: 'pi pi-times-circle' });
     } finally {
         cargandoPreview.value = false;
     }
@@ -646,12 +549,7 @@ const generarVistaPrevia = async () => {
 
 const descargarArchivoPdf = async () => {
     if (!form.cite) {
-        toast.add({
-            severity: 'warn',
-            summary: 'CITE requerido',
-            detail: 'Por favor ingrese el número correlativo de CITE antes de descargar el PDF.',
-            life: 4000
-        });
+        avisar({ titulo: 'CITE requerido', mensaje: 'Por favor ingrese el número correlativo de CITE antes de descargar el PDF.', severity: 'warn', icono: 'pi pi-exclamation-triangle' });
         return;
     }
     try {
@@ -667,12 +565,14 @@ const descargarArchivoPdf = async () => {
             return;
         }
         const htmlCanvas = capturarHtmlCanvas();
+        if (!htmlCanvas) {
+            avisar({ titulo: 'Lienzo no disponible', mensaje: 'No se pudo capturar el documento del lienzo. Cierre y vuelva a abrir el formulario.', severity: 'danger', icono: 'pi pi-times-circle' });
+            return;
+        }
         const citeNum = String(form.cite).trim().replace(/[^a-zA-Z0-9_-]/g, '_');
         const tipoSlug = props.tipoDocumento === 'respuesta-servicios-adicionales' ? 'SERVICIOS_ADICIONALES' : 'ARRENDAMIENTO';
         const nombreArchivo = `UCPP_${tipoSlug}_CITE_${citeNum}_${form.anio}`;
-        const response = htmlCanvas
-            ? await plantillaDocumentoServices.htmlAPdf({ html: htmlCanvas, titulo: nombreArchivo })
-            : await documentoServices.previewPorTipo(props.cotizacion.id, props.tipoDocumento, prepararPayload());
+        const response = await plantillaDocumentoServices.htmlAPdf({ html: htmlCanvas, titulo: nombreArchivo });
         const blob = new Blob([response.data], { type: 'application/pdf' });
         const blobUrl = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -692,90 +592,28 @@ const descargarArchivoPdf = async () => {
     } catch (e) {
         console.error('Error al descargar archivo PDF', e);
         const msg = e.response?.data?.message || 'No se pudo descargar el archivo PDF.';
-        toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 5000 });
+        avisar({ titulo: 'Error', mensaje: msg, severity: 'danger', icono: 'pi pi-times-circle' });
     } finally {
         descargandoPdf.value = false;
     }
 };
 
-const imprimirPdfDirecto = async () => {
-    if (!form.cite) {
-        toast.add({
-            severity: 'warn',
-            summary: 'CITE requerido',
-            detail: 'Por favor ingrese el número correlativo de CITE antes de imprimir.',
-            life: 4000
-        });
-        return;
-    }
-    try {
-        imprimiendoPdf.value = true;
-        if (canvasModalRef.value?.imprimirDocumento) {
-            canvasModalRef.value.imprimirDocumento();
-            return;
-        }
-        const payload = prepararPayload();
-        const response = await documentoServices.previewPorTipo(props.cotizacion.id, props.tipoDocumento, payload);
-        const blob = new Blob([response.data], { type: 'application/pdf' });
-        const citeNum = String(form.cite).trim().replace(/[^a-zA-Z0-9_-]/g, '_');
-        const tipoSlug = props.tipoDocumento === 'respuesta-servicios-adicionales' ? 'SERVICIOS_ADICIONALES' : 'ARRENDAMIENTO';
-        const docTitle = `UCPP_${tipoSlug}_CITE_${citeNum}_${form.anio}`;
-
-        await imprimirPdfBlob(blob, docTitle);
-        toast.add({
-            severity: 'info',
-            summary: 'Impresión Preparada',
-            detail: 'Se ha abierto la vista previa de impresión del documento oficial.',
-            life: 3500
-        });
-    } catch (e) {
-        console.error('Error al imprimir documento oficial', e);
-        const msg = e.response?.data?.message || 'No se pudo preparar el documento para impresión.';
-        toast.add({ severity: 'error', summary: 'Error al Imprimir', detail: msg, life: 5000 });
-    } finally {
-        imprimiendoPdf.value = false;
-    }
-};
-
 const guardarDocumento = async () => {
-    if (!form.cite) {
-        toast.add({
-            severity: 'warn',
-            summary: 'CITE requerido',
-            detail: 'Por favor ingrese el número correlativo de CITE antes de guardar.',
-            life: 4000
-        });
-        return;
-    }
-    if (!form.fecha) {
-        toast.add({
-            severity: 'warn',
-            summary: 'Fecha requerida',
-            detail: 'Por favor seleccione la fecha de la nota.',
-            life: 4000
-        });
-        return;
-    }
     try {
         guardando.value = true;
-        const htmlCanvas = capturarHtmlCanvas();
-        const payload = {
-            ...prepararPayload(),
-            ...(htmlCanvas ? { html_canvas: htmlCanvas } : {}),
-        };
+        // El PDF del documento es siempre el HTML del lienzo: DomPDF solo lo imprime (si falta, el backend lo rechaza)
+        const payload = { ...prepararPayload(), html_canvas: capturarHtmlCanvas() };
         const res = await documentoServices.guardarPorTipo(props.cotizacion.id, props.tipoDocumento, payload);
-        toast.add({
-            severity: 'success',
-            summary: 'Documento Emitido',
-            detail: res.data?.message || 'La nota institucional fue generada y guardada con éxito.',
-            life: 5000
-        });
         emit('saved', res.data);
         emit('update:visible', false);
+        avisar({
+            titulo: 'Documento registrado',
+            mensaje: res.data?.message || 'La nota institucional fue generada y guardada con éxito.',
+            detalle: 'Imprímala, hágala firmar y suba el PDF firmado para completar el expediente.'
+        });
     } catch (e) {
         console.error('Error al guardar documento de respuesta', e);
-        const msg = e.response?.data?.message || 'Error al guardar y emitir el documento.';
-        toast.add({ severity: 'error', summary: 'Error', detail: msg, life: 5000 });
+        await manejarError(e, 'Error al guardar y emitir el documento.');
     } finally {
         guardando.value = false;
     }

@@ -1,6 +1,5 @@
 <template>
     <div class="card p-0 overflow-hidden">
-        <Toast />
         <!-- Componente Stepper de PrimeVue para manejar los 4 pasos definidos -->
         <Stepper v-model:value="activeStep" class="w-full">
 
@@ -1182,8 +1181,10 @@
                         Naturaleza Jurídica
                     </label>
                     <Select
-                        v-model="nuevoRegistro.naturaleza_juridica"
+                        v-model="nuevoRegistro.naturaleza_juridica_id"
                         :options="naturalezasJuridicas"
+                        optionLabel="nombre"
+                        optionValue="id"
                         placeholder="Seleccionar naturaleza jurídica..."
                         fluid
                         class="text-sm"
@@ -1378,6 +1379,7 @@ import espacioServices from '@/services/espacio.services';
 import bloqueServices from '@/services/bloque.services';
 import tipoEspacioServices from '@/services/tipoespacio.services';
 import servicioServices from '@/services/servicio.services';
+import { NATURALEZA, idNaturaleza } from '@/utils/naturalezaJuridica';
 
 const { countryCodes, defaultCode, buildWhatsAppUrl } = useCountryCodes();
 
@@ -2248,7 +2250,7 @@ const nuevoRegistro = ref({
     email: '',
     tipo: 'cliente',
     direccion: '',
-    naturaleza_juridica: 'Persona Natural'
+    naturaleza_juridica_id: null
 });
 
 /**
@@ -2265,7 +2267,7 @@ const openModalNuevoCliente = () => {
         email: '',
         tipo: 'cliente',
         direccion: '',
-        naturaleza_juridica: 'Persona Natural'
+        naturaleza_juridica_id: idNaturaleza(naturalezasJuridicas.value, NATURALEZA.PERSONA_NATURAL)
     };
     showModalCliente.value = true;
 };
@@ -2284,7 +2286,7 @@ const openModalNuevaInstitucion = () => {
         email: '',
         tipo: 'institucion',
         direccion: '',
-        naturaleza_juridica: 'Persona natural o jurídica dedicada al comercio'
+        naturaleza_juridica_id: idNaturaleza(naturalezasJuridicas.value, NATURALEZA.COMERCIO)
     };
     showModalCliente.value = true;
 };
@@ -2303,7 +2305,7 @@ const openModalNuevoContacto = () => {
         email: '',
         tipo: 'cliente',
         direccion: '',
-        naturaleza_juridica: 'Persona Natural'
+        naturaleza_juridica_id: idNaturaleza(naturalezasJuridicas.value, NATURALEZA.PERSONA_NATURAL)
     };
     showModalCliente.value = true;
 };
@@ -2403,7 +2405,7 @@ const buildCotizacionPayload = (entidadId, contactoId, isPreview = false) => {
                 telefono_codigo: ent.telefono_codigo || defaultCode,
                 telefono_fijo: ent.telefono_fijo,
                 direccion: ent.direccion || null,
-                naturaleza_juridica: ent.naturaleza_juridica || null,
+                naturaleza_juridica_id: ent.naturaleza_juridica_id ?? null,
                 ...(isPreview ? ent : {})
             });
         } else if (entidadId) {
@@ -2429,7 +2431,7 @@ const buildCotizacionPayload = (entidadId, contactoId, isPreview = false) => {
                 telefono_fijo: cont.telefono_fijo,
                 cliente_id: cont.cliente_id,
                 direccion: cont.direccion || null,
-                naturaleza_juridica: cont.naturaleza_juridica || null,
+                naturaleza_juridica_id: cont.naturaleza_juridica_id ?? null,
                 ...(isPreview ? cont : {})
             });
         } else if (contactoId) {

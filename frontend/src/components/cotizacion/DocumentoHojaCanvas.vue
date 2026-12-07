@@ -74,7 +74,7 @@
         <!-- ======================================================================= -->
         <!-- MEDIDOR OFFSCREEN INVISIBLE: CALCULA ALTURAS REALES EN TIEMPO REAL      -->
         <!-- ======================================================================= -->
-        <div ref="medidorRef" class="medidor-invisible" aria-hidden="true">
+        <div ref="medidorRef" class="medidor-invisible" aria-hidden="true" :style="estiloMedidor">
             <div
                 v-for="bloque in listaBloques"
                 :key="bloque.id"
@@ -102,67 +102,70 @@
                 v-for="(hoja, hojaIdx) in paginas"
                 :key="hojaIdx"
                 class="hoja-carta-fisica relative shadow-xl border border-surface-200 dark:border-surface-700 select-text"
+                :style="estiloHoja"
             >
-                <!-- Marca de Agua Centrada -->
+                <!-- Marca de Agua Centrada (de la plantilla: cada tipo puede apagarla o cambiarla) -->
                 <div
-                    v-if="datos.mostrar_fondo_agua !== false"
+                    v-if="datos.mostrar_fondo_agua !== false && datos.fondo_agua_url"
                     class="watermark-carta flex items-center justify-center pointer-events-none"
                     :style="{ opacity: (datos.fondo_agua_opacidad || 25) / 100 }"
                 >
                     <img
-                        :src="datos.fondo_agua_url || '/image/plantilla/fondo-agua.png'"
+                        :src="datos.fondo_agua_url"
                         alt="Marca de Agua"
                         class="w-full h-full object-contain"
                     />
                 </div>
 
                 <!-- Logotipo(s) del Encabezado (Esquina Superior Izquierda, alineado a 2.55cm) -->
+                <!-- Fila de logos (p. ej. el Acta: Ministerio, UCPP y Campo Ferial): el principal y a su derecha los adicionales, misma altura -->
                 <div
-                    v-if="datos.doble_logo && datos.logo_secundario_url"
-                    class="header-logo-doble-acta flex items-center gap-2 pointer-events-none"
-                    style="position: absolute; top: 0.91cm; left: 2.55cm; z-index: 10;"
+                    v-if="logosAdicionales.length"
+                    class="pointer-events-none"
+                    :style="{ position: 'absolute', top: `${margenes.encabezado}cm`, left: `${margenes.izquierdo}cm`, zIndex: 10, whiteSpace: 'nowrap' }"
                 >
                     <img
-                        :src="datos.logo_url || '/image/plantilla/logo-ucpp-oficial.png'"
+                        v-for="(url, idx) in [datos.logo_url, ...logosAdicionales].filter(Boolean)"
+                        :key="idx"
+                        :src="url"
                         alt="Logo Institucional"
-                        style="height: 1.45cm; width: auto; vertical-align: middle;"
-                        class="object-contain"
-                    />
-                    <img
-                        :src="datos.logo_secundario_url"
-                        alt="Logo Campo Ferial Chuquiago Marka"
-                        style="height: 0.95cm; width: auto; vertical-align: middle; margin-left: 6px;"
-                        class="object-contain"
+                        :style="{ display: 'inline-block', height: '0.9cm', width: 'auto', maxWidth: 'none', verticalAlign: 'middle', marginLeft: idx ? '0.3cm' : '0' }"
                     />
                 </div>
-                <div v-else class="header-logo-carta flex items-center pointer-events-none">
+                <div
+                    v-else-if="datos.logo_url"
+                    class="header-logo-carta flex items-center pointer-events-none"
+                    :style="margenesPropios ? { top: `${margenes.encabezado}cm`, left: `${margenes.izquierdo}cm` } : undefined"
+                >
                     <img
-                        :src="datos.logo_url || '/image/plantilla/logo-ucpp-oficial.png'"
+                        :src="datos.logo_url"
                         alt="Logo Institucional"
                         class="h-[2.4cm] w-auto max-w-[8.5cm] object-contain"
                     />
                 </div>
 
                 <!-- CUERPO DE CONTENIDO DE ESTA HOJA DINÁMICA -->
-                <div class="cuerpo-contenido-hoja relative z-10 w-full text-justify text-[#1a1a1a]">
+                <div class="cuerpo-contenido-hoja relative z-10 w-full text-justify text-[#1a1a1a]" :style="estiloCuerpo">
                     <DocumentoBloqueItem
-                        v-for="bloque in hoja"
+                        v-for="(bloque, bIdx) in hoja"
                         :key="bloque.id"
                         :bloque="bloque"
+                        :primero-de-hoja="bIdx === 0"
                         :datos="datos"
                         :fecha-formateada="fechaFormateada"
                         :anio-actual="anioActual"
                     />
                 </div>
 
-                <!-- PIE DE PÁGINA FIJO OFICIAL -->
+                <!-- PIE DE PÁGINA: imágenes de la plantilla; el numerador es de la hoja base -->
                 <div v-if="datos.mostrar_pie_pagina !== false" class="footer-carta flex items-end justify-between pointer-events-none">
-                    <!-- Logo MEFP -->
                     <img
-                        src="/image/plantilla/logo-mefp.png"
-                        alt="MEFP"
+                        v-if="datos.pie_logo_izquierdo_url"
+                        :src="datos.pie_logo_izquierdo_url"
+                        alt="Pie de página izquierdo"
                         class="h-[2.1cm] w-auto object-contain max-w-[8.0cm]"
                     />
+                    <span v-else></span>
 
                     <!-- Numerador y Dirección Oficial de Oficina Central -->
                     <div class="flex flex-col items-end">
@@ -170,8 +173,9 @@
                             Página <b class="font-bold">{{ hojaIdx + 1 }}</b> de <b class="font-bold">{{ paginas.length }}</b>
                         </div>
                         <img
-                            src="/image/plantilla/info-oficina.png"
-                            alt="Información UCPP"
+                            v-if="datos.pie_logo_derecho_url"
+                            :src="datos.pie_logo_derecho_url"
+                            alt="Pie de página derecho"
                             class="h-[1.75cm] w-auto object-contain"
                         />
                     </div>
@@ -183,20 +187,13 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
+import { HOJA_CARTA, MARGENES_BASE, ALTURA_UTIL_BASE_PX } from '@/utils/hojaCarta';
 import DocumentoBloqueItem from './DocumentoBloqueItem.vue';
 import plantillaDocumentoServices from '@/services/plantillaDocumento.services';
 import { imprimirPdfBlob, imprimirLienzoHtmlAislado } from '@/utils/pdfPrinter';
 
 const props = defineProps({
-    loading: {
-        type: Boolean,
-        default: false
-    },
     naturalezaJuridica: {
-        type: String,
-        default: ''
-    },
-    tipoDocumento: {
         type: String,
         default: ''
     },
@@ -205,8 +202,6 @@ const props = defineProps({
         default: () => ({})
     }
 });
-
-defineEmits(['actualizar', 'descargar-pdf', 'imprimir-pdf']);
 
 const zoomActual = ref(95);
 const anioActual = new Date().getFullYear();
@@ -244,8 +239,36 @@ const esEstructuraTabular = computed(() => esInforme.value || esMemorandum.value
 const esFormularioVerificacion = computed(() => tipoEstructura.value === 'formulario_verificacion');
 const esEmisionFactura = computed(() => tipoEstructura.value === 'emision_factura');
 const esActaReunion = computed(() => tipoEstructura.value === 'acta_reunion_operativa');
-const esArrendamiento = computed(() => Boolean(props.datos.esArrendamiento));
-const esServiciosAdicionales = computed(() => Boolean(props.datos.esServiciosAdicionales));
+// Notas de respuesta a cotización (contenido_estatico.tipo_estructura de su plantilla)
+// HOJA BASE (carta): márgenes de las notas, en cm, y alto útil calibrado para la paginación (px del navegador).
+// Una plantilla puede definir sus propios márgenes (contenido_estatico.margenes, p. ej. el Acta): solo entonces
+// se escriben en línea, así navegador y DomPDF usan la misma geometría y las demás hojas no cambian.
+
+const margenesPropios = computed(() => props.datos?.margenes && typeof props.datos.margenes === 'object');
+const margenes = computed(() => ({ ...MARGENES_BASE, ...(margenesPropios.value ? props.datos.margenes : {}) }));
+// Logos a la derecha del principal (contenido_estatico.logos_adicionales de la plantilla)
+const logosAdicionales = computed(() => (Array.isArray(props.datos?.logos_adicionales) ? props.datos.logos_adicionales.filter(Boolean) : []));
+const anchoUtil = computed(() => +(HOJA_CARTA.ancho - margenes.value.izquierdo - margenes.value.derecho).toFixed(2));
+const altoUtil = computed(() => +(HOJA_CARTA.alto - margenes.value.superior - margenes.value.inferior).toFixed(2));
+const estiloHoja = computed(() => margenesPropios.value ? {
+    boxSizing: 'content-box',
+    width: `${anchoUtil.value}cm`,
+    height: `${altoUtil.value}cm`,
+    minHeight: `${altoUtil.value}cm`,
+    padding: `${margenes.value.superior}cm ${margenes.value.derecho}cm ${margenes.value.inferior}cm ${margenes.value.izquierdo}cm`
+} : undefined);
+const estiloCuerpo = computed(() => margenesPropios.value ? { maxHeight: `${(altoUtil.value - 0.04).toFixed(2)}cm` } : undefined);
+const estiloMedidor = computed(() => margenesPropios.value ? { width: `${anchoUtil.value}cm` } : undefined);
+// Con márgenes propios el alto útil se escala desde la calibración de la hoja base, dejando un margen de
+// seguridad para que DomPDF nunca desborde una fila a una hoja extra
+const MARGEN_SEGURIDAD_CM = 1.2;
+const alturaMaximaPagina = computed(() => {
+    if (!margenesPropios.value) return ALTURA_UTIL_BASE_PX;
+    const altoUtilBase = HOJA_CARTA.alto - MARGENES_BASE.superior - MARGENES_BASE.inferior;
+    return Math.floor(ALTURA_UTIL_BASE_PX * ((altoUtil.value - MARGEN_SEGURIDAD_CM) / altoUtilBase));
+});
+
+const esNotaRespuesta = computed(() => ['arrendamiento', 'servicios'].includes(tipoEstructura.value));
 
 // HELPER: Divide un texto editable por saltos de línea (Enter) en bloques granulares medibles
 function agregarBloquesMultilinea(lista, prefijoId, texto, margenFinal = 'mb-3', extraClass = '') {
@@ -327,21 +350,19 @@ const listaBloques = computed(() => {
         return b;
     }
 
-    // CASO 0C: ACTA DE REUNIÓN OPERATIVA (DOBLE LOGO Y PAGINACIÓN DINÁMICA)
+    // CASO 0C: ACTA DE REUNIÓN OPERATIVA (FILA DE LOGOS Y PAGINACIÓN DINÁMICA)
     if (esActaReunion.value) {
         b.push({ id: 'acta_titulo', tipo: 'acta_titulo' });
         b.push({ id: 'acta_cabecera_datos', tipo: 'acta_cabecera_datos' });
         b.push({ id: 'acta_sec1_header', tipo: 'acta_sec1_header' });
 
+        // Rótulos de la plantilla; el valor de cada uno llega del expediente por su código
         const info = props.datos.info_general || {};
-        const filasInfo = [
-            { num: 1, label: 'Nombre del evento', valor: info.nombre_evento || '---' },
-            { num: 2, label: 'Tipo de Evento', valor: info.tipo_evento || '---' },
-            { num: 3, label: 'Fecha del Evento', valor: info.fecha_evento || '---' },
-            { num: 4, label: 'Lugar del Evento', valor: info.lugar_evento || '---' },
-            { num: 5, label: 'Nombre del Organizador de Evento', valor: info.organizador || '---' },
-            { num: 6, label: 'Contacto Evento', valor: info.contacto_evento || '---' },
-        ];
+        const filasInfo = (props.datos.filas_info_general || []).map((fila, idx) => ({
+            num: idx + 1,
+            label: fila.etiqueta,
+            valor: info[fila.codigo] || ''
+        }));
         filasInfo.forEach((fila, idx) => {
             b.push({
                 id: `acta_sec1_fila_${idx}`,
@@ -351,15 +372,15 @@ const listaBloques = computed(() => {
         });
 
         b.push({ id: 'acta_sec2_header', tipo: 'acta_sec2_header' });
-        const agenda = Array.isArray(props.datos.agenda_detalles) ? props.datos.agenda_detalles : [];
-        agenda.forEach((item, idx) => {
+        // Temas fijos de la plantilla (definiciones del acta, sin anotaciones por tema)
+        const agenda = Array.isArray(props.datos.temas_agenda) ? props.datos.temas_agenda : [];
+        agenda.forEach((tema, idx) => {
             b.push({
                 id: `acta_sec2_fila_${idx}`,
                 tipo: 'acta_sec2_fila',
                 data: {
                     numero: idx + 1,
-                    detalle_texto: item.detalle_texto || '',
-                    detalle_adicional: item.detalle_adicional || '',
+                    detalle_texto: tema.texto || '',
                     esUltima: idx === agenda.length - 1
                 }
             });
@@ -428,66 +449,44 @@ const listaBloques = computed(() => {
         return b;
     }
 
-    // CASO B: COTIZACIÓN OFICIAL (Arrendamiento o Servicios Adicionales)
-    if (esArrendamiento.value || esServiciosAdicionales.value) {
+    // CASO B: NOTA DE RESPUESTA A COTIZACIÓN. Cada texto viene de la plantilla; sin texto, no hay bloque.
+    // La secuencia une ambos formatos oficiales: Arrendamiento (incisos anticipo/saldo/garantía) y
+    // Servicios Adicionales (párrafo de solicitud, viñetas de pago y garantía, párrafo de documentación).
+    if (esNotaRespuesta.value) {
+        const d = props.datos;
         b.push({ id: 'destinatario_carta', tipo: 'destinatario_carta' });
+        if (d.parrafo_agradecimiento) agregarBloquesMultilinea(b, 'parrafo_agradecimiento', d.parrafo_agradecimiento, 'mb-3');
+        if (d.parrafo_disponibilidad) b.push({ id: 'parrafo_disponibilidad', tipo: 'parrafo_disponibilidad' });
+        if (d.parrafo_solicitud) b.push({ id: 'parrafo_solicitud', tipo: 'parrafo_texto', data: { clave: 'parrafo_solicitud' } });
+        if (d.parrafo_formalizacion) b.push({ id: 'formalizacion_intro', tipo: 'formalizacion_intro' });
+        if (d.inciso_anticipo) b.push({ id: 'inciso_anticipo', tipo: 'inciso_anticipo' });
+        if (d.vineta_pago) b.push({ id: 'vineta_pago', tipo: 'vineta_texto', data: { clave: 'vineta_pago' } });
+        if (d.vineta_garantia) b.push({ id: 'vineta_garantia', tipo: 'vineta_texto', data: { clave: 'vineta_garantia' } });
+        if (d.inciso_documentacion) b.push({ id: 'legal_intro', tipo: 'legal_intro' });
+        if (d.parrafo_documentacion) b.push({ id: 'parrafo_documentacion', tipo: 'parrafo_texto', data: { clave: 'parrafo_documentacion', clase: 'mb-1' } });
 
-        // Párrafo de agradecimiento dividido por saltos de línea Enter para flujo paginado natural
-        const textoAgradecimiento = props.datos.parrafo_agradecimiento || props.datos.parrafo_intro || 'Agradeciendo la consideración del Campo Ferial Chuquiago Marka para la realización de su evento, expresamos nuestra disposición para atender sus consultas y requerimientos, brindando la orientación y coordinación necesarias para la adecuada organización y desarrollo de la actividad.';
-        agregarBloquesMultilinea(b, 'parrafo_agradecimiento', textoAgradecimiento, 'mb-3');
-
-        b.push({ id: 'parrafo_disponibilidad', tipo: 'parrafo_disponibilidad' });
-        b.push({ id: 'formalizacion_intro', tipo: 'formalizacion_intro' });
-        b.push({ id: 'inciso_anticipo', tipo: 'inciso_anticipo' });
-        b.push({ id: 'legal_intro', tipo: 'legal_intro' });
-
-        if (tieneRequisitosFiltrados.value && requisitosDataFiltradosArray.value) {
-            b.push({
-                id: 'req_filtro_titulo',
-                tipo: 'req_filtro_titulo',
-                data: requisitosDataFiltradosArray.value.titulo
-            });
+        if (requisitosDataFiltradosArray.value) {
+            b.push({ id: 'req_filtro_titulo', tipo: 'req_filtro_titulo', data: requisitosDataFiltradosArray.value.titulo });
             requisitosDataFiltradosArray.value.requisitos.forEach((item, rIdx) => {
-                b.push({
-                    id: `req_filtro_item_${rIdx}`,
-                    tipo: 'req_filtro_item',
-                    data: { texto: item, index: rIdx }
-                });
+                b.push({ id: `req_filtro_item_${rIdx}`, tipo: 'req_filtro_item', data: { texto: item, index: rIdx } });
             });
-        } else {
-            b.push({ id: 'req_cat_a', tipo: 'req_cat_a' });
-            b.push({ id: 'req_cat_b', tipo: 'req_cat_b' });
-            b.push({ id: 'req_cat_c', tipo: 'req_cat_c' });
-            b.push({ id: 'req_cat_d', tipo: 'req_cat_d' });
-            b.push({ id: 'req_cat_e', tipo: 'req_cat_e' });
-            b.push({ id: 'req_cat_f', tipo: 'req_cat_f' });
         }
 
-        b.push({ id: 'inciso_facturacion', tipo: 'inciso_facturacion' });
-        b.push({ id: 'saldo_intro', tipo: 'saldo_intro' });
-        b.push({ id: 'inciso_saldo', tipo: 'inciso_saldo' });
-        b.push({ id: 'inciso_garantia', tipo: 'inciso_garantia' });
-
-        if (props.datos.normativa_reglamento) {
-            agregarBloquesMultilinea(b, 'parrafo_normativa', props.datos.normativa_reglamento, 'mb-3');
-        }
+        if (d.inciso_facturacion) b.push({ id: 'inciso_facturacion', tipo: 'inciso_facturacion' });
+        if (d.parrafo_saldo) b.push({ id: 'saldo_intro', tipo: 'saldo_intro' });
+        if (d.inciso_saldo) b.push({ id: 'inciso_saldo', tipo: 'inciso_saldo' });
+        if (d.inciso_garantia) b.push({ id: 'inciso_garantia', tipo: 'inciso_garantia' });
+        if (d.normativa_reglamento) agregarBloquesMultilinea(b, 'parrafo_normativa', d.normativa_reglamento, 'mb-3');
 
         // Párrafos adicionales libres (también soportan Enter y paginación fluida)
-        const parrafosExtras = props.datos.parrafos_adicionales || [];
-        parrafosExtras.forEach((p, idx) => {
-            if (p?.titulo) {
-                b.push({ id: `p_ext_tit_${p.id || idx}`, tipo: 'titulo_seccion_bloque', data: { titulo: p.titulo } });
-            }
-            if (p?.texto !== undefined && p?.texto !== '') {
-                agregarBloquesMultilinea(b, `p_ext_${p.id || idx}`, p.texto, 'mb-3');
-            }
+        (d.parrafos_adicionales || []).forEach((p, idx) => {
+            if (p?.titulo) b.push({ id: `p_ext_tit_${p.id || idx}`, tipo: 'titulo_seccion_bloque', data: { titulo: p.titulo } });
+            if (p?.texto !== undefined && p?.texto !== '') agregarBloquesMultilinea(b, `p_ext_${p.id || idx}`, p.texto, 'mb-3');
         });
 
-        b.push({ id: 'canales_contacto', tipo: 'canales_contacto' });
-
-        const textoDespedida = props.datos.despedida || 'Sin otro particular, reitero a usted las seguridades de mi consideración y estima.';
-        agregarBloquesMultilinea(b, 'despedida_texto', textoDespedida, 'mb-3');
-        b.push({ id: 'formula_atentamente', tipo: 'formula_atentamente', data: { texto: props.datos.formula_cierre || 'Atentamente,' } });
+        if (d.canales_intro) b.push({ id: 'canales_contacto', tipo: 'canales_contacto' });
+        if (d.despedida) agregarBloquesMultilinea(b, 'despedida_texto', d.despedida, 'mb-3');
+        if (d.formula_cierre) b.push({ id: 'formula_atentamente', tipo: 'formula_atentamente', data: { texto: d.formula_cierre } });
         b.push({ id: 'bloque_firma_qr', tipo: 'bloque_firma_qr' });
         return b;
     }
@@ -509,25 +508,19 @@ const listaBloques = computed(() => {
     if (props.datos.despedida) {
         agregarBloquesMultilinea(b, 'despedida_gen', props.datos.despedida, 'mb-2');
     }
-    b.push({ id: 'formula_atentamente', tipo: 'formula_atentamente', data: { texto: props.datos.formula_cierre || 'Atentamente,' } });
+    if (props.datos.formula_cierre) {
+        b.push({ id: 'formula_atentamente', tipo: 'formula_atentamente', data: { texto: props.datos.formula_cierre } });
+    }
     b.push({ id: 'firma_generica', tipo: 'firma_generica' });
 
     return b;
 });
 
 const requisitosDataFiltradosArray = computed(() => {
-    if (props.datos.requisitos_filtrados && props.datos.requisitos_filtrados.requisitos) {
-        return props.datos.requisitos_filtrados;
-    }
-    const map = props.datos.requisitos_legales_por_naturaleza;
-    const nat = props.naturalezaJuridica || props.datos.naturaleza_simulada;
-    if (map && nat && map[nat] && map[nat].requisitos) {
-        return map[nat];
-    }
-    return null;
+    // Requisitos de la naturaleza del cliente (tabla requisitos_legales_naturaleza)
+    return props.datos.requisitos_filtrados?.requisitos ? props.datos.requisitos_filtrados : null;
 });
 
-const tieneRequisitosFiltrados = computed(() => Boolean(requisitosDataFiltradosArray.value));
 
 // MOTOR DE PAGINACIÓN DINÁMICO CLIENTE (CALIBRADO AL MILÍMETRO CON LA HOJA CARTA)
 function repaginar() {
@@ -542,12 +535,15 @@ function repaginar() {
         return;
     }
 
-    // Altura utilizable máxima calibrada (en px) para que el salto de página coincida exactamente
-    // entre el navegador web y el generador de PDF oficial DomPDF.
-    const ALTURA_MAXIMA_PAGINA_PX = 695;
+    // Altura utilizable calibrada (px) para que el salto de página coincida entre el navegador y DomPDF
+    const ALTURA_MAXIMA_PAGINA_PX = alturaMaximaPagina.value;
+
+    // Títulos que no deben quedar solos al pie: pasan a la hoja siguiente junto con su primer ítem
+    const TITULOS_CON_SIGUIENTE = ['req_filtro_titulo', 'titulo_seccion_bloque'];
 
     const nuevasPaginas = [];
     let paginaActual = [];
+    let alturasActual = [];
     let alturaAcumulada = 0;
 
     elements.forEach((el, index) => {
@@ -559,6 +555,7 @@ function repaginar() {
             if (paginaActual.length > 0) {
                 nuevasPaginas.push(paginaActual);
                 paginaActual = [];
+                alturasActual = [];
                 alturaAcumulada = 0;
             }
             return;
@@ -570,6 +567,10 @@ function repaginar() {
         const alturaBloque = el.offsetHeight + marginTop + marginBottom;
 
         if (alturaAcumulada + alturaBloque > ALTURA_MAXIMA_PAGINA_PX && paginaActual.length > 0) {
+            const ultimo = paginaActual[paginaActual.length - 1];
+            const arrastrarTitulo = paginaActual.length > 1 && TITULOS_CON_SIGUIENTE.includes(ultimo.tipo);
+            const alturaTitulo = arrastrarTitulo ? alturasActual[alturasActual.length - 1] : 0;
+            if (arrastrarTitulo) paginaActual.pop();
             nuevasPaginas.push(paginaActual);
             if (bloqueData.tipo === 'verif_criterio_fila') {
                 // Repetir encabezado de tabla de criterios al continuar en la siguiente hoja
@@ -577,13 +578,16 @@ function repaginar() {
                     { id: `verif_criterios_header_rep_${index}`, tipo: 'verif_criterios_header' },
                     bloqueData
                 ];
+                alturasActual = [32, alturaBloque];
                 alturaAcumulada = 32 + alturaBloque;
             } else {
-                paginaActual = [bloqueData];
-                alturaAcumulada = alturaBloque;
+                paginaActual = arrastrarTitulo ? [ultimo, bloqueData] : [bloqueData];
+                alturasActual = arrastrarTitulo ? [alturaTitulo, alturaBloque] : [alturaBloque];
+                alturaAcumulada = alturaTitulo + alturaBloque;
             }
         } else {
             paginaActual.push(bloqueData);
+            alturasActual.push(alturaBloque);
             alturaAcumulada += alturaBloque;
         }
     });
@@ -596,7 +600,7 @@ function repaginar() {
 }
 
 watch(
-    () => [props.datos, props.naturalezaJuridica, props.tipoDocumento, listaBloques.value],
+    () => [props.datos, props.naturalezaJuridica, listaBloques.value],
     () => {
         nextTick(repaginar);
     },

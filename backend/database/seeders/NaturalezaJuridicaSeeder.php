@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Cliente;
 use App\Models\NaturalezaJuridica;
 use App\Models\RequisitoLegalNaturaleza;
 use Illuminate\Database\Seeder;
@@ -72,11 +71,12 @@ class NaturalezaJuridicaSeeder extends Seeder
                 'codigo' => 'OTROS',
                 'nombre' => 'Otros solicitantes',
                 'inciso' => 'f)',
-                'titulo_documento' => 'Para otros solicitantes (Entidades públicas, organismos, etc.):',
+                'titulo_documento' => 'Para otros solicitantes:',
                 'requisitos' => [
-                    'Copia de Cédula de Identidad de la Máxima Autoridad Ejecutiva (MAE) o delegado autorizado.',
-                    'Copia de Resolución Ministerial, Decreto o documento de designación de la autoridad competente.',
-                    'Certificación Presupuestaria de respaldo (cuando corresponda).',
+                    'Documento que acredite capacidad jurídica para contraer obligaciones de acuerdo a su naturaleza jurídica.',
+                    'Certificación Electrónica del Número de Identificación Tributaria (NIT).',
+                    'Copia del Testimonio de Poder del representante legal y/o apoderado con facultades expresas para suscribir contratos y/o contraer obligaciones a nombre del mandante.',
+                    'Copia de cédula de identidad del representante legal y/o apoderado en formato digital.',
                 ],
             ],
         ];
@@ -88,7 +88,6 @@ class NaturalezaJuridicaSeeder extends Seeder
                     'nombre' => $item['nombre'],
                     'inciso' => $item['inciso'],
                     'titulo_documento' => $item['titulo_documento'],
-                    'requisitos' => $item['requisitos'],
                     'activo' => true,
                 ]
             );
@@ -109,12 +108,6 @@ class NaturalezaJuridicaSeeder extends Seeder
                     ]
                 );
             }
-
-            // Vincular clientes existentes que coincidan por nombre
-            Cliente::withTrashed()
-                ->where('naturaleza_juridica', $nat->nombre)
-                ->whereNull('naturaleza_juridica_id')
-                ->update(['naturaleza_juridica_id' => $nat->id]);
         }
     }
 }

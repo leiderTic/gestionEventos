@@ -15,7 +15,7 @@ Cualquier código nuevo o modificado debe cumplir de forma irrestricta con estos
 ## 1. Principios Fundamentales
 
 1. **Modularidad (Modular Architecture):**
-   * El sistema está dividido en módulos de dominio autónomos (`cotizacion`, `espacios`, `usuarios`, `pagos`, `plantillas`, `reuniones`, etc.).
+   * El sistema está dividido en módulos de dominio autónomos (`cotizacion`, `espacios`, `usuarios`, `pagos`, `plantillas`, etc.).
    * Prohibido crear archivos monolíticos gigantescos que mezclen lógica de negocio, presentación, red y persistencia.
 
 2. **Alta Cohesión (High Cohesion - Principio de Responsabilidad Única):**
@@ -42,7 +42,7 @@ backend/
 ### B. Reglas de Controladores (Slim Controllers)
 * **Responsabilidad exclusiva del Controlador:**
   1. Recibir la petición HTTP y autenticar al usuario.
-  2. Validar los datos de entrada (`$request->validate(...)`).
+  2. Validar los datos de entrada (`$request->validate(...)`): única fuente de las reglas del formulario, con mensajes en español para mostrar bajo cada campo (ver `estandar-formularios-cfchm` §2.1).
   3. Delegar la persistencia al Modelo o Servicio de Dominio.
   4. Retornar una respuesta JSON consistente (`{ message, data }` o recurso HTTP).
 * **Prohibiciones estrictas:**

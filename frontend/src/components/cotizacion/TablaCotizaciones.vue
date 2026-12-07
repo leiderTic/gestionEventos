@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 import { FilterMatchMode } from '@primevue/core/api';
 import {
-    obtenerEstadoPaso,
+    obtenerEstado,
     formatMoneda,
     formatFechaCorta,
     calcularDiasEvento,
@@ -192,13 +192,10 @@ const getEspaciosTexto = (data) => {
                 <template #body="{ data }">
                     <div class="flex flex-col items-start gap-0.5">
                         <Tag
-                            :severity="obtenerEstadoPaso(data).severity"
-                            :value="obtenerEstadoPaso(data).label"
+                            :severity="obtenerEstado(data).severity"
+                            :value="obtenerEstado(data).label"
                             class="!text-xs"
                         />
-                        <span class="text-[11px] text-surface-500 pl-0.5">
-                            {{ obtenerEstadoPaso(data).area }}
-                        </span>
                     </div>
                 </template>
             </Column>

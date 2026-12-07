@@ -76,7 +76,7 @@ const institucionesFiltradas = computed(() => {
         i.correo?.toLowerCase().includes(q) ||
         i.telefono?.toLowerCase().includes(q) ||
         i.direccion?.toLowerCase().includes(q) ||
-        i.naturaleza_juridica?.toLowerCase().includes(q)
+        i.naturaleza_juridica?.nombre?.toLowerCase().includes(q)
     );
 });
 
@@ -218,7 +218,6 @@ function toggleExpansion(inst) {
 
 <template>
     <div class="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-xl">
-        <ConfirmDialog />
 
         <!-- Encabezado y Toolbar -->
         <div class="p-5 bg-white dark:bg-surface-900 border-b border-surface-200 dark:border-surface-700 flex flex-col gap-4">
@@ -325,7 +324,7 @@ function toggleExpansion(inst) {
                                     NIT: {{ data.ci_nit || 'Sin NIT' }}
                                 </span>
                                 <span v-if="data.naturaleza_juridica" class="text-[10px] px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-medium">
-                                    {{ data.naturaleza_juridica }}
+                                    {{ data.naturaleza_juridica.nombre }}
                                 </span>
                             </div>
                         </div>
@@ -572,7 +571,7 @@ function toggleExpansion(inst) {
                             <span class="font-bold text-surface-900 dark:text-surface-0">{{ cot.correlativo || cot.codigo || ('COT-#' + cot.id) }}</span>
                             <span class="text-surface-500 block text-[11px]">{{ cot.evento_nombre }}</span>
                         </div>
-                        <Tag :value="'Paso ' + cot.paso" severity="info" class="text-[10px]" />
+                        <Tag :value="cot.estado" severity="secondary" />
                     </div>
                 </div>
 

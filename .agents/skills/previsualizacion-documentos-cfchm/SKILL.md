@@ -68,6 +68,10 @@ Cada tarjeta de documento adjunto **DEBE** incluir siempre las siguientes 3 acci
 2. **`[⬆️ Cambiar PDF]`** (o *Adjuntar PDF* si está vacío): Input file estilizado con label que activa la selección de archivos de inmediato.
 3. **`[🗑️]` (Eliminar)**: Botón de peligro (`severity="danger"`, `text`, `rounded`) que limpia la selección y destruye el blob.
 
+> [!IMPORTANT]
+> **PROHIBICIÓN DE ABRIR PDFs EN NUEVA PESTAÑA (`target="_blank"`):**
+> Todo botón o enlace de **"Ver"**, **"Ver PDF"**, **"Ver Acta"** o ícono de ojo (`pi-eye`) en cualquier módulo **DEBE** abrir el documento dentro de **`ModalVisorPdf.vue`** (`abrirVisorPdf(titulo, subtitulo, path)`). Nunca debe usarse `<a target="_blank">` para previsualizar PDFs; `target="_blank"` con `download` queda reservado únicamente para botones explícitos de **Descarga directa**.
+
 ---
 
 ## 4. Diseño y Maquetado Visual de la Tarjeta

@@ -11,13 +11,10 @@ use App\Http\Controllers\TipoEspacioController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\RespaldoController;
 use App\Http\Controllers\BitacoraComercialController;
-use App\Http\Controllers\ReunionController;
 use App\Http\Controllers\ServicioController;
 use App\Http\Controllers\TarifaController;
 use App\Http\Controllers\BancoController;
-use App\Http\Controllers\PorcentajeController;
 use App\Http\Controllers\TipoRespaldoController;
-use App\Http\Controllers\ModalidadController;
 use App\Http\Controllers\TipoInteraccionComercialController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\UserController;
@@ -26,6 +23,11 @@ use App\Http\Controllers\DocumentoUafController;
 use App\Http\Controllers\PlantillaDocumentoController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\BitacoraController;
+use App\Http\Controllers\EstadoController;
+use App\Http\Controllers\ResultadoHabilitacionController;
+use App\Http\Controllers\TipoDocumentoUafController;
+use App\Http\Controllers\CargoController;
+use App\Http\Controllers\AreaController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('/v1/auth')->group(function () {
@@ -44,6 +46,7 @@ Route::prefix('/v1/auth')->group(function () {
 Route::middleware('auth:sanctum')->group(function () {
     // Clientes
     Route::get('/cliente/naturalezas-juridicas', [ClienteController::class, 'naturalezasJuridicas']);
+    Route::get('/cliente/naturalezas-juridicas/requisitos', [ClienteController::class, 'requisitosNaturalezas']);
     Route::get('/cliente/instituciones', [ClienteController::class, 'clienteInstituciones']);
     Route::get('/cliente/contactos', [ClienteController::class, 'clienteContactos']);
     Route::get('/cliente/instituciones/{id}/contactos', [ClienteController::class, 'clienteInstitucionesContactos']);
@@ -66,9 +69,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Plantillas de Documentos (solo Administrador)
     Route::middleware('permission:catalogos.gestionar')->group(function () {
-        Route::get('plantillas-documentos/galeria-imagenes', [PlantillaDocumentoController::class, 'galeriaImagenes']);
         Route::post('plantillas-documentos/upload-imagen', [PlantillaDocumentoController::class, 'uploadImagen']);
-        Route::post('plantillas-documentos/{id}/preview-pdf', [PlantillaDocumentoController::class, 'previewPdf']);
         Route::apiResource('plantillas-documentos', PlantillaDocumentoController::class);
     });
 
@@ -96,18 +97,21 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('ficha-reserva-pdf', [ReservaController::class, 'imprimirFichaReserva']);
         Route::get('respaldos', [RespaldoController::class, 'index']);
         Route::get('bitacora-comercial', [BitacoraComercialController::class, 'index']);
-        Route::get('reuniones', [ReunionController::class, 'index']);
 
         // Paso 2: Confirmación de reserva (Técnico Comercial)
         Route::middleware('permission:reservas.confirmar')->group(function () {
             Route::post('confirmar-reserva', [ReservaController::class, 'confirmarReserva']);
             Route::post('finalizar-paso-1', [ReservaController::class, 'finalizarPaso1']);
             Route::post('subir-respaldo', [RespaldoController::class, 'store']);
-            Route::post('reuniones', [ReunionController::class, 'store']);
         });
 
         // Pagos con boucher (Técnico Comercial)
         Route::post('registrar-pago', [PagoController::class, 'registrarPago'])
+            ->middleware('permission:pagos.registrar');
+        Route::delete('pagos/{pagoId}', [PagoController::class, 'eliminarPago'])
+            ->middleware('permission:pagos.registrar');
+        // En espera → Liquidación (saldo, garantía y su nota de factura firmada)
+        Route::post('enviar-liquidacion', [PagoController::class, 'enviarALiquidacion'])
             ->middleware('permission:pagos.registrar');
 
         // Bitácora Comercial (Comercial, UAF, Legal, Admin)
@@ -127,6 +131,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('verificacion-habilitacion', [DocumentoCotizacionController::class, 'guardarVerificacionHabilitacion'])
             ->middleware('permission:cotizaciones.editar');
 
+        // Acta de Reunión Operativa (estado Acta); su PDF firmado va por documentos/{tipo}/subir-firmado
+        Route::get('acta-reunion-operativa/formulario', [DocumentoCotizacionController::class, 'formularioActaReunion']);
+        Route::post('acta-reunion-operativa', [DocumentoCotizacionController::class, 'guardarActaReunion'])
+            ->middleware('permission:cotizaciones.editar');
+
         // Documentos legales según naturaleza jurídica del cliente
         Route::get('documentos-legales', [DocumentoCotizacionController::class, 'documentosLegales']);
         Route::post('documentos-legales', [DocumentoCotizacionController::class, 'subirDocumentoLegal'])
@@ -142,24 +151,17 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('documentos/{documentoId}/pdf', [DocumentoCotizacionController::class, 'verPdf'])
             ->whereNumber('documentoId');
         Route::get('documentos/{tipo}/formulario', [DocumentoCotizacionController::class, 'formularioPorTipo']);
-        Route::post('documentos/{tipo}/preview', [DocumentoCotizacionController::class, 'previewPorTipo']);
         Route::post('documentos/{tipo}', [DocumentoCotizacionController::class, 'guardarPorTipo'])
             ->middleware('permission:cotizaciones.editar');
         Route::post('documentos/{tipo}/subir-firmado', [DocumentoCotizacionController::class, 'subirFirmadoPorTipo'])
             ->middleware('permission:cotizaciones.editar');
     });
 
-    // Reuniones — Rutas independientes
-    Route::get('reuniones/{id}/acta-datos', [ReunionController::class, 'obtenerActaDatos']);
-    Route::post('reuniones/{id}/acta-estructurada', [ReunionController::class, 'guardarActaEstructurada'])
-        ->middleware('permission:reservas.confirmar|cotizaciones.editar');
-    Route::post('reuniones/{id}/acta', [ReunionController::class, 'subirActa'])
-        ->middleware('permission:reservas.confirmar');
-
     // Módulo Administrativo / Pagos
     Route::get('administrativo/pagos-pendientes', [PagoController::class, 'pagosPendientes']);
     Route::get('notificaciones/pendientes', [NotificacionController::class, 'pendientes']);
-    Route::put('pagos/{id}/verificar', [PagoController::class, 'verificarPago']);
+    Route::put('pagos/{id}/verificar', [PagoController::class, 'verificarPago'])
+        ->middleware('permission:uaf.subir_c21_factura');
 
     // Tarifas y Servicios
     Route::get('servicios/ocupacion', [ServicioController::class, 'ocupacion']);
@@ -173,9 +175,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Lookups Maestros
     Route::get('bancos', [BancoController::class, 'index']);
-    Route::get('porcentajes', [PorcentajeController::class, 'index']);
+    Route::get('estados', [EstadoController::class, 'index']);
+    Route::get('resultados-habilitacion', [ResultadoHabilitacionController::class, 'index']);
+    Route::get('tipos-documento-uaf', [TipoDocumentoUafController::class, 'index']);
+    Route::get('cargos', [CargoController::class, 'index']);
+    Route::get('firmantes', [CargoController::class, 'firmantes']);
+    Route::get('areas', [AreaController::class, 'index']);
     Route::get('tipo-respaldos', [TipoRespaldoController::class, 'index']);
-    Route::get('modalidades', [ModalidadController::class, 'index']);
     Route::get('tipo-interacciones-comerciales', [TipoInteraccionComercialController::class, 'index']);
 
     // Auditoría y Bitácora del Sistema

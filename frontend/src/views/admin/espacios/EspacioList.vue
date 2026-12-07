@@ -157,7 +157,6 @@ function confirmarEliminar(espacio) {
 
 <template>
     <div class="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-xl">
-        <ConfirmDialog />
 
         <!-- Encabezado y barra de búsqueda -->
         <div class="p-5 bg-white dark:bg-surface-900 border-b border-surface-200 dark:border-surface-700 flex flex-col gap-4">

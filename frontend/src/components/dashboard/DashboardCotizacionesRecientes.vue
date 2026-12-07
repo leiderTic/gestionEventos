@@ -1,9 +1,8 @@
 <script setup>
 import { computed } from 'vue';
+import { useEstadosStore } from '@/stores/estados';
 import {
-    ETAPAS_PROCESO,
-    obtenerEstadoPaso,
-    obtenerTituloEtapa,
+    obtenerEstado,
     formatMoneda,
     formatFechaCorta,
     calcularDiasEvento,
@@ -25,9 +24,9 @@ const props = defineProps({
         type: Boolean,
         default: false
     },
-    etapaActiva: {
+    estadoActivo: {
         type: String,
-        default: ETAPAS_PROCESO.TODAS
+        default: null
     },
     puedeCrear: {
         type: Boolean,
@@ -37,7 +36,10 @@ const props = defineProps({
 
 const emit = defineEmits(['resetFiltro']);
 
-const etiquetaEtapaActiva = computed(() => obtenerTituloEtapa(props.etapaActiva));
+const estadosStore = useEstadosStore();
+const etiquetaEtapaActiva = computed(() =>
+    props.estadoActivo ? estadosStore.porCodigo[props.estadoActivo]?.nombre || props.estadoActivo : 'Todos los estados'
+);
 </script>
 
 <template>
@@ -52,7 +54,7 @@ const etiquetaEtapaActiva = computed(() => obtenerTituloEtapa(props.etapaActiva)
                     {{ etiquetaEtapaActiva }} ({{ cotizaciones.length }})
                 </span>
                 <button
-                    v-if="etapaActiva !== ETAPAS_PROCESO.TODAS"
+                    v-if="estadoActivo"
                     type="button"
                     @click="emit('resetFiltro')"
                     class="text-xs text-primary hover:underline font-semibold cursor-pointer bg-transparent border-0 p-0"
@@ -152,8 +154,8 @@ const etiquetaEtapaActiva = computed(() => obtenerTituloEtapa(props.etapaActiva)
                                 Bs {{ formatMoneda(item.monto_total) }}
                             </span>
                             <Tag
-                                :severity="obtenerEstadoPaso(item).severity"
-                                :value="obtenerEstadoPaso(item).label"
+                                :severity="obtenerEstado(item).severity"
+                                :value="obtenerEstado(item).label"
                                 class="!text-[11px] !px-2 !py-0.5 mt-0.5"
                             />
                         </div>
@@ -169,7 +171,7 @@ const etiquetaEtapaActiva = computed(() => obtenerTituloEtapa(props.etapaActiva)
                 No existen expedientes en <strong>{{ etiquetaEtapaActiva }}</strong>.
             </p>
             <Button
-                v-if="etapaActiva !== ETAPAS_PROCESO.TODAS"
+                v-if="estadoActivo"
                 label="Ver todas las etapas"
                 size="small"
                 text

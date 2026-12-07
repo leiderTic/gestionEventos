@@ -13,7 +13,7 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['alias', 'name', 'username', 'email', 'password', 'activo'])]
+#[Fillable(['alias', 'name', 'username', 'email', 'telefono', 'contacto_oficial', 'password', 'activo', 'area_id', 'cargo_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -36,12 +36,42 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'activo' => 'boolean',
+            'contacto_oficial' => 'boolean',
         ];
     }
 
     public function cotizaciones()
     {
         return $this->hasMany(Cotizacion::class);
+    }
+
+    public function cargo()
+    {
+        return $this->belongsTo(Cargo::class);
+    }
+
+    /**
+     * Iniciales del nombre para las "moscas" de las notas (Riery Mauricio Rodríguez Reynal → RMRR).
+     */
+    public function iniciales(): string
+    {
+        return collect(preg_split('/\s+/u', trim($this->name)))
+            ->reject(fn($p) => in_array(mb_strtolower($p), ['de', 'del', 'la', 'las', 'los', 'y'], true))
+            ->map(fn($p) => mb_strtoupper(mb_substr($p, 0, 1)))
+            ->join('');
+    }
+
+    /**
+     * Moscas de una nota: iniciales de la cadena de firmantes separadas por "/".
+     */
+    public static function moscas(?self ...$personas): string
+    {
+        return collect($personas)->filter()->map->iniciales()->join('/');
+    }
+
+    public function area()
+    {
+        return $this->belongsTo(Area::class);
     }
 
     /**
@@ -56,8 +86,23 @@ class User extends Authenticatable
             'username' => $this->username,
             'email' => $this->email,
             'activo' => $this->activo,
+            'area' => $this->area ? ['id' => $this->area->id, 'codigo' => $this->area->codigo, 'nombre' => $this->area->nombre] : null,
             'roles' => $this->getRoleNames()->values(),
             'permissions' => $this->getAllPermissions()->pluck('name')->values(),
+        ];
+    }
+
+    /**
+     * Canales oficiales de coordinación que citan todas las notas e informes: teléfono y correo del usuario
+     * marcado como contacto oficial (no del que emite la nota). Se cambia marcando a otro usuario en Usuarios.
+     */
+    public static function canalesOficiales(): array
+    {
+        $contacto = self::where('contacto_oficial', true)->first();
+
+        return [
+            'telefono' => $contacto?->telefono ?? '',
+            'correo_electronico' => $contacto?->email ?? '',
         ];
     }
 }

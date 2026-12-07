@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\Banco;
 use App\Models\TipoRespaldo;
-use App\Models\Porcentaje;
 
 class MasterDataSeeder extends Seeder
 {
@@ -45,14 +44,5 @@ class MasterDataSeeder extends Seeder
             TipoRespaldo::updateOrCreate(['descripcion' => $tipo]);
         }
 
-        // Porcentajes
-        $porcentajes = [
-            ['descripcion' => 'Anticipo Reserva', 'porcentaje' => 20],
-            ['descripcion' => 'Saldo Pendiente', 'porcentaje' => 80],
-            ['descripcion' => 'Pago Total', 'porcentaje' => 100],
-        ];
-        foreach ($porcentajes as $p) {
-            Porcentaje::updateOrCreate(['descripcion' => $p['descripcion']], $p);
-        }
     }
 }

@@ -1,9 +1,8 @@
 <template>
     <div class="flex flex-col gap-5">
-        <Toast />
 
         <!-- BENTO STATS EJECUTIVAS (Métricas Legales del Período) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <!-- 1. Total Expedientes en Legal -->
             <div class="p-4 bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl shadow-xs flex items-center justify-between">
                 <div>
@@ -15,34 +14,6 @@
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20">
                     <i class="pi pi-shield text-xl"></i>
-                </div>
-            </div>
-
-            <!-- 2. En Revisión / Minuta -->
-            <div class="p-4 bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl shadow-xs flex items-center justify-between">
-                <div>
-                    <span class="text-xs font-bold text-surface-600 dark:text-surface-300 block">En Revisión Jurídica</span>
-                    <span class="text-2xl font-black text-amber-600 dark:text-amber-400 mt-0.5 block">
-                        {{ metricasLegal.enRevision }}
-                    </span>
-                    <span class="text-[0.72rem] text-surface-500">pendientes de minuta o dictamen</span>
-                </div>
-                <div class="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20">
-                    <i class="pi pi-file-edit text-xl"></i>
-                </div>
-            </div>
-
-            <!-- 3. Contratos Formalizados -->
-            <div class="p-4 bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl shadow-xs flex items-center justify-between">
-                <div>
-                    <span class="text-xs font-bold text-surface-600 dark:text-surface-300 block">Contratos Firmados</span>
-                    <span class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5 block">
-                        {{ metricasLegal.formalizados }}
-                    </span>
-                    <span class="text-[0.72rem] text-surface-500">con contrato final suscrito</span>
-                </div>
-                <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20">
-                    <i class="pi pi-check-circle text-xl"></i>
                 </div>
             </div>
 
@@ -174,12 +145,11 @@
                 </Column>
 
                 <!-- 6. Estado Legal -->
-                <Column header="Estado Legal" style="min-width: 140px">
+                <Column header="Etapa" style="min-width: 140px">
                     <template #body="{ data }">
                         <Tag
-                            :severity="data.paso >= 7 ? 'success' : 'warn'"
-                            :value="data.paso >= 7 ? 'Contrato Firmado' : 'Revisión y Minuta'"
-                            class="text-xs !py-0.5 !px-2 font-bold uppercase tracking-tight"
+                            :severity="obtenerEstado(data).severity"
+                            :value="`${obtenerEstado(data).orden}. ${obtenerEstado(data).label}`"
                         />
                     </template>
                 </Column>
@@ -208,6 +178,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
 import cotizacionServices from '@/services/cotizacion.services';
+import { obtenerEstado } from '@/utils/cotizacionProcesos';
 
 const router = useRouter();
 const toast = useToast();
@@ -239,28 +210,10 @@ const cargarCotizaciones = async () => {
 };
 
 // Métricas de la Bandeja Legal
-const metricasLegal = computed(() => {
-    const total = cotizaciones.value.length;
-    let enRevision = 0;
-    let formalizados = 0;
-    let montoTotalContratado = 0;
-
-    cotizaciones.value.forEach(c => {
-        if (c.paso >= 7) {
-            formalizados++;
-        } else {
-            enRevision++;
-        }
-        montoTotalContratado += parseFloat(c.monto_total || 0);
-    });
-
-    return {
-        total,
-        enRevision,
-        formalizados,
-        montoTotalContratado
-    };
-});
+const metricasLegal = computed(() => ({
+    total: cotizaciones.value.length,
+    montoTotalContratado: cotizaciones.value.reduce((acc, c) => acc + parseFloat(c.monto_total || 0), 0)
+}));
 
 // Filtro de búsqueda
 const cotizacionesFiltradas = computed(() => {

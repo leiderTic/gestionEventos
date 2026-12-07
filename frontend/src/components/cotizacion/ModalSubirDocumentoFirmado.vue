@@ -12,8 +12,8 @@
                         Subir Documento Firmado
                     </h3>
                     <p class="text-xs text-muted-color m-0 mt-0.5">
-                        {{ tituloDocumento }} · CITE: <b class="text-surface-700 dark:text-surface-200">{{
-                            documento?.cite || 'S/N' }}</b>
+                        {{ tituloDocumento }}<template v-if="documento?.cite"> · CITE: <b class="text-surface-700 dark:text-surface-200">{{
+                            documento.cite }}</b></template>
                     </p>
                 </div>
             </div>
@@ -101,11 +101,15 @@ const archivoSeleccionado = ref(null);
 const fileInput = ref(null);
 const subiendo = ref(false);
 
-const tituloDocumento = computed(() =>
-    props.tipoDocumento === 'respuesta-servicios-adicionales'
-        ? 'Respuesta a Solicitud de Servicios Adicionales'
-        : 'Respuesta a Solicitud de Cotización por Arrendamiento'
-);
+// Nombre visible por tipo de ruta (el mismo slug que recibe documentos/{tipo}/subir-firmado)
+const TITULOS_DOCUMENTO = {
+    'respuesta-arrendamiento': 'Respuesta a Solicitud de Cotización por Arrendamiento',
+    'respuesta-servicios-adicionales': 'Respuesta a Solicitud de Servicios Adicionales',
+    'verificacion-habilitacion': 'Formulario de Verificación de Habilitación',
+    'emision-factura': 'Nota Interna de Emisión de Factura',
+    'acta-reunion-operativa': 'Acta de Reunión Operativa',
+};
+const tituloDocumento = computed(() => TITULOS_DOCUMENTO[props.tipoDocumento] || 'Documento');
 
 watch(
     () => props.visible,

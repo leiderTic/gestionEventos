@@ -1,46 +1,27 @@
 <template>
-    <div
-        class="bg-surface-0 dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 shadow-xs overflow-hidden mt-8"
-    >
-        <!-- HEADER DE SECCIÓN -->
-        <div
-            class="px-5 py-4 border-b border-surface-200 dark:border-surface-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-50/50 dark:bg-surface-900/60"
-        >
+    <div class="bg-surface-0 dark:bg-surface-900 rounded-xl border border-surface-200 dark:border-surface-800 shadow-xs overflow-hidden mt-8">
+        <!-- ENCABEZADO -->
+        <div class="px-5 py-4 border-b border-surface-200 dark:border-surface-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-surface-50/50 dark:bg-surface-900/60">
             <div class="flex items-center gap-3">
-                <div
-                    class="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0"
-                >
+                <div class="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                     <i class="pi pi-comments text-base"></i>
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
-                        <h3 class="text-base font-bold text-surface-900 dark:text-surface-0 m-0 leading-tight">
-                            Bitácora Comercial
-                        </h3>
-                        <Tag :value="String(totalRegistros)" severity="secondary" rounded class="text-xs font-bold px-2" />
+                        <h3 class="text-base font-bold text-surface-900 dark:text-surface-0 m-0 leading-tight">Bitácora Comercial</h3>
+                        <Badge :value="totalRegistros" severity="secondary" />
                     </div>
                     <p class="text-xs text-surface-500 dark:text-surface-400 m-0 mt-0.5 font-medium">
-                        Línea de tiempo de interacciones comerciales con el solicitante.
+                        Quién se comunicó con el solicitante, cuándo y por qué canal.
                     </p>
                 </div>
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                <!-- Filtro rápido por canal cuando existen registros -->
-                <Select
-                    v-if="totalRegistros > 0"
-                    v-model="filtroCanal"
-                    :options="opcionesFiltro"
-                    optionLabel="label"
-                    optionValue="value"
-                    class="text-xs w-44"
-                    size="small"
-                />
                 <Button
                     v-if="canEditar"
                     label="Nueva Interacción"
                     icon="pi pi-plus"
-                    severity="primary"
                     size="small"
                     class="font-bold text-xs shrink-0"
                     @click="abrirModal"
@@ -48,88 +29,123 @@
             </div>
         </div>
 
-        <!-- CONTENIDO: TIMELINE O ESTADO VACÍO COMPACTO -->
-        <div class="p-5 sm:p-6">
-            <Timeline
-                v-if="itemsFiltrados.length > 0"
-                :value="itemsFiltrados"
-                class="bitacora-timeline"
-            >
-                <template #opposite="slotProps">
-                    <div class="hidden sm:flex flex-col items-end pr-2 text-right">
-                        <span class="text-xs font-bold text-surface-800 dark:text-surface-100">
-                            {{ formatFecha(slotProps.item.fecha) }}
-                        </span>
-                        <div class="flex items-center gap-1.5 mt-1 text-[11px] text-surface-500 dark:text-surface-400">
-                            <span>{{ slotProps.item.usuarioNombre }}</span>
-                            <Avatar
-                                :label="getIniciales(slotProps.item.usuarioNombre)"
-                                shape="circle"
-                                class="!w-5 !h-5 !text-[9px] font-bold bg-primary/15 text-primary"
-                            />
-                        </div>
-                    </div>
-                </template>
-
-                <template #marker="slotProps">
-                    <span
-                        class="flex w-7 h-7 items-center justify-center rounded-full border-2 shadow-2xs shrink-0"
-                        :class="slotProps.item.nodeBgClass"
-                    >
-                        <i :class="[slotProps.item.icon, 'text-[11px]']"></i>
-                    </span>
-                </template>
-
-                <template #content="slotProps">
-                    <div
-                        class="mb-4 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-50/50 dark:bg-surface-900/50 p-3.5 hover:shadow-xs transition-shadow"
-                    >
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                            <Tag :severity="slotProps.item.tagSeverity" class="text-[11px] font-bold">
-                                <span class="flex items-center gap-1.5">
-                                    <i :class="[slotProps.item.icon, 'text-[10px]']"></i>
-                                    {{ slotProps.item.titulo }}
-                                </span>
-                            </Tag>
-                            <span class="sm:hidden text-[11px] text-surface-500 font-medium">
-                                {{ formatFecha(slotProps.item.fecha) }} · {{ slotProps.item.usuarioNombre }}
-                            </span>
-                        </div>
-                        <p class="text-sm text-surface-700 dark:text-surface-200 m-0 leading-relaxed whitespace-pre-line">
-                            {{ slotProps.item.descripcion }}
-                        </p>
-                    </div>
-                </template>
-            </Timeline>
-
-            <!-- Estado vacío compacto -->
-            <div
-                v-else
-                class="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-4 rounded-xl border border-dashed border-surface-300 dark:border-surface-700 bg-surface-50/40 dark:bg-surface-900/30"
-            >
-                <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-400 flex items-center justify-center shrink-0">
-                        <i class="pi pi-comments text-base"></i>
-                    </div>
-                    <div>
-                        <p class="text-xs font-bold text-surface-700 dark:text-surface-200 m-0">
-                            {{ totalRegistros > 0 ? 'Sin coincidencias para el canal seleccionado' : 'No existen interacciones comerciales registradas' }}
-                        </p>
-                        <p class="text-[11px] text-surface-500 m-0 mt-0.5">
-                            {{ totalRegistros > 0 ? 'Cambia el filtro superior para ver todas las interacciones.' : 'Registra llamadas, WhatsApp, correos o visitas para mantener la trazabilidad comercial.' }}
-                        </p>
-                    </div>
+        <!-- CONTENIDO: LÍNEA DE TIEMPO + RESUMEN -->
+        <div class="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <div :class="totalRegistros > 0 ? 'lg:col-span-8' : 'lg:col-span-12'">
+                <!-- Filtro activo -->
+                <div v-if="hayFiltros" class="flex flex-wrap items-center gap-2 mb-4">
+                    <span class="text-xs font-bold uppercase tracking-wide text-surface-600 dark:text-surface-400">Filtrando por</span>
+                    <Chip v-if="usuarioFiltrado" :label="usuarioFiltrado.nombre" removable class="!text-xs" @remove="filtroUsuario = null" />
+                    <Chip v-if="canalFiltrado" :label="canalFiltrado.canal" :icon="canalFiltrado.icon" removable class="!text-xs" @remove="filtroCanal = null" />
                 </div>
-                <Button
-                    v-if="canEditar && totalRegistros === 0"
-                    label="Registrar primera interacción"
-                    icon="pi pi-plus"
-                    size="small"
-                    outlined
-                    class="text-xs font-bold shrink-0"
-                    @click="abrirModal"
-                />
+
+                <Timeline v-if="itemsFiltrados.length > 0" :value="itemsFiltrados" class="bitacora-timeline">
+                    <template #marker="{ item }">
+                        <span
+                            class="flex w-8 h-8 items-center justify-center rounded-full border shrink-0 bg-surface-0 dark:bg-surface-900 border-surface-300 dark:border-surface-700"
+                            v-tooltip.left="item.canal"
+                        >
+                            <i :class="[item.icon, item.iconClass, 'text-sm']"></i>
+                        </span>
+                    </template>
+
+                    <template #content="{ item }">
+                        <div class="mb-3 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 px-4 py-3 hover:shadow-xs transition-shadow">
+                            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                    <Avatar :label="item.autor.iniciales" shape="circle" size="small" class="font-bold shrink-0" :class="item.autor.avatarClass" />
+                                    <span class="text-sm font-bold text-surface-900 dark:text-surface-0">{{ item.autor.nombre }}</span>
+                                    <Tag :value="item.autor.areaNombre" :severity="item.autor.areaSeverity" class="!text-xs !py-0" />
+                                    <span class="inline-flex items-center gap-1 text-xs font-semibold text-surface-600 dark:text-surface-300">
+                                        <i :class="[item.icon, item.iconClass, 'text-xs']"></i>
+                                        {{ item.canal }}
+                                    </span>
+                                </div>
+                                <span class="text-xs text-surface-500 dark:text-surface-400 whitespace-nowrap" v-tooltip.top="formatFecha(item.fecha)">
+                                    {{ tiempoRelativo(item.fecha) }} · {{ formatFecha(item.fecha) }}
+                                </span>
+                            </div>
+                            <p class="text-sm text-surface-700 dark:text-surface-200 m-0 mt-2 leading-relaxed whitespace-pre-line">{{ item.descripcion }}</p>
+                        </div>
+                    </template>
+                </Timeline>
+
+                <!-- Estado vacío -->
+                <div
+                    v-else
+                    class="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-4 rounded-xl border border-dashed border-surface-300 dark:border-surface-700 bg-surface-50/40 dark:bg-surface-900/30"
+                >
+                    <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-400 flex items-center justify-center shrink-0">
+                            <i class="pi pi-comments text-base"></i>
+                        </div>
+                        <div>
+                            <p class="text-sm font-bold text-surface-700 dark:text-surface-200 m-0">
+                                {{ totalRegistros > 0 ? 'Sin coincidencias para los filtros seleccionados' : 'No existen interacciones comerciales registradas' }}
+                            </p>
+                            <p class="text-xs text-surface-500 m-0 mt-0.5">
+                                {{ totalRegistros > 0 ? 'Quita un filtro para ver más interacciones.' : 'Registra llamadas, WhatsApp, correos o visitas para mantener la trazabilidad comercial.' }}
+                            </p>
+                        </div>
+                    </div>
+                    <Button v-if="totalRegistros > 0" label="Limpiar filtros" size="small" text class="text-xs font-bold shrink-0" @click="limpiarFiltros" />
+                    <Button
+                        v-else-if="canEditar"
+                        label="Registrar primera interacción"
+                        icon="pi pi-plus"
+                        size="small"
+                        outlined
+                        class="text-xs font-bold shrink-0"
+                        @click="abrirModal"
+                    />
+                </div>
             </div>
+
+            <!-- RESUMEN: participantes y canales (clic para filtrar) -->
+            <aside v-if="totalRegistros > 0" class="lg:col-span-4 flex flex-col gap-4 lg:sticky lg:top-20">
+                <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+                    <div class="px-4 py-2.5 bg-surface-50 dark:bg-surface-800/40 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wide text-surface-600 dark:text-surface-300">Participantes</span>
+                        <span class="text-xs font-semibold text-surface-500">{{ participantes.length }}</span>
+                    </div>
+                    <button
+                        v-for="p in participantes"
+                        :key="p.id"
+                        type="button"
+                        class="w-full flex items-center gap-3 px-4 py-2.5 text-left border-0 border-b last:border-b-0 border-surface-100 dark:border-surface-800 cursor-pointer transition-colors"
+                        :class="filtroUsuario === p.id ? 'bg-primary/10' : 'bg-transparent hover:bg-surface-50 dark:hover:bg-surface-800/50'"
+                        @click="alternarUsuario(p.id)"
+                    >
+                        <Avatar :label="p.iniciales" shape="circle" class="font-bold shrink-0" :class="p.avatarClass" />
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-bold text-surface-900 dark:text-surface-0 truncate">{{ p.nombre }}</div>
+                            <Tag :value="p.areaNombre" :severity="p.areaSeverity" class="!text-xs !py-0 mt-0.5" />
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-base font-extrabold text-surface-900 dark:text-surface-0 leading-none">{{ p.cantidad }}</div>
+                            <div class="text-xs text-surface-500 mt-0.5">{{ tiempoRelativo(p.ultimaFecha) }}</div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="rounded-xl border border-surface-200 dark:border-surface-800 overflow-hidden">
+                    <div class="px-4 py-2.5 bg-surface-50 dark:bg-surface-800/40 border-b border-surface-200 dark:border-surface-800">
+                        <span class="text-xs font-bold uppercase tracking-wide text-surface-600 dark:text-surface-300">Canales</span>
+                    </div>
+                    <button
+                        v-for="c in resumenCanales"
+                        :key="c.id"
+                        type="button"
+                        class="w-full flex items-center gap-2.5 px-4 py-2 text-left border-0 border-b last:border-b-0 border-surface-100 dark:border-surface-800 cursor-pointer transition-colors"
+                        :class="filtroCanal === c.id ? 'bg-primary/10' : 'bg-transparent hover:bg-surface-50 dark:hover:bg-surface-800/50'"
+                        @click="alternarCanal(c.id)"
+                    >
+                        <i :class="[c.icon, c.iconClass, 'text-sm']"></i>
+                        <span class="text-sm text-surface-700 dark:text-surface-200 flex-1">{{ c.canal }}</span>
+                        <Badge :value="c.cantidad" severity="secondary" />
+                    </button>
+                </div>
+            </aside>
         </div>
 
         <!-- MODAL PARA NUEVA INTERACCIÓN -->
@@ -215,167 +231,215 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive } from "vue";
-import { useToast } from "primevue/usetoast";
+import { ref, computed, reactive, onMounted } from 'vue';
+import { useToast } from 'primevue/usetoast';
+import tipoInteraccionComercialServices from '@/services/tipoInteraccionComercial.services';
 
 const toast = useToast();
 
 const props = defineProps({
     gestiones: {
         type: Array,
-        default: () => [],
+        default: () => []
     },
     saving: {
         type: Boolean,
-        default: false,
+        default: false
     },
     canEditar: {
         type: Boolean,
-        default: false,
-    },
+        default: false
+    }
 });
 
-const emit = defineEmits(["guardar"]);
+const emit = defineEmits(['guardar']);
 
 const modalVisible = ref(false);
-const filtroCanal = ref("TODOS");
+const filtroCanal = ref(null);
+const filtroUsuario = ref(null);
 
-const canales = [
-    { id: 1, descripcion: "Llamada telefónica", icon: "pi pi-phone", colorClass: "text-blue-600 dark:text-blue-400" },
-    { id: 4, descripcion: "WhatsApp / Mensajería", icon: "pi pi-whatsapp", colorClass: "text-emerald-600 dark:text-emerald-400" },
-    { id: 3, descripcion: "Correo Electrónico", icon: "pi pi-envelope", colorClass: "text-purple-600 dark:text-purple-400" },
-    { id: 2, descripcion: "Reunión Presencial / Virtual", icon: "pi pi-users", colorClass: "text-amber-600 dark:text-amber-400" },
-    { id: 5, descripcion: "Visita Guiada al Recinto", icon: "pi pi-map-marker", colorClass: "text-teal-600 dark:text-teal-400" },
+// Catálogo de canales desde la tabla `tipo_interacciones_comerciales`
+const catalogoCanales = ref([]);
+
+onMounted(async () => {
+    try {
+        const { data } = await tipoInteraccionComercialServices.listar();
+        catalogoCanales.value = data || [];
+    } catch (e) {
+        catalogoCanales.value = [];
+    }
+});
+
+// Presentación visual (no es dato): ícono y color según el nombre del canal
+const PRESENTACION_CANAL = [
+    { clave: 'whatsapp', icon: 'pi pi-whatsapp', colorClass: 'text-emerald-600 dark:text-emerald-400' },
+    { clave: 'correo', icon: 'pi pi-envelope', colorClass: 'text-purple-600 dark:text-purple-400' },
+    { clave: 'llamada', icon: 'pi pi-phone', colorClass: 'text-sky-600 dark:text-sky-400' },
+    { clave: 'visita', icon: 'pi pi-map-marker', colorClass: 'text-teal-600 dark:text-teal-400' },
+    { clave: 'reuni', icon: 'pi pi-users', colorClass: 'text-amber-600 dark:text-amber-400' }
 ];
 
-const opcionesFiltro = computed(() => [
-    { label: "Todos los canales", value: "TODOS" },
-    ...canales.map(c => ({ label: c.descripcion, value: c.id })),
-]);
+const presentacionCanal = (descripcion = '') => {
+    const texto = descripcion.toLowerCase();
+    return PRESENTACION_CANAL.find((p) => texto.includes(p.clave)) || { icon: 'pi pi-comment', colorClass: 'text-primary' };
+};
 
-const getCanalInfo = (tipoId, tipoTexto = "") => {
-    if (tipoId) {
-        const found = canales.find((c) => c.id === Number(tipoId));
-        if (found) return found;
-    }
-    const lower = (tipoTexto || "").toLowerCase();
-    if (lower.includes("whatsapp")) return canales[1];
-    if (lower.includes("correo") || lower.includes("email")) return canales[2];
-    if (lower.includes("llamada")) return canales[0];
-    if (lower.includes("visita")) return canales[4];
-    if (lower.includes("reunión") || lower.includes("reunion")) return canales[3];
+const canales = computed(() =>
+    catalogoCanales.value.map((c) => ({ id: c.id, descripcion: c.descripcion, ...presentacionCanal(c.descripcion) }))
+);
+
+const getCanalInfo = (id) => canales.value.find((c) => c.id === Number(id)) || { descripcion: '', ...presentacionCanal() };
+
+// Presentación por área del autor (mismo criterio de color que los estados)
+const PRESENTACION_AREA = {
+    COMERCIAL: { severity: 'warn', avatarClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200' },
+    UAF: { severity: 'info', avatarClass: 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200' },
+    LEGAL: { severity: 'info', avatarClass: 'bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200' }
+};
+const PRESENTACION_AREA_DEFECTO = { severity: 'secondary', avatarClass: 'bg-primary/15 text-primary' };
+
+const getIniciales = (nombre) => {
+    const partes = String(nombre || '?').trim().split(/\s+/);
+    return ((partes[0]?.[0] || '') + (partes[1]?.[0] || '')).toUpperCase();
+};
+
+const describirAutor = (user) => {
+    const rol = user?.roles?.[0]?.name || 'Usuario';
+    const presentacion = PRESENTACION_AREA[user?.area?.codigo] || PRESENTACION_AREA_DEFECTO;
     return {
-        id: tipoId || 1,
-        descripcion: tipoTexto || "Seguimiento Comercial",
-        icon: "pi pi-comment",
-        colorClass: "text-primary",
+        id: user?.id ?? 0,
+        nombre: user?.name || 'Usuario no identificado',
+        iniciales: getIniciales(user?.name),
+        rol,
+        areaNombre: user?.area?.nombre || rol,
+        areaSeverity: presentacion.severity,
+        avatarClass: presentacion.avatarClass
     };
 };
 
 const form = reactive({
-    tipo_interaccion_id: 1,
+    tipo_interaccion_id: null,
     fecha: new Date(),
-    descripcion: "",
+    descripcion: ''
 });
 
 const abrirModal = () => {
-    form.tipo_interaccion_id = 1;
+    form.tipo_interaccion_id = canales.value[0]?.id ?? null;
     form.fecha = new Date();
-    form.descripcion = "";
+    form.descripcion = '';
     modalVisible.value = true;
 };
 
 const submitForm = () => {
     if (!form.tipo_interaccion_id || !form.fecha || !form.descripcion?.trim()) {
         toast.add({
-            severity: "warn",
-            summary: "Datos incompletos",
-            detail: "Por favor seleccione un canal e ingrese el detalle de la interacción.",
-            life: 3500,
+            severity: 'warn',
+            summary: 'Datos incompletos',
+            detail: 'Por favor seleccione un canal e ingrese el detalle de la interacción.',
+            life: 3500
         });
         return;
     }
-    emit("guardar", {
+    emit('guardar', {
         tipo_interaccion_id: form.tipo_interaccion_id,
         fecha: form.fecha,
-        descripcion: form.descripcion.trim(),
+        descripcion: form.descripcion.trim()
     });
     modalVisible.value = false;
 };
 
 const totalRegistros = computed(() => (props.gestiones || []).length);
 
-const itemsOrdenados = computed(() => {
-    return (props.gestiones || [])
+const items = computed(() =>
+    (props.gestiones || [])
         .map((g) => {
-            const canalDesc = g.tipo_interaccion?.descripcion || g.tipoInteraccion?.descripcion || "";
-            const canalInfo = getCanalInfo(g.tipo_interaccion_id, canalDesc);
-
-            let tagSeverity = "info";
-            let nodeBgClass = "bg-blue-50 border-blue-500 text-blue-600 dark:bg-blue-950 dark:text-blue-300";
-
-            if (canalInfo.id === 4) {
-                tagSeverity = "success";
-                nodeBgClass = "bg-emerald-50 border-emerald-500 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300";
-            } else if (canalInfo.id === 3) {
-                tagSeverity = "secondary";
-                nodeBgClass = "bg-purple-50 border-purple-500 text-purple-600 dark:bg-purple-950 dark:text-purple-300";
-            } else if (canalInfo.id === 5) {
-                tagSeverity = "contrast";
-                nodeBgClass = "bg-teal-50 border-teal-500 text-teal-600 dark:bg-teal-950 dark:text-teal-300";
-            } else if (canalInfo.id === 2) {
-                tagSeverity = "warn";
-                nodeBgClass = "bg-amber-50 border-amber-500 text-amber-600 dark:bg-amber-950 dark:text-amber-300";
-            }
-
+            const canal = g.tipo_interaccion?.descripcion || getCanalInfo(g.tipo_interaccion_id).descripcion || 'Seguimiento';
+            const presentacion = presentacionCanal(canal);
             return {
                 id: g.id,
-                canalId: canalInfo.id,
+                canalId: g.tipo_interaccion_id,
+                canal,
+                icon: presentacion.icon,
+                iconClass: presentacion.colorClass,
                 fecha: g.fecha,
-                titulo: canalDesc || canalInfo.descripcion,
                 descripcion: g.descripcion,
-                usuarioNombre: g.user?.name || "Ejecutivo Comercial",
-                icon: canalInfo.icon,
-                tagSeverity,
-                nodeBgClass,
+                autor: describirAutor(g.user)
             };
         })
-        .sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0));
+        .sort((a, b) => new Date(b.fecha || 0) - new Date(a.fecha || 0))
+);
+
+// Participantes únicos con su cantidad de registros y última interacción
+const participantes = computed(() => {
+    const mapa = new Map();
+    items.value.forEach((i) => {
+        const p = mapa.get(i.autor.id) || { ...i.autor, cantidad: 0, ultimaFecha: i.fecha };
+        p.cantidad++;
+        mapa.set(i.autor.id, p);
+    });
+    return [...mapa.values()].sort((a, b) => b.cantidad - a.cantidad);
 });
 
-const itemsFiltrados = computed(() => {
-    if (filtroCanal.value === "TODOS") return itemsOrdenados.value;
-    return itemsOrdenados.value.filter(i => Number(i.canalId) === Number(filtroCanal.value));
+// Canales usados en la bitácora con su cantidad
+const resumenCanales = computed(() => {
+    const mapa = new Map();
+    items.value.forEach((i) => {
+        const c = mapa.get(i.canalId) || { id: i.canalId, canal: i.canal, icon: i.icon, iconClass: i.iconClass, cantidad: 0 };
+        c.cantidad++;
+        mapa.set(i.canalId, c);
+    });
+    return [...mapa.values()].sort((a, b) => b.cantidad - a.cantidad);
 });
 
-const getIniciales = (nombre) => {
-    const parts = String(nombre || "EC").trim().split(/\s+/);
-    return (parts[0]?.[0] || "E") + (parts[1]?.[0] || "");
+const itemsFiltrados = computed(() =>
+    items.value.filter(
+        (i) =>
+            (filtroUsuario.value === null || i.autor.id === filtroUsuario.value) &&
+            (filtroCanal.value === null || Number(i.canalId) === Number(filtroCanal.value))
+    )
+);
+
+const hayFiltros = computed(() => filtroUsuario.value !== null || filtroCanal.value !== null);
+const usuarioFiltrado = computed(() => participantes.value.find((p) => p.id === filtroUsuario.value));
+const canalFiltrado = computed(() => resumenCanales.value.find((c) => c.id === filtroCanal.value));
+
+const alternarUsuario = (id) => {
+    filtroUsuario.value = filtroUsuario.value === id ? null : id;
+};
+
+const alternarCanal = (id) => {
+    filtroCanal.value = filtroCanal.value === id ? null : id;
+};
+
+const limpiarFiltros = () => {
+    filtroUsuario.value = null;
+    filtroCanal.value = null;
 };
 
 const formatFecha = (val) => {
-    if (!val) return "-";
+    if (!val) return '-';
     const d = new Date(val);
     if (isNaN(d.getTime())) return String(val);
-    return d.toLocaleDateString("es-BO", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-    });
+    return d.toLocaleDateString('es-BO', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
+const tiempoRelativo = (val) => {
+    const d = new Date(val);
+    if (!val || isNaN(d.getTime())) return '';
+    const minutos = Math.round((d.getTime() - Date.now()) / 60000);
+    const rtf = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+    if (Math.abs(minutos) < 60) return rtf.format(minutos, 'minute');
+    const horas = Math.round(minutos / 60);
+    if (Math.abs(horas) < 24) return rtf.format(horas, 'hour');
+    const dias = Math.round(horas / 24);
+    if (Math.abs(dias) < 30) return rtf.format(dias, 'day');
+    return rtf.format(Math.round(dias / 30), 'month');
 };
 </script>
 
 <style scoped>
+/* Línea de tiempo alineada a la izquierda: el autor y la fecha van dentro de la tarjeta */
 :deep(.bitacora-timeline .p-timeline-event-opposite) {
-    flex: 0 0 185px;
-    padding-left: 0;
-}
-
-@media (max-width: 639px) {
-    :deep(.bitacora-timeline .p-timeline-event-opposite) {
-        display: none;
-    }
+    display: none;
 }
 </style>

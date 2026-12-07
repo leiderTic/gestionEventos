@@ -73,5 +73,8 @@ export default {
     },
     naturalezasJuridicas: () => {
         return Api().get('cliente/naturalezas-juridicas');
+    },
+    requisitosNaturalezas: () => {
+        return Api().get('cliente/naturalezas-juridicas/requisitos');
     }
 }

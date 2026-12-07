@@ -9,12 +9,15 @@ use Illuminate\Support\Facades\Auth;
 
 class BitacoraComercialController extends Controller
 {
+    /** Autor con su área y rol para identificar quién registró cada interacción. */
+    private const RELACIONES = ['tipoInteraccion', 'user:id,name,area_id', 'user.area:id,codigo,nombre', 'user.roles:id,name'];
+
     /**
      * Listado cronológico de interacciones comerciales por cotización.
      */
     public function index($cotizacionId)
     {
-        $seguimientos = BitacoraComercial::with(['tipoInteraccion', 'user'])
+        $seguimientos = BitacoraComercial::with(self::RELACIONES)
             ->where('cotizacion_id', $cotizacionId)
             ->orderBy('fecha', 'desc')
             ->get();
@@ -46,6 +49,6 @@ class BitacoraComercialController extends Controller
             'descripcion' => trim($validated['descripcion']),
         ]);
 
-        return response()->json($registro->load(['tipoInteraccion', 'user']), 201);
+        return response()->json($registro->load(self::RELACIONES), 201);
     }
 }

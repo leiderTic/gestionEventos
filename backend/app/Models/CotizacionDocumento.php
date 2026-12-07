@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class CotizacionDocumento extends Model
 {
@@ -16,6 +17,7 @@ class CotizacionDocumento extends Model
         'cotizacion_id',
         'plantilla_id',
         'codigo_tipo',
+        'estado_id',
         'fecha',
         'cite',
         'del',
@@ -39,9 +41,22 @@ class CotizacionDocumento extends Model
         'snapshot_datos' => 'array',
     ];
 
+    /** Un documento pertenece a la etapa en que se registró (un tipo puede repetirse en otra etapa). */
+    protected static function booted(): void
+    {
+        static::creating(function (self $doc) {
+            $doc->estado_id ??= Cotizacion::whereKey($doc->cotizacion_id)->value('estado_id');
+        });
+    }
+
     public function cotizacion(): BelongsTo
     {
         return $this->belongsTo(Cotizacion::class, 'cotizacion_id');
+    }
+
+    public function estado(): BelongsTo
+    {
+        return $this->belongsTo(Estado::class);
     }
 
     public function plantilla(): BelongsTo
@@ -52,5 +67,11 @@ class CotizacionDocumento extends Model
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(User::class, 'usuario_id');
+    }
+
+    /** Contenido del Acta de Reunión Operativa cuando el documento es ACTA_REUNION_OPERATIVA. */
+    public function acta(): HasOne
+    {
+        return $this->hasOne(Acta::class, 'cotizacion_documento_id');
     }
 }

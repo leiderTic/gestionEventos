@@ -12,16 +12,6 @@ class VerificacionHabilitacion extends Model
 
     protected $table = 'verificaciones_habilitacion';
 
-    public const RESULTADO_HABILITADO = 'HABILITADO';
-    public const RESULTADO_INHABILITADO = 'INHABILITADO';
-    public const RESULTADO_OBSERVADO = 'OBSERVADO';
-
-    public const RESULTADOS_VALIDOS = [
-        self::RESULTADO_HABILITADO,
-        self::RESULTADO_INHABILITADO,
-        self::RESULTADO_OBSERVADO,
-    ];
-
     protected $fillable = [
         'cotizacion_id',
         'plantilla_id',
@@ -32,10 +22,12 @@ class VerificacionHabilitacion extends Model
         'nit_ci',
         'telefono_contacto',
         'criterios_respuestas',
-        'resultado',
+        'resultado_id',
         'justificacion',
         'bloqueado',
     ];
+
+    protected $with = ['resultado'];
 
     protected $casts = [
         'fecha_solicitud' => 'date:Y-m-d',
@@ -46,6 +38,11 @@ class VerificacionHabilitacion extends Model
     public function cotizacion(): BelongsTo
     {
         return $this->belongsTo(Cotizacion::class, 'cotizacion_id');
+    }
+
+    public function resultado(): BelongsTo
+    {
+        return $this->belongsTo(ResultadoHabilitacion::class, 'resultado_id');
     }
 
     public function plantilla(): BelongsTo

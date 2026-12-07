@@ -14,7 +14,7 @@ class UserController extends Controller
 
     public function index(Request $request)
     {
-        $q = User::with('roles:id,name')
+        $q = User::with(['roles:id,name', 'area:id,nombre', 'cargo:id,nombre'])
             ->when($request->search, function ($query, $s) {
                 $query->where(function ($w) use ($s) {
                     $w->where('name', 'ilike', "%{$s}%")
@@ -42,9 +42,14 @@ class UserController extends Controller
             'email' => 'required|email|max:255|unique:users,email',
             'password' => 'required|string|min:8',
             'activo' => 'boolean',
-            'roles' => 'required|array|min:1',
+            'area_id' => 'nullable|integer|exists:areas,id',
+            'cargo_id' => 'nullable|integer|exists:cargos,id',
+            'telefono' => 'nullable|string|max:30',
+            'contacto_oficial' => 'boolean',
+            'roles' => 'array',
             'roles.*' => 'string|exists:roles,name',
         ]);
+        $this->exigirRolSiActivo($data);
 
         return DB::transaction(function () use ($data) {
             $user = User::create([
@@ -54,8 +59,12 @@ class UserController extends Controller
                 'email' => $data['email'],
                 'password' => $data['password'],
                 'activo' => $data['activo'] ?? true,
+                'area_id' => $data['area_id'] ?? null,
+                'cargo_id' => $data['cargo_id'] ?? null,
+                'telefono' => $data['telefono'] ?? null,
+                'contacto_oficial' => $this->reservarContactoOficial($data, null),
             ]);
-            $user->syncRoles($data['roles']);
+            $user->syncRoles($data['roles'] ?? []);
 
             return response()->json($this->present($user->load('roles')), 201);
         });
@@ -70,11 +79,16 @@ class UserController extends Controller
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => 'nullable|string|min:8',
             'activo' => 'boolean',
-            'roles' => 'required|array|min:1',
+            'area_id' => 'nullable|integer|exists:areas,id',
+            'cargo_id' => 'nullable|integer|exists:cargos,id',
+            'telefono' => 'nullable|string|max:30',
+            'contacto_oficial' => 'boolean',
+            'roles' => 'array',
             'roles.*' => 'string|exists:roles,name',
         ]);
+        $this->exigirRolSiActivo($data);
 
-        $quitaAdmin = $user->hasRole(self::ADMIN) && !in_array(self::ADMIN, $data['roles']);
+        $quitaAdmin = $user->hasRole(self::ADMIN) && !in_array(self::ADMIN, $data['roles'] ?? []);
         $desactiva = array_key_exists('activo', $data) && !$data['activo'];
 
         if ($user->id === $request->user()->id && ($quitaAdmin || $desactiva)) {
@@ -91,12 +105,18 @@ class UserController extends Controller
                 'username' => $data['username'],
                 'email' => $data['email'],
                 'activo' => $data['activo'] ?? $user->activo,
+                'area_id' => array_key_exists('area_id', $data) ? $data['area_id'] : $user->area_id,
+                'cargo_id' => array_key_exists('cargo_id', $data) ? $data['cargo_id'] : $user->cargo_id,
+                'telefono' => array_key_exists('telefono', $data) ? $data['telefono'] : $user->telefono,
+                'contacto_oficial' => array_key_exists('contacto_oficial', $data)
+                    ? $this->reservarContactoOficial($data, $user)
+                    : $user->contacto_oficial,
             ]);
             if (!empty($data['password'])) {
                 $user->password = $data['password'];
             }
             $user->save();
-            $user->syncRoles($data['roles']);
+            $user->syncRoles($data['roles'] ?? []);
 
             return response()->json($this->present($user->load('roles')));
         });
@@ -164,6 +184,33 @@ class UserController extends Controller
         return strtoupper(mb_substr($p[0], 0, 1) . (isset($p[1]) ? mb_substr($p[1], 0, 1) : ''));
     }
 
+    /**
+     * Un usuario con acceso necesita al menos un rol; los firmantes sin acceso (inactivos) pueden no tenerlo.
+     */
+    private function exigirRolSiActivo(array $data): void
+    {
+        if (($data['activo'] ?? true) && empty($data['roles'])) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'roles' => 'Un usuario activo debe tener al menos un rol.',
+            ]);
+        }
+    }
+
+    /**
+     * Solo un contacto oficial: al marcar a un usuario se desmarca el anterior (dentro de la transacción).
+     */
+    private function reservarContactoOficial(array $data, ?User $user): bool
+    {
+        $marcar = (bool) ($data['contacto_oficial'] ?? false);
+        if ($marcar) {
+            User::where('contacto_oficial', true)
+                ->when($user, fn ($q) => $q->where('id', '!=', $user->id))
+                ->update(['contacto_oficial' => false]);
+        }
+
+        return $marcar;
+    }
+
     private function present(User $u): array
     {
         return [
@@ -173,6 +220,12 @@ class UserController extends Controller
             'username' => $u->username,
             'email' => $u->email,
             'activo' => (bool) $u->activo,
+            'area_id' => $u->area_id,
+            'area' => $u->area?->nombre,
+            'cargo_id' => $u->cargo_id,
+            'cargo' => $u->cargo?->nombre,
+            'telefono' => $u->telefono,
+            'contacto_oficial' => (bool) $u->contacto_oficial,
             'roles' => $u->roles->pluck('name')->values(),
             'created_at' => $u->created_at,
         ];

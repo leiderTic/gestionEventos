@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import {
-    obtenerEstadoPaso,
+    obtenerEstado,
     obtenerNombreClientePrincipal,
     obtenerNombresEspacios
 } from '@/utils/cotizacionProcesos';
@@ -72,7 +72,7 @@ function obtenerDiaMes(fechaStr) {
                         {{ obtenerNombresEspacios(ev).join(', ') || 'Sin espacio asignado' }}
                     </span>
                     <span class="text-[11px] text-surface-400 mt-1">
-                        {{ ev.codigo }} · {{ obtenerEstadoPaso(ev).label }}
+                        {{ ev.codigo }} · {{ obtenerEstado(ev).label }}
                     </span>
                 </div>
             </router-link>

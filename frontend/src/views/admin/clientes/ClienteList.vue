@@ -77,7 +77,7 @@ const clientesFiltrados = computed(() => {
             c.correo?.toLowerCase().includes(q) ||
             c.telefono?.toLowerCase().includes(q) ||
             c.direccion?.toLowerCase().includes(q) ||
-            c.naturaleza_juridica?.toLowerCase().includes(q) ||
+            c.naturaleza_juridica?.nombre?.toLowerCase().includes(q) ||
             c.institucion?.nombre?.toLowerCase().includes(q)
         );
     });
@@ -127,7 +127,6 @@ function confirmarEliminarCliente(c) {
 
 <template>
     <div class="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-xl">
-        <ConfirmDialog />
 
         <!-- Encabezado y Toolbar -->
         <div class="p-5 bg-white dark:bg-surface-900 border-b border-surface-200 dark:border-surface-700 flex flex-col gap-4">
@@ -285,7 +284,7 @@ function confirmarEliminarCliente(c) {
                                     CI: {{ data.ci_nit || 'Sin CI' }}
                                 </span>
                                 <span v-if="data.naturaleza_juridica" class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-medium">
-                                    {{ data.naturaleza_juridica }}
+                                    {{ data.naturaleza_juridica.nombre }}
                                 </span>
                             </div>
                         </div>

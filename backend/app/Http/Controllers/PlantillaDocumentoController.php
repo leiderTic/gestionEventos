@@ -4,9 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PlantillaDocumento;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class PlantillaDocumentoController extends Controller
 {
@@ -31,6 +29,15 @@ class PlantillaDocumentoController extends Controller
         return response()->json($plantilla);
     }
 
+    /** El Acta de Reunión Operativa no lleva CITE; el resto de las plantillas sí. */
+    private const REGLA_PREFIJO_CITE = ['required_unless:contenido_estatico.tipo_estructura,acta_reunion_operativa', 'nullable', 'string', 'max:255'];
+
+    private const MENSAJES_VALIDACION = [
+        'required' => 'Este campo es obligatorio.',
+        'required_unless' => 'Este campo es obligatorio.',
+        'max' => 'No puede superar :max caracteres.',
+    ];
+
     /**
      * Actualiza una plantilla base de documento existente.
      */
@@ -40,11 +47,12 @@ class PlantillaDocumentoController extends Controller
 
         $validated = $request->validate([
             'titulo' => 'required|string|max:255',
-            'prefijo_cite' => 'required|string|max:255',
+            'prefijo_cite' => self::REGLA_PREFIJO_CITE,
             'activo' => 'boolean',
             'parametros_default' => 'nullable|array',
             'contenido_estatico' => 'nullable|array',
-        ]);
+        ], self::MENSAJES_VALIDACION);
+        $validated['prefijo_cite'] ??= '';
 
         $plantilla->update($validated);
 
@@ -62,11 +70,12 @@ class PlantillaDocumentoController extends Controller
         $validated = $request->validate([
             'codigo' => 'required|string|max:100|unique:plantillas_documentos,codigo',
             'titulo' => 'required|string|max:255',
-            'prefijo_cite' => 'required|string|max:255',
+            'prefijo_cite' => self::REGLA_PREFIJO_CITE,
             'activo' => 'boolean',
             'parametros_default' => 'nullable|array',
             'contenido_estatico' => 'nullable|array',
-        ]);
+        ], self::MENSAJES_VALIDACION);
+        $validated['prefijo_cite'] ??= '';
 
         $plantilla = PlantillaDocumento::create($validated);
 
@@ -84,7 +93,7 @@ class PlantillaDocumentoController extends Controller
     {
         $request->validate([
             'imagen' => 'required|file|image|mimes:jpeg,png,jpg,svg,webp|max:4096',
-            'tipo' => 'nullable|string|in:logo,fondo_agua',
+            'tipo' => 'nullable|string|in:logo,fondo_agua,pie',
         ]);
 
         $tipo = $request->input('tipo', 'logo');
@@ -108,55 +117,6 @@ class PlantillaDocumentoController extends Controller
     }
 
     /**
-     * Retorna la galería de imágenes y logos oficiales disponibles para el sistema.
-     */
-    public function galeriaImagenes()
-    {
-        // 1. Logos y fondos institucionales predeterminados del sistema
-        $presets = [
-            'logos' => [
-                [
-                    'id' => 'logo-ucpp',
-                    'nombre' => 'Logotipo Oficial UCPP',
-                    'url' => '/image/plantilla/logo-ucpp.jpg',
-                    'tipo' => 'institucional',
-                ],
-            ],
-            'fondos_agua' => [
-                [
-                    'id' => 'fondo-escudo-bolivia',
-                    'nombre' => 'Escudo Oficial del Estado Plurinacional',
-                    'url' => '/image/plantilla/fondo-agua.png',
-                    'tipo' => 'institucional',
-                ],
-            ]
-        ];
-
-        // 2. Archivos subidos dinámicamente en storage/plantillas/
-        $logosSubidos = \Illuminate\Support\Facades\Storage::disk('public')->files('plantillas/logo');
-        foreach ($logosSubidos as $archivo) {
-            $presets['logos'][] = [
-                'id' => basename($archivo),
-                'nombre' => basename($archivo),
-                'url' => \Illuminate\Support\Facades\Storage::url($archivo),
-                'tipo' => 'personalizado',
-            ];
-        }
-
-        $fondosSubidos = \Illuminate\Support\Facades\Storage::disk('public')->files('plantillas/fondo_agua');
-        foreach ($fondosSubidos as $archivo) {
-            $presets['fondos_agua'][] = [
-                'id' => basename($archivo),
-                'nombre' => basename($archivo),
-                'url' => \Illuminate\Support\Facades\Storage::url($archivo),
-                'tipo' => 'personalizado',
-            ];
-        }
-
-        return response()->json($presets);
-    }
-
-    /**
      * Elimina una plantilla de documento (solo si no tiene documentos emitidos).
      */
     public function destroy(string $id)
@@ -174,112 +134,6 @@ class PlantillaDocumentoController extends Controller
         return response()->json([
             'message' => 'Plantilla de documento eliminada exitosamente.',
         ]);
-    }
-
-    /**
-     * Genera un stream PDF de muestra para previsualización o descarga directa en el Studio.
-     */
-    public function previewPdf(Request $request, string $id)
-    {
-        $plantilla = PlantillaDocumento::findOrFail($id);
-        $codigoTipo = $plantilla->codigo;
-        $vista = match ($codigoTipo) {
-            'RESPUESTA_SERVICIOS_ADICIONALES' => 'documentos.respuesta_servicios_adicionales',
-            'RESPUESTA_ARRENDAMIENTO' => 'documentos.respuesta_arrendamiento',
-            default => 'documentos.documento_generico',
-        };
-
-        $params = array_merge($plantilla->parametros_default ?? [], $request->input('parametros_default', []));
-        $estatico = array_merge($plantilla->contenido_estatico ?? [], $request->input('contenido_estatico', []));
-
-        Carbon::setLocale('es');
-        $fechaDoc = Carbon::today();
-        $fechaFormateada = $fechaDoc->translatedFormat('d \d\e F \d\e Y');
-        $prefijoCite = $plantilla->prefijo_cite ?: 'MEFP/UCPP/ UCFCM/NE N°';
-
-        $naturalezaSimulada = $request->input('naturaleza_juridica', 'Persona natural o jurídica dedicada al comercio');
-        $todosRequisitos = $estatico['requisitos_legales_por_naturaleza'] ?? [];
-        $requisitosFiltrados = $todosRequisitos[$naturalezaSimulada] ?? null;
-
-        $esComercial = in_array($codigoTipo, ['RESPUESTA_ARRENDAMIENTO', 'RESPUESTA_SERVICIOS_ADICIONALES']);
-        $qrTexto = "DOC: {$plantilla->titulo}\nCITE: {$prefijoCite} 001/" . $fechaDoc->format('Y') . ($esComercial ? "\nEVENTO: FERIA INTERNACIONAL DE TECNOLOGÍA 2026" : "");
-        $qrBase64 = base64_encode(QrCode::format('svg')->size(120)->generate($qrTexto));
-
-        $tipoEstructura = $estatico['tipo_estructura'] ?? match (true) {
-            str_contains($codigoTipo, 'ARRENDAMIENTO') => 'nota_externa',
-            str_contains($codigoTipo, 'SERVICIOS') => 'nota_externa',
-            str_contains($codigoTipo, 'INFORME') || str_contains($codigoTipo, 'INF') => 'informe_tecnico',
-            str_contains($codigoTipo, 'INTERNA') || str_contains($codigoTipo, 'NI') => 'nota_interna',
-            str_contains($codigoTipo, 'MEMO') => 'memorandum',
-            default => 'en_blanco',
-        };
-
-        $esTabular = in_array($tipoEstructura, ['nota_interna', 'informe_tecnico', 'memorandum']);
-
-        $data = [
-            'titulo' => $plantilla->titulo,
-            'tipo_estructura' => $tipoEstructura,
-            'referencia' => $estatico['referencia'] ?? $plantilla->titulo,
-            'saludo' => $estatico['saludo'] ?? ($esTabular ? null : 'De mi consideración:'),
-            'parrafo_intro' => $estatico['parrafo_intro'] ?? null,
-            'parrafos_adicionales' => $estatico['parrafos_adicionales'] ?? [],
-            'seccion_antecedentes' => $estatico['seccion_antecedentes'] ?? null,
-            'seccion_analisis' => $estatico['seccion_analisis'] ?? null,
-            'seccion_conclusiones' => $estatico['seccion_conclusiones'] ?? null,
-            'seccion_recomendaciones' => $estatico['seccion_recomendaciones'] ?? null,
-            'remitente_nombre' => $estatico['remitente_nombre'] ?? null,
-            'remitente_cargo' => $estatico['remitente_cargo'] ?? null,
-            'via_nombre' => $estatico['via_nombre'] ?? null,
-            'via_cargo' => $estatico['via_cargo'] ?? null,
-            'formula_cierre' => $estatico['formula_cierre'] ?? ($esTabular ? 'Es cuanto informo para fines consiguientes.' : 'Atentamente,'),
-            'fecha_formateada' => $fechaFormateada,
-            'anio' => $fechaDoc->format('Y'),
-            'prefijo_cite' => $prefijoCite,
-            'cite' => '001',
-            'del_texto' => null,
-            'destinatario_nombre' => $estatico['destinatario_nombre'] ?? ($esTabular ? 'LIC. DESTINATARIO INTERNO' : ($esComercial ? 'ING. CARLOS MENDOZA FLORES' : 'DESTINATARIO')),
-            'destinatario_cargo_institucion' => $estatico['destinatario_cargo'] ?? ($esTabular ? 'DIRECCIÓN / JEFATURA INTERNA' : ($esComercial ? ($params['destinatario_cargo_institucion'] ?? 'REPRESENTANTE LEGAL - GRUPO EMPRESARIAL S.R.L.') : 'CARGO / INSTITUCIÓN')),
-            'evento_nombre' => ($esTabular || !$esComercial) ? '' : 'FERIA INTERNACIONAL DE TECNOLOGÍA E INNOVACIÓN 2026',
-            'fechas_evento_texto' => ($esTabular || !$esComercial) ? '' : 'del 15 al 18 de octubre del 2026',
-            'fecha_montaje_texto' => ($esTabular || !$esComercial) ? '' : '14 de octubre de 2026',
-            'fecha_desmontaje_texto' => ($esTabular || !$esComercial) ? '' : '19 de octubre de 2026',
-            'espacios_texto' => $codigoTipo === 'RESPUESTA_SERVICIOS_ADICIONALES' ? 'Depósito 4 y Sala de Prensa' : ($esComercial ? 'Auditorio Illimani y Sala VIP' : ''),
-            'plazo' => $params['plazo_anticipo'] ?? ($esComercial ? 'tres (3) días hábiles' : null),
-            'porcentaje_anticipo' => $params['porcentaje_anticipo'] ?? ($esComercial ? 20 : null),
-            'cuenta_anticipo_banco' => $params['cuenta_anticipo_banco'] ?? ($esComercial ? 'Banco Unión S.A.' : null),
-            'cuenta_anticipo_numero' => $params['cuenta_anticipo_numero'] ?? ($esComercial ? '10000041434220' : null),
-            'cuenta_anticipo_titular' => $params['cuenta_anticipo_titular'] ?? ($esComercial ? 'MEFP-UCPP-RECURSOS PROPIOS' : null),
-            'plazo_saldo' => $params['plazo_saldo'] ?? ($esComercial ? 'hasta diez (10) días calendario' : null),
-            'porcentaje_saldo' => $params['porcentaje_saldo'] ?? ($esComercial ? 80 : null),
-            'porcentaje_garantia' => $params['porcentaje_garantia'] ?? ($esComercial ? ($codigoTipo === 'RESPUESTA_SERVICIOS_ADICIONALES' ? 10 : 20) : null),
-            'cuenta_garantia_banco' => $params['cuenta_garantia_banco'] ?? ($esComercial ? 'Banco Unión S.A.' : null),
-            'cuenta_garantia_numero' => $params['cuenta_garantia_numero'] ?? ($esComercial ? '10000041433686' : null),
-            'cuenta_garantia_titular' => $params['cuenta_garantia_titular'] ?? ($esComercial ? 'MEFP-UCPP-FONDO ROTATIVO' : null),
-            'telefono' => $params['telefono'] ?? '',
-            'correo_electronico' => $params['correo_electronico'] ?? '',
-            'hoja_ruta' => $params['hoja_ruta'] ?? '2026-04812-R',
-            'moscas' => $params['moscas'] ?? '',
-            'qr_base64' => $qrBase64,
-            'naturaleza_juridica_cliente' => $naturalezaSimulada,
-            'requisitos_filtrados' => $requisitosFiltrados,
-            'todos_requisitos' => $todosRequisitos,
-            'contenido_estatico' => $estatico,
-            ...$estatico,
-        ];
-
-        $pdf = Pdf::loadView($vista, $data)
-            ->setPaper('letter', 'portrait')
-            ->setOptions([
-                'font_dir' => storage_path('fonts'),
-                'font_cache' => storage_path('fonts'),
-                'isHtml5ParserEnabled' => true,
-                'isRemoteEnabled' => true,
-                'isPhpEnabled' => true,
-                'defaultFont' => 'sans-serif',
-                'chroot' => [base_path(), public_path(), storage_path()],
-            ]);
-
-        return $pdf->stream("plantilla_{$codigoTipo}.pdf");
     }
 
     /**
@@ -314,28 +168,35 @@ class PlantillaDocumentoController extends Controller
 
     public static function construirPdfDesdeHtml(string $htmlCrudo, string $titulo = 'Documento_Oficial')
     {
-        // Convertir rutas de imágenes (/image/..., /storage/..., o URLs locales) a base64 embebido
-        $htmlProcesado = preg_replace_callback('/src=["\']([^"\']+)["\']/i', function ($matches) {
+        // Convertir rutas de imágenes (/image/..., /storage/..., o URLs locales) a base64 embebido.
+        // El HTML llega del navegador: solo se leen imágenes reales dentro de las carpetas permitidas
+        // (realpath descarta "../"); cualquier otra referencia se vacía para que DomPDF no la resuelva.
+        $carpetasPermitidas = array_filter([realpath(public_path('image')), realpath(storage_path('app/public'))]);
+        $htmlProcesado = preg_replace_callback('/src=["\']([^"\']+)["\']/i', function ($matches) use ($carpetasPermitidas) {
             $src = $matches[1];
-            if (str_starts_with($src, 'data:')) {
+            if (str_starts_with($src, 'data:image/')) {
                 return $matches[0];
             }
 
-            $parsedPath = parse_url($src, PHP_URL_PATH) ?: $src;
-            $relPath = ltrim($parsedPath, '/');
-
-            $fullPath = public_path($relPath);
-            if (!file_exists($fullPath) && str_starts_with($relPath, 'storage/')) {
-                $fullPath = storage_path('app/public/' . substr($relPath, 8));
+            $relPath = ltrim(rawurldecode(parse_url($src, PHP_URL_PATH) ?: ''), '/');
+            $candidatos = [public_path($relPath)];
+            if (str_starts_with($relPath, 'storage/')) {
+                $candidatos[] = storage_path('app/public/' . substr($relPath, 8));
             }
 
-            if (file_exists($fullPath) && is_file($fullPath)) {
-                $mime = mime_content_type($fullPath) ?: 'image/png';
-                $base64 = base64_encode(file_get_contents($fullPath));
-                return 'src="data:' . $mime . ';base64,' . $base64 . '"';
+            foreach ($candidatos as $candidato) {
+                $fullPath = realpath($candidato);
+                if (!$fullPath || !is_file($fullPath)) {
+                    continue;
+                }
+                $permitido = collect($carpetasPermitidas)->contains(fn ($dir) => str_starts_with($fullPath, $dir . DIRECTORY_SEPARATOR));
+                $mime = mime_content_type($fullPath) ?: '';
+                if ($permitido && str_starts_with($mime, 'image/')) {
+                    return 'src="data:' . $mime . ';base64,' . base64_encode(file_get_contents($fullPath)) . '"';
+                }
             }
 
-            return $matches[0];
+            return 'src=""';
         }, $htmlCrudo);
 
         // Fuentes institucionales Century Gothic embebidas en base64
@@ -571,6 +432,10 @@ class PlantillaDocumentoController extends Controller
             height: 2.2cm;
         }
 
+        /* Acta de Reunión Operativa: el interlineado 1.1 del lienzo equivale en DomPDF a 0.98 (misma proporción
+           que .leading-[1.15] -> 1.02 de las notas), así la paginación del navegador coincide con el PDF */
+        .acta-bloque, .acta-bloque td, .acta-bloque th, .acta-bloque div, .acta-bloque p { line-height: 0.98 !important; }
+
         /* Requisitos legales con viñeta romana */
         .flex.items-start {
             display: block;
@@ -714,10 +579,11 @@ HTML;
                 'font_dir' => storage_path('fonts'),
                 'font_cache' => storage_path('fonts'),
                 'isHtml5ParserEnabled' => true,
-                'isRemoteEnabled' => true,
+                // Todo se embebe en base64: DomPDF no necesita pedir recursos remotos
+                'isRemoteEnabled' => false,
                 'isPhpEnabled' => false,
                 'defaultFont' => 'sans-serif',
-                'chroot' => [base_path(), public_path(), storage_path()],
+                'chroot' => [public_path(), storage_path()],
             ]);
 
         return $pdf;

@@ -4,12 +4,12 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Cotizacion;
+use App\Models\Estado;
 use App\Models\Reserva;
-use App\Models\Acta;
-use App\Models\Reunion;
 use App\Models\Respaldo;
 use App\Models\Pago;
-use App\Models\User;
+use App\Models\TipoPago;
+use App\Models\EstadoPago;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -22,7 +22,17 @@ class ReservaController extends Controller
      */
     public function confirmarReserva(Request $request, $cotizacionId)
     {
-        $cotizacion = Cotizacion::with(['documentos', 'servicios', 'verificacionHabilitacion'])->findOrFail($cotizacionId);
+        $cotizacion = Cotizacion::visiblePara(Auth::user())
+            ->with(['documentos', 'servicios', 'verificacionHabilitacion'])
+            ->findOrFail($cotizacionId);
+
+        if (!$cotizacion->puedeModificarPaso1(Auth::user())) {
+            return response()->json([
+                'message' => $cotizacion->alcanzo(Estado::VERIFICACION_UAF)
+                    ? 'Los documentos del Paso 1 están bloqueados porque el expediente ya fue enviado al siguiente paso.'
+                    : 'Solo el ejecutivo que creó la cotización puede registrar o modificar estos documentos.',
+            ], $cotizacion->alcanzo(Estado::VERIFICACION_UAF) ? 422 : 403);
+        }
 
         // Validar que los documentos base hayan sido adjuntados
         if (empty($cotizacion->solicitud_arrendamiento_path)) {
@@ -37,10 +47,11 @@ class ReservaController extends Controller
             ], 422);
         }
 
-        // Bloquear avance a Reserva si la verificación registrada resultó INHABILITADO u OBSERVADO
-        if ($cotizacion->verificacionHabilitacion && in_array($cotizacion->verificacionHabilitacion->resultado, ['INHABILITADO', 'OBSERVADO'], true)) {
+        // Bloquear avance a Reserva si el resultado de la verificación no lo permite (regla del catálogo)
+        $resultadoVerificacion = $cotizacion->verificacionHabilitacion?->resultado;
+        if ($resultadoVerificacion && !$resultadoVerificacion->permite_avanzar) {
             return response()->json([
-                'message' => "No es posible confirmar la reserva: la Verificación de Habilitación tiene resultado {$cotizacion->verificacionHabilitacion->resultado}. Debe regularizarla y obtener estado HABILITADO."
+                'message' => "No es posible confirmar la reserva: la Verificación de Habilitación tiene resultado {$resultadoVerificacion->nombre}. Debe regularizarla antes de continuar."
             ], 422);
         }
 
@@ -61,10 +72,12 @@ class ReservaController extends Controller
             ], 422);
         }
 
-        $pagoAnticipoExistente = $cotizacion->pagos()->where('tipo_pago', 'ANTICIPO')->first() ?? $cotizacion->pagos()->first();
-        $pagoGarantiaExistente = $cotizacion->pagos()->where('tipo_pago', 'GARANTIA')->first();
+        // En Cotización el anticipo y la garantía siguen pendientes y el propietario puede corregirlos (los rechazados no se editan)
+        $tipoArrendamiento = TipoPago::porCodigo(TipoPago::ARRENDAMIENTO);
+        $tipoGarantia = TipoPago::porCodigo(TipoPago::GARANTIA);
+        $pagoAnticipoExistente = $cotizacion->pagoAnticipo()?->estaEn(EstadoPago::PENDIENTE) ? $cotizacion->pagoAnticipo() : null;
+        $pagoGarantiaExistente = $cotizacion->pagos->where('tipo_pago_id', $tipoGarantia->id)->where('estado_id', EstadoPago::id(EstadoPago::PENDIENTE))->sortBy('nro_cuota')->first();
         $respaldoExistente = Respaldo::where('cotizacion_id', $cotizacion->id)->first();
-        $reunionExistente = Reunion::where('cotizacion_id', $cotizacion->id)->first();
 
         // Validación atómica previa si se envían los datos del modal (nuevo o edición en Paso 1)
         if ($request->hasFile('boucher') || $request->filled('nro_comprobante')) {
@@ -78,16 +91,8 @@ class ReservaController extends Controller
                 'archivo_respaldo' => ($respaldoExistente ? 'nullable' : 'required') . '|file|mimes:pdf,jpg,jpeg,png|max:5120',
             ]);
 
-            $montoTotal = (float) ($cotizacion->monto_total ?? 0);
-            if ($montoTotal > 0) {
-                $minimo = round($montoTotal * 0.20, 2);
-                $maximo = round($montoTotal, 2);
-                $ingresado = round((float) $request->monto_pagado, 2);
-                if ($ingresado + 0.01 < $minimo || $ingresado - 0.01 > $maximo) {
-                    return response()->json([
-                        'message' => "El monto del anticipo debe estar entre el 20% (Bs " . number_format($minimo, 2, '.', ',') . ") y el 100% (Bs " . number_format($maximo, 2, '.', ',') . ")."
-                    ], 422);
-                }
+            if ($error = $cotizacion->validarMontoPago($tipoArrendamiento, (float) $request->monto_pagado, $pagoAnticipoExistente)) {
+                return response()->json(['message' => $error], 422);
             }
 
             $duplicadoAnticipo = Pago::where('nro_comprobante', $request->nro_comprobante)
@@ -110,6 +115,10 @@ class ReservaController extends Controller
                 'garantia_boucher' => ($pagoGarantiaExistente ? 'nullable' : 'required') . '|file|mimes:jpeg,png,jpg|max:4096',
             ]);
 
+            if ($error = $cotizacion->validarMontoPago($tipoGarantia, (float) $request->garantia_monto, $pagoGarantiaExistente)) {
+                return response()->json(['message' => $error], 422);
+            }
+
             $duplicadoGarantia = Pago::where('nro_comprobante', $request->garantia_comprobante)
                 ->where('banco_id', $request->garantia_banco_id)
                 ->when($pagoGarantiaExistente, fn($q) => $q->where('id', '!=', $pagoGarantiaExistente->id))
@@ -121,7 +130,7 @@ class ReservaController extends Controller
             }
         }
 
-        return DB::transaction(function () use ($request, $cotizacion, $pagoAnticipoExistente, $pagoGarantiaExistente, $respaldoExistente, $reunionExistente) {
+        return DB::transaction(function () use ($request, $cotizacion, $tipoArrendamiento, $tipoGarantia, $pagoAnticipoExistente, $pagoGarantiaExistente, $respaldoExistente) {
             // 1. Registrar o actualizar Anticipo
             if ($request->hasFile('boucher') || $request->filled('nro_comprobante')) {
                 $boucherPath = $request->hasFile('boucher')
@@ -137,16 +146,13 @@ class ReservaController extends Controller
                         'banco_id' => $request->banco_id,
                     ]);
                 } else {
-                    $pagoAnticipo = Pago::create([
+                    $cotizacion->registrarPago($tipoArrendamiento, [
                         'monto_pagado' => $request->monto_pagado,
                         'fecha_deposito' => $request->fecha_deposito,
                         'nro_comprobante' => $request->nro_comprobante,
                         'boucher_path' => $boucherPath,
                         'banco_id' => $request->banco_id,
-                        'estado' => 'pendiente',
-                        'tipo_pago' => 'ANTICIPO',
-                    ]);
-                    $cotizacion->pagos()->attach($pagoAnticipo->id);
+                    ], Auth::user());
                 }
             }
 
@@ -165,16 +171,13 @@ class ReservaController extends Controller
                         'banco_id' => $request->garantia_banco_id,
                     ]);
                 } else {
-                    $pagoGarantia = Pago::create([
+                    $cotizacion->registrarPago($tipoGarantia, [
                         'monto_pagado' => $request->garantia_monto,
                         'fecha_deposito' => $request->garantia_fecha,
                         'nro_comprobante' => $request->garantia_comprobante,
                         'boucher_path' => $garPath,
                         'banco_id' => $request->garantia_banco_id,
-                        'estado' => 'pendiente',
-                        'tipo_pago' => 'GARANTIA',
-                    ]);
-                    $cotizacion->pagos()->attach($pagoGarantia->id);
+                    ], Auth::user());
                 }
             }
 
@@ -219,13 +222,11 @@ class ReservaController extends Controller
                     'fecha_reserva' => $fechaReserva,
                     'estado' => 'confirmada',
                     'user_id' => $userId,
-                    'jefe_ucfchm' => $request->jefe_ucfchm ?? 'Sergio N. Rivera Céspedes',
                     'observaciones' => $request->observaciones ?? null,
-                ]);
+                ] + Reserva::firmaJefe());
             } else {
                 $reserva->update([
                     'estado' => 'confirmada',
-                    'jefe_ucfchm' => $request->jefe_ucfchm ?? $reserva->jefe_ucfchm,
                     'observaciones' => $request->observaciones ?? $reserva->observaciones,
                 ]);
             }
@@ -253,13 +254,19 @@ class ReservaController extends Controller
             'pagos',
             'respaldos',
             'reserva',
-        ])->findOrFail($cotizacionId);
+        ])->visiblePara(Auth::user())->findOrFail($cotizacionId);
 
-        if ($cotizacion->paso >= 2) {
+        if (!$cotizacion->estaEn(Estado::COTIZACION)) {
             return response()->json([
                 'message' => 'El expediente ya fue enviado al siguiente paso.',
-                'paso' => $cotizacion->paso,
+                'estado' => $cotizacion->estado,
             ]);
+        }
+
+        if (!$cotizacion->esPropietario(Auth::user())) {
+            return response()->json([
+                'message' => 'Solo el ejecutivo que creó la cotización puede enviarla a UAF.',
+            ], 403);
         }
 
         if (empty($cotizacion->solicitud_arrendamiento_path) || empty($cotizacion->verificacion_habilitacion_path)) {
@@ -268,9 +275,10 @@ class ReservaController extends Controller
             ], 422);
         }
 
-        if ($cotizacion->verificacionHabilitacion && $cotizacion->verificacionHabilitacion->resultado !== 'HABILITADO') {
+        $resultadoVerificacion = $cotizacion->verificacionHabilitacion?->resultado;
+        if ($resultadoVerificacion && !$resultadoVerificacion->permite_avanzar) {
             return response()->json([
-                'message' => "La Verificación de Habilitación figura como {$cotizacion->verificacionHabilitacion->resultado}.",
+                'message' => "La Verificación de Habilitación figura como {$resultadoVerificacion->nombre}.",
             ], 422);
         }
 
@@ -312,10 +320,24 @@ class ReservaController extends Controller
             ], 422);
         }
 
-        if (!$cotizacion->reserva || $cotizacion->pagos->isEmpty() || $cotizacion->respaldos->isEmpty()) {
+        if (!$cotizacion->reserva || !$cotizacion->pagoAnticipo() || $cotizacion->respaldos->isEmpty()) {
             return response()->json([
-                'message' => 'Debe registrar el Anticipo, Respaldo y Reunión Operativa antes de finalizar este paso.',
+                'message' => 'Debe registrar el Anticipo y el Respaldo antes de finalizar este paso.',
             ], 422);
+        }
+
+        // Revalidar los montos contra el total vigente (la cotización pudo editarse tras registrar el anticipo)
+        foreach ($cotizacion->resumenFinanciero()['tipos'] as $tipo) {
+            if ($tipo['registrado'] - 0.01 > $tipo['monto_requerido']) {
+                return response()->json([
+                    'message' => "{$tipo['nombre']}: lo registrado (Bs " . number_format($tipo['registrado'], 2, '.', ',') . ") supera lo requerido por el total vigente (Bs " . number_format($tipo['monto_requerido'], 2, '.', ',') . "). Corrija el monto antes de enviar a UAF.",
+                ], 422);
+            }
+            if ($tipo['monto_minimo_inicial'] !== null && $tipo['registrado'] + 0.01 < $tipo['monto_minimo_inicial']) {
+                return response()->json([
+                    'message' => "{$tipo['nombre']}: el anticipo registrado (Bs " . number_format($tipo['registrado'], 2, '.', ',') . ") es menor al {$tipo['porcentaje_minimo_inicial']}% del total vigente (Bs " . number_format($tipo['monto_minimo_inicial'], 2, '.', ',') . "). Actualice el anticipo antes de enviar a UAF.",
+                ], 422);
+            }
         }
 
         // Exigir que la Nota Interna de Emisión de Factura esté generada y firmada
@@ -326,12 +348,11 @@ class ReservaController extends Controller
             ], 422);
         }
 
-        $cotizacion->paso = 2;
-        $cotizacion->save();
+        $cotizacion->cambiarEstado(Estado::VERIFICACION_UAF, Auth::user(), 'Enviado a UAF por Comercial');
 
         return response()->json([
             'message' => 'Paso completado con éxito. Expediente enviado para validación de bouchers en UAF.',
-            'paso' => $cotizacion->paso,
+            'estado' => $cotizacion->estado,
         ]);
     }
 
@@ -366,8 +387,7 @@ class ReservaController extends Controller
                     'fecha_reserva' => Carbon::now()->toDateString(),
                     'estado' => 'confirmada',
                     'user_id' => Auth::id() ?? $cotModel->user_id,
-                    'jefe_ucfchm' => 'Sergio N. Rivera Céspedes',
-                ]);
+                ] + Reserva::firmaJefe());
             }
 
             // Clientes
@@ -392,12 +412,12 @@ class ReservaController extends Controller
 
             // Pagos y montos dinámicos (anticipo del 20% al 100%)
             $montoTotal = (float) $cotModel->monto_total;
-            $primerPago = $cotModel->pagos->first();
-            $montoAnticipoPagado = $primerPago ? (float) $primerPago->monto_pagado : round($montoTotal * 0.20, 2);
+            $primerPago = $cotModel->pagoAnticipo();
+            $montoAnticipoPagado = $primerPago ? (float) $primerPago->monto_pagado : round($montoTotal * TipoPago::porCodigo(TipoPago::ARRENDAMIENTO)->porcentaje_minimo_inicial / 100, 2);
             $porcentajeAnticipo = $montoTotal > 0 ? round(($montoAnticipoPagado / $montoTotal) * 100) : 20;
             $saldoMonto = max(0, round($montoTotal - $montoAnticipoPagado, 2));
             $porcentajeSaldo = max(0, 100 - $porcentajeAnticipo);
-            $garantia20 = round($montoTotal * 0.20, 2);
+            $garantia20 = round($montoTotal * TipoPago::porCodigo(TipoPago::GARANTIA)->porcentaje_requerido / 100, 2);
 
             // Primer pago registrado (anticipo)
             $anticipoEstado = $primerPago ? 'Pagado' : 'Pendiente';
@@ -421,7 +441,8 @@ class ReservaController extends Controller
                 'codigo_reserva' => $reserva->codigo,
                 'codigo_cotizacion' => $cotModel->codigo,
                 'fecha_emision' => $fechaEmisionStr,
-                'ejecutivo_comercial' => $cotModel->user ? $cotModel->user->name : 'Patricia Castillo Santander',
+                'ejecutivo_comercial' => $cotModel->user?->name ?? '',
+                'ejecutivo_cargo' => $cotModel->user?->cargo?->nombre ?? '',
                 'cliente_nombre' => $clientePrincipal ? $clientePrincipal->nombre : 'Sin especificar',
                 'nit' => $clientePrincipal ? ($clientePrincipal->ci_nit ?? $clientePrincipal->nit ?? '-') : '-',
                 'contacto_nombre' => $contactoInfo ? $contactoInfo->nombre : ($clientePrincipal ? $clientePrincipal->nombre : '-'),
@@ -440,7 +461,8 @@ class ReservaController extends Controller
                 'saldo_estado' => $saldoEstado,
                 'garantia_monto' => $garantia20,
                 'total_cotizacion' => $montoTotal,
-                'jefe_ucfchm' => $reserva->jefe_ucfchm ?? 'Sergio N. Rivera Céspedes',
+                'jefe_nombre' => $reserva->jefe_nombre ?? '',
+                'jefe_cargo' => $reserva->jefe?->cargo?->nombre ?? '',
             ];
 
             $pdf = Pdf::loadView('cotizaciones.ficha_reserva_pdf', compact('datos', 'logoBase64'))

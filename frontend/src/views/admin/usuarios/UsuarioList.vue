@@ -174,7 +174,6 @@ function getRolSeverity(rol) {
 
 <template>
     <div class="card p-0 overflow-hidden shadow-sm border border-surface-200 dark:border-surface-700 rounded-xl bg-white dark:bg-surface-900">
-        <ConfirmDialog />
 
         <!-- Cabecera y Filtros (misma línea visual que Espacios y Cotizaciones) -->
         <div class="p-5 border-b border-surface-200 dark:border-surface-700 flex flex-col gap-4">
@@ -264,6 +263,7 @@ function getRolSeverity(rol) {
                             >
                                 Actual
                             </span>
+                            <Tag v-if="data.contacto_oficial" value="Contacto oficial" severity="info" icon="pi pi-phone" class="text-xs" />
                         </div>
                     </div>
                 </template>
@@ -284,6 +284,13 @@ function getRolSeverity(rol) {
                     <span class="text-sm text-surface-600 dark:text-surface-400">
                         {{ data.email }}
                     </span>
+                </template>
+            </Column>
+
+            <!-- Área -->
+            <Column field="area" header="ÁREA" sortable style="min-width: 160px">
+                <template #body="{ data }">
+                    <span class="text-sm text-surface-700 dark:text-surface-300">{{ data.area || 'Sin área' }}</span>
                 </template>
             </Column>
 

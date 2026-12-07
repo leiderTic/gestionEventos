@@ -79,8 +79,10 @@
                             showIcon
                             fluid
                             :disabled="estaBloqueado"
+                            :invalid="!!errores.fecha_solicitud"
                             inputClass="text-xs"
                         />
+                        <small v-if="errores.fecha_solicitud" data-error-campo="fecha_solicitud" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores.fecha_solicitud }}</small>
                     </div>
                 </div>
 
@@ -94,7 +96,8 @@
                         <div
                             v-for="(item, idx) in form.criterios_respuestas"
                             :key="idx"
-                            class="p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 flex flex-col gap-2"
+                            :class="['p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 border flex flex-col gap-2',
+                                errores[`criterios_respuestas.${idx}.respuesta`] ? 'border-red-500 dark:border-red-400' : 'border-surface-200 dark:border-surface-700']"
                         >
                             <div class="flex items-start gap-2">
                                 <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary/10 text-primary font-bold text-[11px] shrink-0">
@@ -130,6 +133,7 @@
                                     <i class="pi pi-times mr-1 text-[10px]"></i> No
                                 </button>
                             </div>
+                            <small v-if="errores[`criterios_respuestas.${idx}.respuesta`]" :data-error-campo="`criterios_respuestas.${idx}.respuesta`" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores[`criterios_respuestas.${idx}.respuesta`] }}</small>
                         </div>
                     </div>
                 </div>
@@ -156,15 +160,16 @@
                         >
                             <i :class="iconoResultado(op.codigo)" class="text-sm mt-0.5 shrink-0"></i>
                             <div>
-                                <div class="font-bold text-xs">{{ op.codigo }}</div>
-                                <div class="text-[11px] opacity-90 leading-snug">{{ op.texto }}</div>
+                                <div class="font-bold text-xs">{{ op.nombre }}</div>
+                                <div class="text-xs opacity-90 leading-snug">{{ op.texto_dictamen }}</div>
                             </div>
                         </button>
                     </div>
+                    <small v-if="errores.resultado" data-error-campo="resultado" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores.resultado }}</small>
 
-                    <div v-if="form.resultado === 'INHABILITADO' || form.resultado === 'OBSERVADO'" class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-[11px] flex items-start gap-2">
+                    <div v-if="resultadoSeleccionado && !resultadoSeleccionado.permite_avanzar" class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-[11px] flex items-start gap-2">
                         <i class="pi pi-exclamation-triangle mt-0.5 shrink-0"></i>
-                        <span>Con resultado <b>{{ form.resultado }}</b>, el avance al Paso 2 (Confirmación de Reserva) quedará bloqueado hasta regularizar la habilitación.</span>
+                        <span>Con resultado <b>{{ resultadoSeleccionado.nombre }}</b>, el avance al Paso 2 (Confirmación de Reserva) quedará bloqueado hasta regularizar la habilitación.</span>
                     </div>
                 </div>
 
@@ -180,9 +185,11 @@
                         fluid
                         autoResize
                         :disabled="estaBloqueado"
+                        :invalid="!!errores.justificacion"
                         class="text-xs"
                         :placeholder="requiereJustificacion ? 'Obligatorio: detalle los motivos de la inhabilitación u observación...' : 'Opcional: consigne aclaraciones o antecedentes relevantes...'"
                     />
+                    <small v-if="errores.justificacion" data-error-campo="justificacion" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores.justificacion }}</small>
                 </div>
             </div>
 
@@ -191,7 +198,6 @@
                 <DocumentoHojaCanvas
                     ref="canvasVerifRef"
                     :datos="datosCanvasVerificacion"
-                    tipo-documento="verificacion-habilitacion"
                 />
             </div>
         </div>
@@ -202,7 +208,7 @@
                     <span v-if="verificacionGuardada" class="flex items-center gap-1.5">
                         <i class="pi pi-history text-primary"></i>
                         Último estado guardado:
-                        <Tag :value="verificacionGuardada.resultado" :severity="severityResultado(verificacionGuardada.resultado)" class="text-[11px]" />
+                        <Tag :value="verificacionGuardada.resultado?.nombre" :severity="presentacionResultadoHabilitacion(verificacionGuardada.resultado?.codigo).severity" class="text-xs" />
                     </span>
                 </div>
                 <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
@@ -225,10 +231,12 @@
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
-import { useToast } from 'primevue/usetoast';
+import { useAvisar } from '@/composables/useAvisar';
+import { useErroresValidacion } from '@/composables/useErroresValidacion';
 import documentoServices from '@/services/documento.services';
 import DocumentoHojaCanvas from './DocumentoHojaCanvas.vue';
 import { sanitizarPayload } from '@/utils/formSanitizer';
+import { presentacionResultadoHabilitacion } from '@/utils/cotizacionProcesos';
 
 const props = defineProps({
     visible: { type: Boolean, default: false },
@@ -236,7 +244,6 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['update:visible', 'saved']);
-const toast = useToast();
 
 const cargando = ref(false);
 const guardando = ref(false);
@@ -260,20 +267,11 @@ const estaBloqueado = computed(() => {
     return Boolean(verificacionGuardada.value?.bloqueado || documentoGuardado.value?.bloqueado || documentoGuardado.value?.pdf_firmado_path);
 });
 
-const requiereJustificacion = computed(() => {
-    return form.resultado === 'INHABILITADO' || form.resultado === 'OBSERVADO';
-});
+// Opciones y reglas desde el catálogo `resultados_habilitacion`
+const opcionesResultado = ref([]);
+const resultadoSeleccionado = computed(() => opcionesResultado.value.find((op) => op.codigo === form.resultado) || null);
+const requiereJustificacion = computed(() => Boolean(resultadoSeleccionado.value?.requiere_justificacion));
 
-const opcionesResultado = computed(() => {
-    if (Array.isArray(plantillaEstatico.value?.opciones_resultado) && plantillaEstatico.value.opciones_resultado.length > 0) {
-        return plantillaEstatico.value.opciones_resultado;
-    }
-    return [
-        { codigo: 'HABILITADO', texto: 'HABILITADO PARA CONTINUAR CON EL PROCESO DE COTIZACIÓN / ARRENDAMIENTO' },
-        { codigo: 'INHABILITADO', texto: 'INHABILITADO PARA CONTINUAR CON EL PROCESO' },
-        { codigo: 'OBSERVADO', texto: 'OBSERVADO – REQUIERE ACLARACIÓN, SUBSANACIÓN O VERIFICACIÓN COMPLEMENTARIA' }
-    ];
-});
 
 function formatearFechaDMY(d) {
     if (!d) return '';
@@ -299,8 +297,6 @@ const datosCanvasVerificacion = computed(() => ({
     ...plantillaEstatico.value,
     tipo_estructura: 'formulario_verificacion',
     titulo: `Verificacion_Habilitacion_${datosCotizacion.value.codigo || props.cotizacion?.id || 'CFCHM'}`,
-    logo_url: plantillaEstatico.value?.logo_url || '/image/plantilla/logo-ucpp-oficial.png',
-    fondo_agua_url: plantillaEstatico.value?.fondo_agua_url || '/image/plantilla/fondo-agua.png',
     fondo_agua_opacidad: plantillaEstatico.value?.fondo_agua_opacidad ?? 25,
     mostrar_fondo_agua: plantillaEstatico.value?.mostrar_fondo_agua !== false,
     fecha_solicitud_texto: formatearFechaDMY(form.fecha_solicitud_date),
@@ -312,34 +308,39 @@ const datosCanvasVerificacion = computed(() => ({
     nit_ci: form.nit_ci,
     telefono_contacto: form.telefono_contacto,
     criterios_respuestas: form.criterios_respuestas,
+    opciones_resultado: opcionesResultado.value.map((op) => ({ codigo: op.codigo, texto: op.texto_dictamen })),
     resultado: form.resultado,
     justificacion: form.justificacion
 }));
 
+const CLASE_ACTIVA_POR_SEVERITY = {
+    success: 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-200 ring-1 ring-emerald-500',
+    danger: 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-800 dark:text-rose-200 ring-1 ring-rose-500',
+    warn: 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500'
+};
+const COLOR_ICONO_POR_SEVERITY = { success: 'text-emerald-600', danger: 'text-rose-600', warn: 'text-amber-600' };
+
 function claseActivaResultado(codigo) {
-    if (codigo === 'HABILITADO') return 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-800 dark:text-emerald-200 ring-1 ring-emerald-500';
-    if (codigo === 'INHABILITADO') return 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-800 dark:text-rose-200 ring-1 ring-rose-500';
-    return 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500';
+    return CLASE_ACTIVA_POR_SEVERITY[presentacionResultadoHabilitacion(codigo).severity] || CLASE_ACTIVA_POR_SEVERITY.warn;
 }
 
 function iconoResultado(codigo) {
-    if (codigo === 'HABILITADO') return 'pi pi-check-circle text-emerald-600';
-    if (codigo === 'INHABILITADO') return 'pi pi-ban text-rose-600';
-    return 'pi pi-exclamation-circle text-amber-600';
+    const { icon, severity } = presentacionResultadoHabilitacion(codigo);
+    return `${icon} ${COLOR_ICONO_POR_SEVERITY[severity] || ''}`;
 }
 
-function severityResultado(codigo) {
-    if (codigo === 'HABILITADO') return 'success';
-    if (codigo === 'INHABILITADO') return 'danger';
-    return 'warn';
-}
+// Errores de validación del backend (las reglas viven allí) pintados en cada campo del formulario
+const { errores, reiniciar: reiniciarValidacion, manejarError } = useErroresValidacion(() => payloadVerificacion());
+const avisar = useAvisar();
 
 async function cargarFormulario() {
     if (!props.cotizacion?.id) return;
     try {
         cargando.value = true;
+        reiniciarValidacion();
         const { data } = await documentoServices.getFormularioVerificacion(props.cotizacion.id);
         plantillaEstatico.value = data.plantilla?.contenido_estatico || {};
+        opcionesResultado.value = data.opciones_resultado || [];
         datosCotizacion.value = data.datos_cotizacion || {};
         verificacionGuardada.value = data.verificacion || null;
         documentoGuardado.value = data.documento || null;
@@ -356,59 +357,23 @@ async function cargarFormulario() {
         form.justificacion = vf.justificacion || '';
     } catch (e) {
         console.error('Error al cargar formulario de verificación', e);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: e.response?.data?.message || 'No se pudo cargar el formulario de verificación.',
-            life: 5000
-        });
+        avisar({ titulo: 'Error', mensaje: e.response?.data?.message || 'No se pudo cargar el formulario de verificación.', severity: 'danger', icono: 'pi pi-times-circle' });
     } finally {
         cargando.value = false;
     }
 }
 
+// Lo que se envía al guardar (mismas claves que valida el backend)
+function payloadVerificacion() {
+    return sanitizarPayload({
+        fecha_solicitud: formatearFechaISO(form.fecha_solicitud_date),
+        criterios_respuestas: form.criterios_respuestas,
+        resultado: form.resultado,
+        justificacion: form.justificacion
+    });
+}
+
 async function guardarVerificacion() {
-    if (!form.fecha_solicitud_date) {
-        toast.add({
-            severity: 'warn',
-            summary: 'Fecha Requerida',
-            detail: 'Seleccione la Fecha de Solicitud.',
-            life: 4000
-        });
-        return;
-    }
-
-    const faltanCriterios = form.criterios_respuestas.some(c => c.respuesta !== 'si' && c.respuesta !== 'no');
-    if (faltanCriterios) {
-        toast.add({
-            severity: 'warn',
-            summary: 'Criterios Pendientes',
-            detail: 'Debe marcar Sí o No en todos los criterios de verificación.',
-            life: 4000
-        });
-        return;
-    }
-
-    if (!form.resultado) {
-        toast.add({
-            severity: 'warn',
-            summary: 'Resultado Requerido',
-            detail: 'Seleccione el resultado de la verificación (HABILITADO, INHABILITADO u OBSERVADO).',
-            life: 4000
-        });
-        return;
-    }
-
-    if (requiereJustificacion.value && !form.justificacion?.trim()) {
-        toast.add({
-            severity: 'warn',
-            summary: 'Justificación Obligatoria',
-            detail: `Debe consignar la justificación cuando el resultado es ${form.resultado}.`,
-            life: 4500
-        });
-        return;
-    }
-
     try {
         guardando.value = true;
         const hojasDom = document.querySelectorAll('#lienzo-impresion-documento .hoja-carta-fisica');
@@ -416,33 +381,22 @@ async function guardarVerificacion() {
             ? Array.from(hojasDom).map(el => el.outerHTML).join('\n')
             : null;
 
-        const payload = sanitizarPayload({
-            fecha_solicitud: formatearFechaISO(form.fecha_solicitud_date),
-            criterios_respuestas: form.criterios_respuestas,
-            resultado: form.resultado,
-            justificacion: form.justificacion,
-            html_canvas: htmlCanvas
-        });
+        const payload = { ...payloadVerificacion(), html_canvas: htmlCanvas };
 
         const { data } = await documentoServices.guardarVerificacion(props.cotizacion.id, payload);
         verificacionGuardada.value = data.verificacion || null;
         documentoGuardado.value = data.documento || null;
 
-        toast.add({
-            severity: 'success',
-            summary: 'Verificación Registrada',
-            detail: data.message || 'El formulario fue guardado correctamente en la base de datos.',
-            life: 4000
-        });
         emit('saved', data);
+        emit('update:visible', false);
+        avisar({
+            titulo: 'Verificación registrada',
+            mensaje: data.message || 'El formulario de verificación fue guardado con éxito.',
+            detalle: 'Imprímalo, hágalo firmar y suba el PDF firmado para completar el expediente.'
+        });
     } catch (e) {
         console.error('Error al guardar verificación', e);
-        toast.add({
-            severity: 'error',
-            summary: 'Error al Guardar',
-            detail: e.response?.data?.message || 'No se pudo registrar la verificación.',
-            life: 5000
-        });
+        await manejarError(e, 'No se pudo registrar la verificación.');
     } finally {
         guardando.value = false;
     }

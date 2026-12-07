@@ -18,7 +18,8 @@ class Reserva extends Model
         'fecha_reserva',
         'estado',
         'user_id',
-        'jefe_ucfchm',
+        'jefe_user_id',
+        'jefe_nombre',
         'observaciones',
     ];
 
@@ -35,5 +36,20 @@ class Reserva extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function jefe()
+    {
+        return $this->belongsTo(User::class, 'jefe_user_id');
+    }
+
+    /**
+     * Firma de la Jefatura al crear la reserva: titular vigente del cargo, con su nombre congelado.
+     */
+    public static function firmaJefe(): array
+    {
+        $jefe = Cargo::titular(Cargo::JEFE_UNIDAD);
+
+        return ['jefe_user_id' => $jefe?->id, 'jefe_nombre' => $jefe?->name];
     }
 }

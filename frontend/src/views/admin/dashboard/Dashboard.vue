@@ -4,7 +4,7 @@ import cotizacionServices from '@/services/cotizacion.services';
 import DashboardMetricas from '@/components/dashboard/DashboardMetricas.vue';
 import DashboardCotizacionesRecientes from '@/components/dashboard/DashboardCotizacionesRecientes.vue';
 import DashboardProximosEventos from '@/components/dashboard/DashboardProximosEventos.vue';
-import { ETAPAS_PROCESO, filtrarPorEtapa } from '@/utils/cotizacionProcesos';
+import { filtrarPorEstado } from '@/utils/cotizacionProcesos';
 import { useAuthStore } from '@/stores/auth';
 import { useToast } from 'primevue/usetoast';
 
@@ -13,13 +13,13 @@ const toast = useToast();
 
 const cotizaciones = ref([]);
 const loading = ref(true);
-const etapaActiva = ref(ETAPAS_PROCESO.TODAS);
+const estadoActivo = ref(null);
 
 const esAdministrador = computed(() => authStore.can('cotizaciones.ver_todas'));
 const puedeCrearCotizacion = computed(() => authStore.can('cotizaciones.crear'));
 
 const cotizacionesFiltradas = computed(() =>
-    filtrarPorEtapa(cotizaciones.value, etapaActiva.value)
+    filtrarPorEstado(cotizaciones.value, estadoActivo.value)
 );
 
 onMounted(async () => {
@@ -46,10 +46,10 @@ async function cargarDatos() {
 
 <template>
     <div class="flex flex-col gap-5">
-        <!-- Módulo 1: 4 Tarjetas de Etapas del Proceso Real CFCHM -->
+        <!-- Módulo 1: una tarjeta por estado del catálogo -->
         <DashboardMetricas
             :cotizaciones="cotizaciones"
-            v-model:etapaActiva="etapaActiva"
+            v-model:estadoActivo="estadoActivo"
         />
 
         <!-- Módulo 2 y 3: Lista de Expedientes Filtrada + Próximos Eventos -->
@@ -59,9 +59,9 @@ async function cargarDatos() {
                     :cotizaciones="cotizacionesFiltradas"
                     :loading="loading"
                     :esAdministrador="esAdministrador"
-                    :etapaActiva="etapaActiva"
+                    :estadoActivo="estadoActivo"
                     :puedeCrear="puedeCrearCotizacion"
-                    @resetFiltro="etapaActiva = ETAPAS_PROCESO.TODAS"
+                    @resetFiltro="estadoActivo = null"
                 />
             </div>
 

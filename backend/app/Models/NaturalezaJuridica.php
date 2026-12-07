@@ -10,6 +10,9 @@ class NaturalezaJuridica extends Model
 {
     use HasFactory;
 
+    /** Naturaleza asumida cuando una persona no tiene una asignada. */
+    public const PERSONA_NATURAL = 'PERSONA_NATURAL';
+
     protected $table = 'naturalezas_juridicas';
 
     protected $fillable = [
@@ -17,12 +20,10 @@ class NaturalezaJuridica extends Model
         'nombre',
         'inciso',
         'titulo_documento',
-        'requisitos',
         'activo',
     ];
 
     protected $casts = [
-        'requisitos' => 'array',
         'activo' => 'boolean',
     ];
 
@@ -34,5 +35,18 @@ class NaturalezaJuridica extends Model
     public function requisitosLegales()
     {
         return $this->hasMany(RequisitoLegalNaturaleza::class, 'naturaleza_juridica_id')->orderBy('orden');
+    }
+
+    /**
+     * Requisitos activos en el formato que citan las notas (inciso, título y lista).
+     * Única fuente: tabla requisitos_legales_naturaleza, la misma que exige los documentos legales.
+     */
+    public function requisitosNota(): array
+    {
+        return [
+            'inciso' => $this->inciso,
+            'titulo' => $this->titulo_documento,
+            'requisitos' => $this->requisitosLegales->where('activo', true)->pluck('descripcion')->values()->all(),
+        ];
     }
 }

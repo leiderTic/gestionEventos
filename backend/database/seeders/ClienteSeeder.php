@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Cliente;
+use App\Models\NaturalezaJuridica;
 use App\Models\TipoCliente;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,7 @@ class ClienteSeeder extends Seeder
         // 1. Tipos de Cliente normados
         $tipoEmpresa = TipoCliente::firstOrCreate(['descripcion' => 'Institución']);
         $tipoContacto = TipoCliente::firstOrCreate(['descripcion' => 'Persona de contacto']);
+        $naturaleza = NaturalezaJuridica::pluck('id', 'codigo');
 
         // 2. Catálogo Oficial de Instituciones Reales y Representativas de Bolivia
         // Distribuidas entre las 6 Naturalezas Jurídicas oficiales del CFCHM
@@ -27,7 +29,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22142000',
                 'direccion' => 'Calle Bueno #185 esq. Av. Mariscal Santa Cruz, Zona Central, La Paz',
-                'naturaleza_juridica' => 'Persona natural o jurídica dedicada al comercio',
+                'naturaleza_juridica_id' => $naturaleza['COMERCIO'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -40,7 +42,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22142010',
                         'direccion' => 'Av. Saavedra #1820, Miraflores, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                     [
                         'id' => 3,
@@ -51,7 +53,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22142012',
                         'direccion' => 'Calle 14 de Achumani #450, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                     [
                         'id' => 4,
@@ -62,7 +64,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22142015',
                         'direccion' => 'Calle 21 de Calacoto #120, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -75,7 +77,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22453000',
                 'direccion' => 'Av. Montes #400, Zona San Sebastián, La Paz',
-                'naturaleza_juridica' => 'Persona natural o jurídica dedicada al comercio',
+                'naturaleza_juridica_id' => $naturaleza['COMERCIO'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -88,7 +90,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22453010',
                         'direccion' => 'Av. Ballivián #1580, Calacoto, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                     [
                         'id' => 7,
@@ -99,7 +101,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22453012',
                         'direccion' => 'Calle 8 de Los Pinos #320, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                     [
                         'id' => 8,
@@ -110,7 +112,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22453014',
                         'direccion' => 'Av. Busch #1490, Miraflores, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -123,7 +125,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22408000',
                 'direccion' => 'Calle Ayacucho esq. Mercado #295, Zona Central, La Paz',
-                'naturaleza_juridica' => 'Persona natural o jurídica dedicada al comercio',
+                'naturaleza_juridica_id' => $naturaleza['COMERCIO'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -136,7 +138,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22408020',
                         'direccion' => 'Calle Montenegro #780, San Miguel, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                     [
                         'id' => 11,
@@ -147,7 +149,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22408022',
                         'direccion' => 'Av. Hernando Siles #4920, Obrajes, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                     [
                         'id' => 12,
@@ -158,7 +160,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22408025',
                         'direccion' => 'Av. Arce #2433, Sopocachi, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -171,7 +173,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22141000',
                 'direccion' => 'Calle Federico Zuazo #1771, Edif. Tower, Zona Central, La Paz',
-                'naturaleza_juridica' => 'Persona natural o jurídica dedicada al comercio',
+                'naturaleza_juridica_id' => $naturaleza['COMERCIO'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -184,7 +186,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22141020',
                         'direccion' => 'Calle Sánchez Lima #2120, Sopocachi, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -197,7 +199,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22415000',
                 'direccion' => 'Calle Víctor Sanjinéz #2678, Edif. Barcelona, Plaza España, Sopocachi, La Paz',
-                'naturaleza_juridica' => 'Persona natural o jurídica dedicada al comercio',
+                'naturaleza_juridica_id' => $naturaleza['COMERCIO'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -210,7 +212,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22415015',
                         'direccion' => 'Av. Costanera #120, Calacoto, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -223,7 +225,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22771000',
                 'direccion' => 'Av. Ballivián esq. Calle 12 #600, Edif. Torre Ketal, Calacoto, La Paz',
-                'naturaleza_juridica' => 'Persona natural o jurídica dedicada al comercio',
+                'naturaleza_juridica_id' => $naturaleza['COMERCIO'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -236,7 +238,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22771020',
                         'direccion' => 'Av. Roma #340, Obrajes, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -249,7 +251,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22792000',
                 'direccion' => 'Calle 21 de Calacoto #8320, Zona Sur, La Paz',
-                'naturaleza_juridica' => 'Persona natural o jurídica dedicada al comercio',
+                'naturaleza_juridica_id' => $naturaleza['COMERCIO'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -262,7 +264,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22792010',
                         'direccion' => 'Calle 16 de Obrajes #230, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                     [
                         'id' => 21,
@@ -273,7 +275,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22792012',
                         'direccion' => 'Av. Fuerza Naval #450, Achumani, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                     [
                         'id' => 22,
@@ -284,7 +286,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22792014',
                         'direccion' => 'Calle Gabriel René Moreno #140, San Miguel, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -297,7 +299,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22774000',
                 'direccion' => 'Av. Arequipa #8050, Edif. Torre Calacoto, La Paz',
-                'naturaleza_juridica' => 'Persona natural o jurídica dedicada al comercio',
+                'naturaleza_juridica_id' => $naturaleza['COMERCIO'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -310,7 +312,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22774015',
                         'direccion' => 'Calle Inofuentes #140, San Miguel, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                     [
                         'id' => 25,
@@ -321,7 +323,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22774018',
                         'direccion' => 'Av. Costanera #450, Calacoto, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -334,7 +336,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '44259000',
                 'direccion' => 'Av. Ballivián #500, Zona El Prado, Cochabamba',
-                'naturaleza_juridica' => 'Persona natural o jurídica dedicada al comercio',
+                'naturaleza_juridica_id' => $naturaleza['COMERCIO'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -347,7 +349,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '44259020',
                         'direccion' => 'Av. Pando #340, Zona Norte, Cochabamba',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -360,7 +362,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22785000',
                 'direccion' => 'Av. Hernando Siles #5290 esq. Calle 8, Obrajes, La Paz',
-                'naturaleza_juridica' => 'Representación diplomática',
+                'naturaleza_juridica_id' => $naturaleza['DIPLOMATICA'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -373,7 +375,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22785012',
                         'direccion' => 'Calle 10 de Obrajes #120, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -386,7 +388,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22485000',
                 'direccion' => 'Calle Luis Crespo #2128, Zona San Pedro, La Paz',
-                'naturaleza_juridica' => 'Fundación y/o asociación',
+                'naturaleza_juridica_id' => $naturaleza['FUNDACION_ASOCIACION'],
                 'tipo_cliente_id' => $tipoEmpresa->id,
                 'cliente_id' => null,
                 'contactos' => [
@@ -399,7 +401,7 @@ class ClienteSeeder extends Seeder
                         'telefono_codigo' => '591',
                         'telefono_fijo' => '22485015',
                         'direccion' => 'Calle Colombia #450, San Pedro, La Paz',
-                        'naturaleza_juridica' => 'Persona Natural',
+                        'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                     ],
                 ]
             ],
@@ -436,7 +438,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22794012',
                 'direccion' => 'Av. Ballivián #1245, Calacoto, La Paz',
-                'naturaleza_juridica' => 'Persona Natural',
+                'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                 'tipo_cliente_id' => $tipoContacto->id,
                 'cliente_id' => null,
             ],
@@ -449,7 +451,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '33452010',
                 'direccion' => 'Calle René Moreno #340, Equipetrol, Santa Cruz',
-                'naturaleza_juridica' => 'Persona Natural',
+                'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                 'tipo_cliente_id' => $tipoContacto->id,
                 'cliente_id' => null,
             ],
@@ -462,7 +464,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '44281020',
                 'direccion' => 'Av. América #520, Zona Norte, Cochabamba',
-                'naturaleza_juridica' => 'Persona Natural',
+                'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                 'tipo_cliente_id' => $tipoContacto->id,
                 'cliente_id' => null,
             ],
@@ -475,7 +477,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22781030',
                 'direccion' => 'Calle 21 de Calacoto #8520, La Paz',
-                'naturaleza_juridica' => 'Persona Natural',
+                'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                 'tipo_cliente_id' => $tipoContacto->id,
                 'cliente_id' => null,
             ],
@@ -488,7 +490,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '22841020',
                 'direccion' => 'Av. 6 de Marzo #412, Ciudad Satélite, El Alto',
-                'naturaleza_juridica' => 'Persona Natural',
+                'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                 'tipo_cliente_id' => $tipoContacto->id,
                 'cliente_id' => null,
             ],
@@ -501,7 +503,7 @@ class ClienteSeeder extends Seeder
                 'telefono_codigo' => '591',
                 'telefono_fijo' => '46642010',
                 'direccion' => 'Calle Madrid #670, Zona Central, Tarija',
-                'naturaleza_juridica' => 'Persona Natural',
+                'naturaleza_juridica_id' => $naturaleza['PERSONA_NATURAL'],
                 'tipo_cliente_id' => $tipoContacto->id,
                 'cliente_id' => null,
             ],

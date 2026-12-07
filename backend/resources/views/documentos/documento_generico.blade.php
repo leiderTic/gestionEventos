@@ -154,7 +154,7 @@
     {{-- Cláusula opcional de cuentas bancarias si fueron especificadas --}}
     @if(!empty($cuenta_anticipo_numero))
     <div class="seccion-inciso" style="margin-top: 6px;">
-        <b>Cuenta Bancaria Fiscal:</b> Depósito bancario o transferencia a la Cuenta Corriente Fiscal del {{ $cuenta_anticipo_banco ?? 'Banco Unión S.A.' }} N° {{ $cuenta_anticipo_numero }} “{{ $cuenta_anticipo_titular ?? 'MEFP-UCPP' }}”.
+        <b>Cuenta Bancaria Fiscal:</b> Depósito bancario o transferencia a la Cuenta Corriente Fiscal del {{ $cuenta_anticipo_banco ?? '' }} N° {{ $cuenta_anticipo_numero }} “{{ $cuenta_anticipo_titular ?? '' }}”.
     </div>
     @endif
 </div>

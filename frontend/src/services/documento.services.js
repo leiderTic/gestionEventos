@@ -16,6 +16,20 @@ export default {
     },
 
     /**
+     * Formulario del Acta de Reunión Operativa: plantilla, información general de la cotización y valores guardados o precargados
+     */
+    getFormularioActa: (cotizacionId) => {
+        return Api().get(`cotizaciones/${cotizacionId}/acta-reunion-operativa/formulario`);
+    },
+
+    /**
+     * Guarda el Acta de Reunión Operativa (documento de la cotización y su contenido) antes de su firma
+     */
+    guardarActa: (cotizacionId, datos) => {
+        return Api().post(`cotizaciones/${cotizacionId}/acta-reunion-operativa`, datos);
+    },
+
+    /**
      * Sube o actualiza los documentos base en PDF (Solicitud de Arrendamiento y Verificación de Habilitación)
      */
     subirDocumentosBase: (cotizacionId, formData) => {
@@ -32,15 +46,6 @@ export default {
     },
 
     /**
-     * Genera el stream en memoria (Blob PDF) de la vista previa por tipo de documento
-     */
-    previewPorTipo: (cotizacionId, tipo, datos) => {
-        return Api().post(`cotizaciones/${cotizacionId}/documentos/${tipo}/preview`, datos, {
-            responseType: 'blob'
-        });
-    },
-
-    /**
      * Guarda los datos y persiste el PDF oficial por tipo de documento
      */
     guardarPorTipo: (cotizacionId, tipo, datos) => {
@@ -54,36 +59,6 @@ export default {
         return Api().post(`cotizaciones/${cotizacionId}/documentos/${tipo}/subir-firmado`, formData, {
             headers: { 'Content-Type': 'multipart/form-data' }
         });
-    },
-
-    /**
-     * Alias específicos para Respuesta de Arrendamiento
-     */
-    getFormularioRespuestaArrendamiento: (cotizacionId) => {
-        return Api().get(`cotizaciones/${cotizacionId}/documentos/respuesta-arrendamiento/formulario`);
-    },
-    previewRespuestaArrendamiento: (cotizacionId, datos) => {
-        return Api().post(`cotizaciones/${cotizacionId}/documentos/respuesta-arrendamiento/preview`, datos, {
-            responseType: 'blob'
-        });
-    },
-    guardarRespuestaArrendamiento: (cotizacionId, datos) => {
-        return Api().post(`cotizaciones/${cotizacionId}/documentos/respuesta-arrendamiento`, datos);
-    },
-
-    /**
-     * Alias específicos para Respuesta de Servicios Adicionales
-     */
-    getFormularioRespuestaServicios: (cotizacionId) => {
-        return Api().get(`cotizaciones/${cotizacionId}/documentos/respuesta-servicios-adicionales/formulario`);
-    },
-    previewRespuestaServicios: (cotizacionId, datos) => {
-        return Api().post(`cotizaciones/${cotizacionId}/documentos/respuesta-servicios-adicionales/preview`, datos, {
-            responseType: 'blob'
-        });
-    },
-    guardarRespuestaServicios: (cotizacionId, datos) => {
-        return Api().post(`cotizaciones/${cotizacionId}/documentos/respuesta-servicios-adicionales`, datos);
     },
 
     /**

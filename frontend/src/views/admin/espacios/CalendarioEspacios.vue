@@ -1,7 +1,6 @@
 <template>
     <div class="flex flex-col gap-5">
         <!-- Toast y Modal de Detalle -->
-        <Toast />
         <ModalDetalleOcupacion v-model:visible="modalDetalleVisible" :evento="eventoSeleccionado" />
 
         <!-- PANEL DE MÉTRICAS EJECUTIVAS DEL PERÍODO (Datos Claros y Transparentes) -->

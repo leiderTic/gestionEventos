@@ -1,98 +1,150 @@
 /**
- * Definición centralizada de las etapas y procesos reales del sistema CFCHM (gestionEventos).
- * Alta cohesión: un único punto de verdad para estados, etapas por área responsable y formateadores.
+ * Helpers del expediente comercial CFCHM: estado vigente (catálogo `estados` vía API),
+ * presentación visual por estado y formateadores.
  */
 
-export const ETAPAS_PROCESO = {
-    TODAS: 'todas',
-    COMERCIAL: 'comercial',   // Área Comercial: Solicitud y Cotización
-    FINANZAS: 'finanzas',     // Tesorería y Finanzas: Verificación Financiera
-    JURIDICA: 'juridica',     // Asesoría Jurídica: Formalización Contractual
-    CONCLUIDOS: 'concluidos'  // Archivo Institucional: Eventos Concluidos
+import { useEstadosStore } from '@/stores/estados';
+
+/**
+ * Solo los códigos de la tabla `estados` que la lógica de la interfaz referencia.
+ * Nombre, descripción, orden y área responsable provienen siempre de la API.
+ */
+export const ESTADO = {
+    COTIZACION: 'COTIZACION',
+    VERIFICACION_UAF: 'VERIFICACION_UAF',
+    REUNION_OPERATIVA: 'REUNION_OPERATIVA',
+    EN_ESPERA: 'EN_ESPERA',
+    LIQUIDACION: 'LIQUIDACION',
+    INFORME_INICIO: 'INFORME_INICIO'
 };
 
-export const DEFINICION_ETAPAS = [
-    {
-        id: ETAPAS_PROCESO.COMERCIAL,
-        area: 'Área Comercial',
-        titulo: 'Solicitud y Cotización',
-        detalle: 'Emisión de propuesta y notas de respuesta',
-        icono: 'pi pi-file-edit'
-    },
-    {
-        id: ETAPAS_PROCESO.FINANZAS,
-        area: 'Tesorería y Finanzas',
-        titulo: 'Verificación Financiera',
-        detalle: 'Validación de depósito, C21 y facturación',
-        icono: 'pi pi-receipt'
-    },
-    {
-        id: ETAPAS_PROCESO.JURIDICA,
-        area: 'Asesoría Jurídica',
-        titulo: 'Formalización Contractual',
-        detalle: 'Revisión legal, contrato y desarrollo del evento',
-        icono: 'pi pi-briefcase'
-    },
-    {
-        id: ETAPAS_PROCESO.CONCLUIDOS,
-        area: 'Archivo Institucional',
-        titulo: 'Eventos Concluidos',
-        detalle: 'Cierre de expediente y devolución de garantía',
-        icono: 'pi pi-check-square'
-    }
-];
-
-export const CATALOGO_PASOS = {
-    1: { label: 'Solicitud y cotización', area: 'Área Comercial', severity: 'info', etapa: ETAPAS_PROCESO.COMERCIAL },
-    2: { label: 'Verificación financiera (UAF)', area: 'Tesorería y Finanzas', severity: 'warn', etapa: ETAPAS_PROCESO.FINANZAS },
-    3: { label: 'Devuelto a Comercial (C31 y Factura)', area: 'Área Comercial', severity: 'info', etapa: ETAPAS_PROCESO.COMERCIAL },
-    4: { label: 'Liquidación y garantía', area: 'Tesorería y Finanzas', severity: 'warn', etapa: ETAPAS_PROCESO.FINANZAS },
-    5: { label: 'Habilitación de inicio', area: 'Tesorería y Finanzas', severity: 'warn', etapa: ETAPAS_PROCESO.FINANZAS },
-    6: { label: 'Revisión jurídica', area: 'Asesoría Jurídica', severity: 'secondary', etapa: ETAPAS_PROCESO.JURIDICA },
-    7: { label: 'Contrato suscrito', area: 'Asesoría Jurídica', severity: 'success', etapa: ETAPAS_PROCESO.JURIDICA },
-    8: { label: 'Premontaje autorizado', area: 'Asesoría Jurídica', severity: 'success', etapa: ETAPAS_PROCESO.JURIDICA },
-    9: { label: 'Entrega de ambientes', area: 'Asesoría Jurídica', severity: 'success', etapa: ETAPAS_PROCESO.JURIDICA },
-    10: { label: 'Evento en desarrollo', area: 'Asesoría Jurídica', severity: 'success', etapa: ETAPAS_PROCESO.JURIDICA },
-    11: { label: 'Recepción de ambientes', area: 'Asesoría Jurídica', severity: 'info', etapa: ETAPAS_PROCESO.JURIDICA },
-    12: { label: 'Evaluación técnica final', area: 'Asesoría Jurídica', severity: 'info', etapa: ETAPAS_PROCESO.JURIDICA },
-    13: { label: 'Liberación de garantía', area: 'Asesoría Jurídica', severity: 'info', etapa: ETAPAS_PROCESO.JURIDICA },
-    14: { label: 'Evento concluido', area: 'Archivo Institucional', severity: 'secondary', etapa: ETAPAS_PROCESO.CONCLUIDOS }
+/**
+ * Revisiones de UAF (misma regla que `Estado::REVISIONES_UAF`): la etapa de cobro de Comercial cuyos
+ * depósitos y nota de factura revisa cada una, y la etapa a la que devuelve el expediente.
+ */
+export const REVISIONES_UAF = {
+    [ESTADO.VERIFICACION_UAF]: { revisa: ESTADO.COTIZACION, devuelveA: ESTADO.REUNION_OPERATIVA },
+    [ESTADO.LIQUIDACION]: { revisa: ESTADO.EN_ESPERA, devuelveA: ESTADO.INFORME_INICIO }
 };
 
-export function perteneceAEtapa(cotizacion, etapaId) {
-    if (!cotizacion) return false;
-    if (etapaId === ETAPAS_PROCESO.TODAS) return true;
+/**
+ * Presentación visual por estado (solo frontend).
+ * warn = trámite a cargo de Comercial · info = revisión de área de control (UAF / Legal)
+ * primary = evento en ejecución · success = concluido.
+ */
+const PRESENTACION_ESTADOS = {
+    COTIZACION: { severity: 'warn', icon: 'pi pi-file-edit' },
+    VERIFICACION_UAF: { severity: 'info', icon: 'pi pi-receipt' },
+    REUNION_OPERATIVA: { severity: 'warn', icon: 'pi pi-calendar' },
+    EN_ESPERA: { severity: 'warn', icon: 'pi pi-hourglass' },
+    LIQUIDACION: { severity: 'info', icon: 'pi pi-wallet' },
+    INFORME_INICIO: { severity: 'warn', icon: 'pi pi-file' }
+};
 
-    const paso = Number(cotizacion.paso || 1);
-    const infoPaso = CATALOGO_PASOS[paso];
-    return infoPaso ? infoPaso.etapa === etapaId : false;
+const PRESENTACION_DEFECTO = { severity: 'secondary', icon: 'pi pi-circle' };
+
+/** Estado vigente de la cotización listo para mostrar (datos de la API + presentación). */
+export function obtenerEstado(cotizacion) {
+    const estado = cotizacion?.estado;
+    return {
+        codigo: estado?.codigo ?? null,
+        orden: estado?.orden ?? null,
+        label: estado?.nombre ?? 'Sin estado',
+        descripcion: estado?.descripcion ?? '',
+        ...(PRESENTACION_ESTADOS[estado?.codigo] || PRESENTACION_DEFECTO)
+    };
 }
 
-export function filtrarPorEtapa(cotizaciones = [], etapaId = ETAPAS_PROCESO.TODAS) {
-    if (etapaId === ETAPAS_PROCESO.TODAS) return cotizaciones;
-    return cotizaciones.filter((c) => perteneceAEtapa(c, etapaId));
+/** Presentación de un estado del catálogo por su código. */
+export function presentacionEstado(codigo) {
+    return PRESENTACION_ESTADOS[codigo] || PRESENTACION_DEFECTO;
 }
+
+/** Id del estado del catálogo con este código (para cruzar con `estado_id` / `etapa_id` de documentos y pagos). */
+export function idEstado(codigo) {
+    return useEstadosStore().porCodigo[codigo]?.id ?? null;
+}
+
+/** Documento de un tipo registrado en una etapa (un tipo puede repetirse en otra etapa, p. ej. la Emisión de Factura). */
+export function documentoDeEtapa(cotizacion, codigoTipo, etapa) {
+    const id = idEstado(etapa);
+    return (cotizacion?.documentos || []).find((d) => d.codigo_tipo === codigoTipo && Number(d.estado_id) === Number(id)) || null;
+}
+
+/** Depósitos registrados en una etapa de cobro. */
+export function pagosDeEtapa(cotizacion, etapa) {
+    const id = idEstado(etapa);
+    return (cotizacion?.pagos || []).filter((p) => Number(p.etapa_id) === Number(id));
+}
+
+/** ¿La cotización está exactamente en este estado? */
+export function enEstado(cotizacion, codigo) {
+    return cotizacion?.estado?.codigo === codigo;
+}
+
+/** ¿La cotización ya llegó a este estado o lo superó? (según el orden del catálogo) */
+export function alcanzoEstado(cotizacion, codigo) {
+    const ordenObjetivo = useEstadosStore().porCodigo[codigo]?.orden;
+    const ordenActual = cotizacion?.estado?.orden;
+    return ordenObjetivo != null && ordenActual != null && ordenActual >= ordenObjetivo;
+}
+
+/** Códigos del catálogo `estados_pago` que usan las reglas; el nombre viene de la API (`pago.estado.nombre`). */
+export const ESTADO_PAGO = {
+    PENDIENTE: 'PENDIENTE',
+    VERIFICADO: 'VERIFICADO',
+    RECHAZADO: 'RECHAZADO'
+};
+
+const PRESENTACION_ESTADOS_PAGO = {
+    PENDIENTE: { severity: 'warn', icon: 'pi pi-clock' },
+    VERIFICADO: { severity: 'success', icon: 'pi pi-check-circle' },
+    RECHAZADO: { severity: 'danger', icon: 'pi pi-times-circle' }
+};
+
+export const pagoEn = (pago, codigo) => pago?.estado?.codigo === codigo;
+
+/** Etiqueta (desde BD), severity e ícono del estado de un pago. */
+export const presentacionEstadoPago = (pago) => ({
+    label: pago?.estado?.nombre ?? '',
+    ...(PRESENTACION_ESTADOS_PAGO[pago?.estado?.codigo] || PRESENTACION_DEFECTO)
+});
+
+/**
+ * Presentación de los resultados de la Verificación de Habilitación (catálogo `resultados_habilitacion`).
+ * Nombre, texto y reglas (permite_avanzar, requiere_justificacion) vienen de la API.
+ */
+const PRESENTACION_RESULTADOS_HABILITACION = {
+    HABILITADO: { severity: 'success', icon: 'pi pi-check-circle' },
+    INHABILITADO: { severity: 'danger', icon: 'pi pi-ban' },
+    OBSERVADO: { severity: 'warn', icon: 'pi pi-exclamation-circle' }
+};
+
+export const presentacionResultadoHabilitacion = (codigo) => PRESENTACION_RESULTADOS_HABILITACION[codigo] || PRESENTACION_DEFECTO;
+
+/** Filtra por código de estado; sin código devuelve todas. */
+export function filtrarPorEstado(cotizaciones = [], codigo = null) {
+    if (!codigo) return cotizaciones;
+    return cotizaciones.filter((c) => enEstado(c, codigo));
+}
+
+/**
+ * Pagos de la cotización según el catálogo `tipos_pago` (sin códigos escritos):
+ * el anticipo es el primer pago no rechazado del tipo que cubre el precio; la garantía, del que no lo cubre
+ * (ambos de la reserva, registrados en Cotización).
+ */
+function primerPagoVigente(cotizacion, cubrePrecio) {
+    // Los de la reserva (Cotización); los de En espera tienen su propia sección
+    return pagosDeEtapa(cotizacion, ESTADO.COTIZACION)
+        .filter((p) => Boolean(p.tipo_pago?.cubre_precio) === cubrePrecio && !pagoEn(p, ESTADO_PAGO.RECHAZADO))
+        .sort((a, b) => a.nro_cuota - b.nro_cuota)[0] || null;
+}
+
+export const pagoAnticipo = (cotizacion) => primerPagoVigente(cotizacion, true);
+export const pagoGarantia = (cotizacion) => primerPagoVigente(cotizacion, false);
 
 export function sumarMonto(cotizaciones = []) {
     return cotizaciones.reduce((acc, c) => acc + Number(c.monto_total || 0), 0);
-}
-
-export function obtenerEstadoPaso(cotizacion) {
-    const paso = Number(cotizacion?.paso || 1);
-    return (
-        CATALOGO_PASOS[paso] || {
-            label: 'Solicitud y cotización',
-            area: 'Área Comercial',
-            severity: 'info',
-            etapa: ETAPAS_PROCESO.COMERCIAL
-        }
-    );
-}
-
-export function obtenerTituloEtapa(etapaId) {
-    if (etapaId === ETAPAS_PROCESO.TODAS) return 'Todas las áreas';
-    const encontrada = DEFINICION_ETAPAS.find((e) => e.id === etapaId);
-    return encontrada ? `${encontrada.area} · ${encontrada.titulo}` : 'Todas las áreas';
 }
 
 export function formatMoneda(valor, decimales = 2) {

@@ -12,6 +12,23 @@ Este documento define el estándar oficial de maquetación, arquitectura de comp
 
 ---
 
+## 0. Template Base Oficial: Sakai Vue (`/home/r16by/Proyectos/sakai-vue-master/`)
+
+El frontend de este proyecto está construido sobre el template maestro **Sakai Vue** (PrimeVue + Aura Theme + Tailwind CSS).
+
+### Regla de Consulta Previa Obligatoria:
+**Antes de crear, refactorizar o maquetar cualquier nueva vista, CRUD, formulario o modal**, es **OBLIGATORIO** consultar los ejemplos y patrones de `/home/r16by/Proyectos/sakai-vue-master/src/views/uikit/`:
+* `InputDoc.vue`: `SelectButton` (píldoras de opciones), `InputGroup` + `InputGroupAddon`, `IconField` + `InputIcon`, `FloatLabel`, `ToggleSwitch`, `Textarea :autoResize="true"`, `Slider`, `AutoComplete`, `DatePicker`.
+* `FormLayout.vue`: Estructuras ejecutivas verticales, en cuadrícula y en línea (`Fluid`, `grid grid-cols-12`, `card`).
+* `ButtonDoc.vue`: Jerarquía de botones, estados (`severity`, `outlined`, `text`, `size="small"`).
+* `PanelsDoc.vue`: `Toolbar`, `Card`, `Accordion`, `Tabs`.
+* `TableDoc.vue`: Tablas ejecutivas, paginadores, filtros y badges de estado.
+
+> [!IMPORTANT]
+> **Disponibilidad Total:** Gracias a `@primevue/auto-import-resolver` configurado en `vite.config.js`, **todos** los componentes de Sakai Vue están automáticamente disponibles sin necesidad de imports manuales. Nunca caigas en formularios planos o genéricos teniendo a disposición este catálogo interactivo.
+
+---
+
 ## 1. Calibración Tipográfica (Regla Crítica)
 
 En `frontend/src/assets/layout/_core.scss`, la raíz tiene:

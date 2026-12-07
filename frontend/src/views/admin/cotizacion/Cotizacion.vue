@@ -81,7 +81,6 @@ watch(
 
 <template>
     <div>
-        <Toast />
         <TablaCotizaciones
             :cotizaciones="cotizaciones"
             :loading="loading"

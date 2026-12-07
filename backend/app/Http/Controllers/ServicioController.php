@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Cotizacion;
 use App\Models\Servicio;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -115,21 +116,12 @@ class ServicioController extends Controller
         $comprometidos = DB::table('cotizacion_servicio as cs')
             ->join('servicios as s', 'cs.servicio_id', '=', 's.id')
             ->join('cotizaciones as c', 'cs.cotizacion_id', '=', 'c.id')
-            ->leftJoin('reservas as r', 'r.cotizacion_id', '=', 'c.id')
-            ->leftJoin('cotizacion_pago as cp', 'cp.cotizacion_id', '=', 'c.id')
-            ->leftJoin('pagos as p', 'cp.pago_id', '=', 'p.id')
             ->leftJoin('eventos as ev', 'c.evento_id', '=', 'ev.id')
             ->whereNull('c.deleted_at')
             ->where('c.vencido', false)
             ->where('cs.estado', true)
-            ->where(function ($q) {
-                // Condición de ocupación oficial: Reserva confirmada O Pago verificado del 20% o superior
-                $q->where('r.estado', 'confirmada')
-                  ->orWhere(function ($sub) {
-                      $sub->where('p.estado', 'verificado')
-                          ->whereRaw('c.monto_total_pagado >= (c.monto_total * 0.20)');
-                  });
-            })
+            // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
+            ->where(Cotizacion::condicionOcupacion('c'))
             ->where(function ($q) use ($ventanaIni, $ventanaFin) {
                 // Solapamiento en PostgreSQL con fecha_ini - 1 día y fecha_fin + 1 día
                 $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])

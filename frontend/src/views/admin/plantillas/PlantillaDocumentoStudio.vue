@@ -10,7 +10,7 @@
                 </div>
 
                 <div class="space-y-0.5">
-                    <div class="text-[10px] text-muted-color uppercase font-bold tracking-tight">Plantilla Oficial en Edición</div>
+                    <div class="text-xs text-muted-color uppercase font-bold tracking-tight">Plantilla Oficial en Edición</div>
                     <div class="flex items-center gap-2">
                         <!-- SELECTOR DE PLANTILLAS MAESTRAS (DROPDOWN EN TOPBAR) -->
                         <div class="relative">
@@ -38,11 +38,11 @@
                                         <div class="flex items-center gap-2 min-w-0">
                                             <i :class="[
                                                 'text-xs shrink-0',
-                                                slotProps.option.codigo.includes('SERVICIOS') ? 'pi pi-box text-indigo-600' : 'pi pi-file-edit text-primary'
+                                                slotProps.option.contenido_estatico?.tipo_estructura === 'servicios' ? 'pi pi-box text-indigo-600' : 'pi pi-file-edit text-primary'
                                             ]"></i>
                                             <span class="font-bold truncate">{{ slotProps.option.titulo }}</span>
                                         </div>
-                                        <Tag :value="slotProps.option.activo ? 'Activa' : 'Borrador'" :severity="slotProps.option.activo ? 'success' : 'warn'" class="text-[9px] shrink-0" />
+                                        <Tag :value="slotProps.option.activo ? 'Activa' : 'Borrador'" :severity="slotProps.option.activo ? 'success' : 'warn'" class="text-xs shrink-0" />
                                     </div>
                                 </template>
                             </Dropdown>
@@ -79,12 +79,16 @@
                         <i class="pi pi-eye text-primary"></i> Simular:
                     </span>
                     <Dropdown
-                        v-model="simularNaturaleza"
-                        :options="listaNaturalezas"
+                        v-model="simularNaturalezaId"
+                        :options="naturalezas"
+                        optionLabel="nombre"
+                        optionValue="id"
                         placeholder="Naturaleza Jurídica"
                         class="!border-none !shadow-none text-xs font-bold !p-0"
                     />
                 </div>
+
+                <Tag v-if="hayCambiosSinGuardar" value="Cambios sin guardar" severity="warn" icon="pi pi-exclamation-circle" />
 
                 <Button
                     label="Deshacer"
@@ -158,7 +162,7 @@
                             <InputText v-model="form.titulo" fluid placeholder="Ej: Respuesta a Solicitud de Cotización por Arrendamiento" />
                         </div>
 
-                        <div>
+                        <div v-if="!esActaReunion">
                             <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
                                 Prefijo CITE <span class="text-red-500">*</span>
                             </label>
@@ -168,7 +172,7 @@
                                 </InputGroupAddon>
                                 <InputText v-model.trim="form.prefijo_cite" placeholder="MEFP/UCPP/ UCFCM/NE N°" class="text-xs font-bold" />
                             </InputGroup>
-                            <p class="text-[11px] text-muted-color mt-1">Prefijo oficial antes del número correlativo emitido.</p>
+                            <p class="text-sm text-muted-color mt-1">Prefijo oficial antes del número correlativo emitido.</p>
                         </div>
 
                         <!-- LOGO INSTITUCIONAL SUPERIOR -->
@@ -182,7 +186,8 @@
                                 <div class="flex items-center gap-3">
                                     <div class="w-16 h-12 bg-white rounded-lg p-1.5 flex items-center justify-center border border-surface-200 dark:border-surface-600 shadow-2xs shrink-0">
                                         <img
-                                            :src="form.estatico?.logo_url || '/image/plantilla/logo-ucpp-oficial.png'"
+                                            v-if="form.estatico?.logo_url"
+                                            :src="form.estatico.logo_url"
                                             alt="Logotipo Encabezado"
                                             class="max-h-full max-w-full object-contain"
                                         />
@@ -191,7 +196,7 @@
                                         <div class="flex items-center gap-1.5 mb-1">
                                             <span
                                                 :class="[
-                                                    'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider inline-flex items-center gap-1',
+                                                    'text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-wider inline-flex items-center gap-1',
                                                     esLogoPersonalizado
                                                         ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
                                                         : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
@@ -201,14 +206,14 @@
                                                 {{ esLogoPersonalizado ? 'Personalizado' : 'Oficial UCPP' }}
                                             </span>
                                         </div>
-                                        <p class="text-[11px] text-muted-color m-0 leading-tight">
+                                        <p class="text-sm text-muted-color m-0 leading-tight">
                                             {{ esLogoPersonalizado ? 'Logotipo específico asignado a este tipo de documento.' : 'Membrete institucional centralizado oficial de la UCPP.' }}
                                         </p>
                                     </div>
                                 </div>
 
                                 <div class="flex items-center gap-2 pt-1 border-t border-surface-200/60 dark:border-surface-700/60">
-                                    <label class="text-[11px] px-2.5 py-1.5 rounded-lg bg-surface-0 dark:bg-surface-700 hover:bg-surface-100 dark:hover:bg-surface-600 border border-surface-200 dark:border-surface-600 text-surface-700 dark:text-surface-200 transition-colors cursor-pointer flex items-center gap-1.5 font-semibold shadow-2xs">
+                                    <label class="text-xs px-2.5 py-1.5 rounded-lg bg-surface-0 dark:bg-surface-700 hover:bg-surface-100 dark:hover:bg-surface-600 border border-surface-200 dark:border-surface-600 text-surface-700 dark:text-surface-200 transition-colors cursor-pointer flex items-center gap-1.5 font-semibold shadow-2xs">
                                         <i :class="subiendoLogo ? 'pi pi-spin pi-spinner' : 'pi pi-upload'" class="text-primary"></i>
                                         <span>{{ subiendoLogo ? 'Subiendo...' : 'Cambiar logotipo' }}</span>
                                         <input type="file" accept="image/*" class="hidden" :disabled="subiendoLogo" @change="e => onSubirImagen(e, 'logo')" />
@@ -218,7 +223,7 @@
                                         v-if="esLogoPersonalizado"
                                         type="button"
                                         @click="restablecerLogoOficial"
-                                        class="text-[11px] px-2.5 py-1.5 rounded-lg bg-surface-0 dark:bg-surface-700 hover:bg-surface-100 dark:hover:bg-surface-600 border border-surface-200 dark:border-surface-600 text-muted-color hover:text-surface-800 dark:hover:text-surface-200 transition-colors cursor-pointer flex items-center gap-1.5 font-semibold shadow-2xs"
+                                        class="text-xs px-2.5 py-1.5 rounded-lg bg-surface-0 dark:bg-surface-700 hover:bg-surface-100 dark:hover:bg-surface-600 border border-surface-200 dark:border-surface-600 text-muted-color hover:text-surface-800 dark:hover:text-surface-200 transition-colors cursor-pointer flex items-center gap-1.5 font-semibold shadow-2xs"
                                         title="Restablecer al logotipo oficial institucional"
                                     >
                                         <i class="pi pi-undo text-amber-600"></i>
@@ -235,7 +240,7 @@
                                     <i class="pi pi-image text-primary mr-1"></i> Fondo de Agua (Marca de Agua)
                                 </label>
                                 <div class="flex items-center gap-2">
-                                    <span class="text-[11px] font-semibold text-muted-color">
+                                    <span class="text-xs font-semibold text-muted-color">
                                         {{ form.estatico.mostrar_fondo_agua !== false ? 'Activado' : 'Desactivado' }}
                                     </span>
                                     <InputSwitch v-model="form.estatico.mostrar_fondo_agua" />
@@ -248,7 +253,8 @@
                                     <div class="flex items-center gap-3">
                                         <div class="w-16 h-14 bg-white rounded-lg p-1.5 flex items-center justify-center border border-surface-200 dark:border-surface-600 shadow-2xs shrink-0">
                                             <img
-                                                :src="form.estatico?.fondo_agua_url || '/image/plantilla/fondo-agua.png'"
+                                                v-if="form.estatico?.fondo_agua_url"
+                                                :src="form.estatico.fondo_agua_url"
                                                 alt="Marca de Agua"
                                                 class="max-h-full max-w-full object-contain"
                                             />
@@ -257,7 +263,7 @@
                                             <div class="flex items-center gap-1.5 mb-1">
                                                 <span
                                                     :class="[
-                                                        'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider inline-flex items-center gap-1',
+                                                        'text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-wider inline-flex items-center gap-1',
                                                         esFondoPersonalizado
                                                             ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300 dark:border-amber-800'
                                                             : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
@@ -267,14 +273,14 @@
                                                     {{ esFondoPersonalizado ? 'Personalizado' : 'Escudo Oficial' }}
                                                 </span>
                                             </div>
-                                            <p class="text-[11px] text-muted-color m-0 leading-tight">
+                                            <p class="text-sm text-muted-color m-0 leading-tight">
                                                 {{ esFondoPersonalizado ? 'Imagen de fondo de agua personalizada para este documento.' : 'Escudo de Armas Oficial del Estado Plurinacional de Bolivia.' }}
                                             </p>
                                         </div>
                                     </div>
 
                                     <div class="flex items-center gap-2 pt-1 border-t border-surface-200/60 dark:border-surface-700/60">
-                                        <label class="text-[11px] px-2.5 py-1.5 rounded-lg bg-surface-0 dark:bg-surface-700 hover:bg-surface-100 dark:hover:bg-surface-600 border border-surface-200 dark:border-surface-600 text-surface-700 dark:text-surface-200 transition-colors cursor-pointer flex items-center gap-1.5 font-semibold shadow-2xs">
+                                        <label class="text-xs px-2.5 py-1.5 rounded-lg bg-surface-0 dark:bg-surface-700 hover:bg-surface-100 dark:hover:bg-surface-600 border border-surface-200 dark:border-surface-600 text-surface-700 dark:text-surface-200 transition-colors cursor-pointer flex items-center gap-1.5 font-semibold shadow-2xs">
                                             <i :class="subiendoFondo ? 'pi pi-spin pi-spinner' : 'pi pi-upload'" class="text-primary"></i>
                                             <span>{{ subiendoFondo ? 'Subiendo...' : 'Cambiar marca de agua' }}</span>
                                             <input type="file" accept="image/*" class="hidden" :disabled="subiendoFondo" @change="e => onSubirImagen(e, 'fondo_agua')" />
@@ -284,7 +290,7 @@
                                             v-if="esFondoPersonalizado"
                                             type="button"
                                             @click="restablecerFondoOficial"
-                                            class="text-[11px] px-2.5 py-1.5 rounded-lg bg-surface-0 dark:bg-surface-700 hover:bg-surface-100 dark:hover:bg-surface-600 border border-surface-200 dark:border-surface-600 text-muted-color hover:text-surface-800 dark:hover:text-surface-200 transition-colors cursor-pointer flex items-center gap-1.5 font-semibold shadow-2xs"
+                                            class="text-xs px-2.5 py-1.5 rounded-lg bg-surface-0 dark:bg-surface-700 hover:bg-surface-100 dark:hover:bg-surface-600 border border-surface-200 dark:border-surface-600 text-muted-color hover:text-surface-800 dark:hover:text-surface-200 transition-colors cursor-pointer flex items-center gap-1.5 font-semibold shadow-2xs"
                                             title="Restablecer al Escudo Oficial del Estado"
                                         >
                                             <i class="pi pi-undo text-amber-600"></i>
@@ -296,7 +302,7 @@
                                 <!-- Control de Opacidad (Sin desbordamiento) -->
                                 <div class="space-y-1.5">
                                     <div class="flex items-center justify-between">
-                                        <label class="text-[11px] font-semibold text-surface-700 dark:text-surface-300">
+                                        <label class="text-xs font-semibold text-surface-700 dark:text-surface-300">
                                             Nivel de Opacidad en las Hojas:
                                         </label>
                                         <span class="font-bold text-xs px-2 py-0.5 rounded bg-primary-50 dark:bg-primary-950/40 text-primary border border-primary-200 dark:border-primary-800 shadow-2xs">
@@ -321,7 +327,7 @@
                                             :key="opc"
                                             @click="form.estatico.fondo_agua_opacidad = opc"
                                             :class="[
-                                                'px-1.5 py-0.5 rounded text-[10px] transition-all cursor-pointer border flex-1 text-center font-medium',
+                                                'px-1.5 py-0.5 rounded text-xs transition-all cursor-pointer border flex-1 text-center font-medium',
                                                 (form.estatico.fondo_agua_opacidad || 25) === opc
                                                     ? 'bg-primary text-white border-primary font-bold shadow-2xs'
                                                     : 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 border-surface-200 dark:border-surface-700 hover:bg-surface-200 dark:hover:bg-surface-700'
@@ -330,10 +336,59 @@
                                             {{ opc }}%
                                         </button>
                                     </div>
-                                    <p class="text-[10.5px] text-muted-color pt-0.5 leading-snug">
+                                    <p class="text-xs text-muted-color pt-0.5 leading-snug">
                                         Recomendado: 20% a 30% para asegurar legibilidad óptima de los textos oficiales.
                                     </p>
                                 </div>
+                            </div>
+                        </div>
+
+                        <!-- LOGOS ADICIONALES DEL ENCABEZADO (p. ej. el Acta: Ministerio + UCPP + Campo Ferial), en orden de izquierda a derecha -->
+                        <div class="pt-3 border-t border-surface-200 dark:border-surface-700 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase">
+                                    <i class="pi pi-images text-primary mr-1"></i> Logos a la derecha del principal
+                                </label>
+                                <Button label="Agregar" icon="pi pi-plus" size="small" text @click="agregarLogoAdicional" />
+                            </div>
+                            <p v-if="!logosAdicionales.length" class="text-xs text-muted-color m-0">Sin logos adicionales: el encabezado muestra solo el logotipo principal.</p>
+                            <div v-for="(url, idx) in logosAdicionales" :key="idx" class="flex items-start gap-1">
+                                <div class="flex-1 min-w-0">
+                                    <EditorImagenPlantilla
+                                        :model-value="url"
+                                        :etiqueta="`Logo ${idx + 2} (a la derecha del ${idx ? 'anterior' : 'principal'})`"
+                                        tipo="logo"
+                                        @update:model-value="(v) => editarLogoAdicional(idx, v)"
+                                    />
+                                </div>
+                                <div class="flex flex-col">
+                                    <Button icon="pi pi-arrow-up" size="small" text rounded :disabled="idx === 0" v-tooltip.left="'Mover a la izquierda'" @click="moverLogoAdicional(idx, -1)" />
+                                    <Button icon="pi pi-arrow-down" size="small" text rounded :disabled="idx === logosAdicionales.length - 1" v-tooltip.left="'Mover a la derecha'" @click="moverLogoAdicional(idx, 1)" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- MÁRGENES: los de la hoja base salvo que la plantilla tenga los suyos -->
+                        <div class="pt-3 border-t border-surface-200 dark:border-surface-700">
+                            <EditorMargenesHoja v-model="form.estatico.margenes" />
+                        </div>
+
+                        <!-- PIE DE PÁGINA: imágenes de esta plantilla (el numerador de páginas es de la hoja base) -->
+                        <div class="pt-3 border-t border-surface-200 dark:border-surface-700 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase">
+                                    <i class="pi pi-window-minimize text-primary mr-1"></i> Pie de Página
+                                </label>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-semibold text-muted-color">
+                                        {{ form.estatico.mostrar_pie_pagina !== false ? 'Activado' : 'Desactivado' }}
+                                    </span>
+                                    <InputSwitch :model-value="form.estatico.mostrar_pie_pagina !== false" @update:model-value="(v) => (form.estatico.mostrar_pie_pagina = v)" />
+                                </div>
+                            </div>
+                            <div v-show="form.estatico.mostrar_pie_pagina !== false" class="space-y-2.5">
+                                <EditorImagenPlantilla v-model="form.estatico.pie_logo_izquierdo_url" etiqueta="Imagen izquierda" />
+                                <EditorImagenPlantilla v-model="form.estatico.pie_logo_derecho_url" etiqueta="Imagen derecha (bajo el numerador)" />
                             </div>
                         </div>
                     </div>
@@ -428,31 +483,31 @@
                     <div class="p-4 rounded-2xl bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 shadow-xs space-y-4">
                         <div class="flex items-center justify-between pb-2 border-b border-surface-200 dark:border-surface-700">
                             <span class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider flex items-center gap-2">
-                                <i class="pi pi-align-left text-primary"></i> {{ esGenerico ? 'Cuerpo Principal del Documento' : 'Párrafo Principal de Saludo' }}
+                                <i class="pi pi-align-left text-primary"></i> {{ esGenerico ? 'Cuerpo Principal del Documento' : 'Textos de la Nota' }}
                             </span>
                         </div>
 
                         <div class="space-y-3 text-xs">
-                            <div v-if="esArrendamiento">
-                                <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
-                                    Párrafo de Agradecimiento e Inicio
-                                </label>
-                                <Textarea v-model="form.estatico.parrafo_agradecimiento" rows="3" fluid autoResize placeholder="Redacte el párrafo de agradecimiento institucional..." />
-                            </div>
+                            <EditorTextosRespuesta v-if="!esGenerico" v-model="form.estatico" :tipo-estructura="tipoEstructuraActiva" />
 
-                            <div v-else-if="esServiciosAdicionales">
-                                <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
-                                    Párrafo de Introducción a Servicios Adicionales
-                                </label>
-                                <Textarea v-model="form.estatico.parrafo_intro" rows="3" fluid autoResize placeholder="Redacte el párrafo de introducción a servicios..." />
-                            </div>
-
-                            <div v-else>
+                            <template v-else>
+                            <template v-if="!esEstructuraTabular">
+                                <div>
+                                    <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">Referencia (REF.:)</label>
+                                    <InputText v-model="form.estatico.referencia" fluid class="text-xs" />
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">Saludo</label>
+                                    <InputText v-model="form.estatico.saludo" fluid class="text-xs" placeholder="Ej: De mi consideración:" />
+                                </div>
+                            </template>
+                            <div>
                                 <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
                                     Párrafo Principal / Introductorio del Documento
                                 </label>
                                 <Textarea v-model="form.estatico.parrafo_intro" rows="4" fluid autoResize placeholder="Escriba aquí el contenido o cuerpo del documento (deje en blanco si utilizará cláusulas dinámicas)..." />
                             </div>
+                            </template>
                         </div>
                     </div>
 
@@ -500,52 +555,32 @@
                         </span>
                     </div>
 
-                    <!-- Selector de la Naturaleza a Configurar -->
+                    <p class="m-0 text-sm text-muted-color">
+                        La nota cita los requisitos de la naturaleza jurídica del cliente. Son los mismos que el sistema exige subir como documentos legales,
+                        por eso se administran en el catálogo de naturalezas jurídicas y aquí solo se consultan.
+                    </p>
+
                     <div>
-                        <label class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">
-                            Seleccionar Naturaleza Jurídica
-                        </label>
-                        <Dropdown
-                            v-model="naturalezaSeleccionadaEditor"
-                            :options="listaNaturalezas"
-                            class="w-full text-xs font-bold"
-                        />
+                        <label class="block text-xs font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">Naturaleza jurídica</label>
+                        <Dropdown v-model="simularNaturalezaId" :options="naturalezas" optionLabel="nombre" optionValue="id" class="w-full text-sm" />
                     </div>
 
-                    <!-- Editor de Requisitos de la Naturaleza Actual -->
-                    <div v-if="requisitosActualesEditor" class="space-y-3 pt-1 border-t border-surface-100 dark:border-surface-800">
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="font-bold text-surface-800 dark:text-surface-200">
-                                {{ requisitosActualesEditor.inciso }} {{ requisitosActualesEditor.titulo }}
-                            </span>
-                            <span class="text-muted-color text-[11px]">
-                                {{ requisitosActualesEditor.requisitos?.length || 0 }} requisitos
-                            </span>
+                    <div v-if="naturalezaSimulada?.requisitos?.length" class="space-y-2 pt-1 border-t border-surface-100 dark:border-surface-800">
+                        <div class="flex items-center justify-between text-sm">
+                            <span class="font-bold text-surface-800 dark:text-surface-200">{{ naturalezaSimulada.inciso }} {{ naturalezaSimulada.titulo }}</span>
+                            <span class="text-xs font-semibold text-surface-600 dark:text-surface-400">{{ naturalezaSimulada.requisitos.length }} requisitos</span>
                         </div>
-
-                        <!-- Lista de Requisitos de este tipo -->
-                        <div class="space-y-2">
-                            <div
-                                v-for="(req, rIdx) in requisitosActualesEditor.requisitos"
-                                :key="rIdx"
-                                class="flex items-start gap-2 p-2 rounded-lg bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-xs"
-                            >
-                                <span class="font-bold text-primary shrink-0 mt-1">{{ getRomano(rIdx) }}</span>
-                                <Textarea v-model="requisitosActualesEditor.requisitos[rIdx]" rows="2" fluid autoResize class="text-xs flex-1" />
-                                <Button icon="pi pi-times" severity="secondary" text size="small" class="!w-6 !h-6 !p-0 mt-1" @click="eliminarRequisito(rIdx)" title="Eliminar este requisito" />
-                            </div>
-                        </div>
-
-                        <!-- Añadir nuevo requisito -->
-                        <div class="flex items-center gap-2 pt-1">
-                            <InputText v-model="nuevoRequisitoTexto" fluid placeholder="Escribir nuevo requisito legal..." class="text-xs" @keyup.enter="agregarRequisito" />
-                            <Button label="Añadir" icon="pi pi-plus" size="small" severity="primary" class="text-xs font-bold shrink-0" @click="agregarRequisito" :disabled="!nuevoRequisitoTexto.trim()" />
+                        <div
+                            v-for="(req, rIdx) in naturalezaSimulada.requisitos"
+                            :key="rIdx"
+                            class="flex items-start gap-2 p-2 rounded-lg bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-sm"
+                        >
+                            <span class="font-bold text-primary shrink-0">{{ getRomano(rIdx) }}</span>
+                            <span class="text-surface-700 dark:text-surface-300">{{ req }}</span>
                         </div>
                     </div>
-                    <div v-else class="py-6 text-center text-xs text-muted-color border border-dashed rounded-xl border-surface-200 dark:border-surface-700 space-y-2">
-                        <i class="pi pi-briefcase text-2xl text-muted-color/60 block"></i>
-                        <p class="m-0 font-medium">Esta plantilla no tiene requisitos legales configurados para esta naturaleza.</p>
-                        <Button label="Habilitar Requisitos Estándar" icon="pi pi-plus" size="small" severity="secondary" text class="text-xs" @click="inicializarRequisitosEstandar" />
+                    <div v-else class="py-6 text-center text-sm text-muted-color border border-dashed rounded-xl border-surface-200 dark:border-surface-700">
+                        Esta naturaleza jurídica no tiene requisitos activos.
                     </div>
                 </div>
 
@@ -557,32 +592,64 @@
                         </span>
                     </div>
 
-                    <!-- Cuenta de Anticipo / Pago (Recursos Propios) -->
-                    <div class="space-y-2 p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+                    <!-- Servicios Adicionales: pago total en una sola cuota y plazo propio de formalización -->
+                    <div v-if="esServiciosAdicionales" class="space-y-2 p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
+                        <div class="font-bold text-surface-800 dark:text-surface-200 text-xs flex items-center gap-1.5">
+                            <i class="pi pi-credit-card text-emerald-600"></i> Recursos Propios (Pago total)
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">Banco</label>
+                                <InputText v-model="form.parametros.cuenta_pago_banco" fluid class="text-xs" placeholder="Ej: Banco Unión S.A." />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">N° Cuenta</label>
+                                <InputText v-model="form.parametros.cuenta_pago_numero" fluid class="text-xs font-bold" placeholder="Ej: 10000041434220" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-muted-color mb-0.5">Titular de la Cuenta</label>
+                            <InputText v-model="form.parametros.cuenta_pago_titular" fluid class="text-xs font-bold" placeholder="Ej: MEFP-UCPP-RECURSOS PROPIOS" />
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-1">
+                            <div>
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">% Pago total</label>
+                                <InputNumber v-model="form.parametros.porcentaje_pago_total" :min="0" :max="100" suffix="%" fluid class="text-xs" placeholder="Ej: 100%" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">Plazo para formalizar</label>
+                                <InputNumber v-model="form.parametros.plazo_formalizacion_dias" :min="1" :max="99" suffix=" días hábiles" fluid class="text-xs" placeholder="Ej: 3 días hábiles" />
+                            </div>
+                        </div>
+                        <p class="text-xs text-muted-color m-0">El plazo se cuenta desde la recepción de la nota y se precarga en el formulario de emisión.</p>
+                    </div>
+
+                    <!-- Cuenta de Anticipo / Saldo (Recursos Propios) -->
+                    <div v-else class="space-y-2 p-3 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
                         <div class="font-bold text-surface-800 dark:text-surface-200 text-xs flex items-center gap-1.5">
                             <i class="pi pi-credit-card text-emerald-600"></i> Recursos Propios (Anticipo / Pago)
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <label class="block text-[11px] font-semibold text-muted-color mb-0.5">Banco</label>
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">Banco</label>
                                 <InputText v-model="form.parametros.cuenta_anticipo_banco" fluid class="text-xs" placeholder="Ej: Banco Unión S.A." />
                             </div>
                             <div>
-                                <label class="block text-[11px] font-semibold text-muted-color mb-0.5">N° Cuenta</label>
-                                <InputText v-model="form.parametros.cuenta_anticipo_numero" fluid class="text-xs font-mono font-bold" placeholder="Ej: 10000041434220" />
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">N° Cuenta</label>
+                                <InputText v-model="form.parametros.cuenta_anticipo_numero" fluid class="text-xs font-bold" placeholder="Ej: 10000041434220" />
                             </div>
                         </div>
                         <div>
-                            <label class="block text-[11px] font-semibold text-muted-color mb-0.5">Titular de la Cuenta</label>
+                            <label class="block text-xs font-semibold text-muted-color mb-0.5">Titular de la Cuenta</label>
                             <InputText v-model="form.parametros.cuenta_anticipo_titular" fluid class="text-xs font-bold" placeholder="Ej: MEFP-UCPP-RECURSOS PROPIOS" />
                         </div>
                         <div class="grid grid-cols-2 gap-2 pt-1">
                             <div>
-                                <label class="block text-[11px] font-semibold text-muted-color mb-0.5">% Anticipo</label>
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">% Anticipo</label>
                                 <InputNumber v-model="form.parametros.porcentaje_anticipo" :min="0" :max="100" suffix="%" fluid class="text-xs" placeholder="Ej: 20%" />
                             </div>
                             <div>
-                                <label class="block text-[11px] font-semibold text-muted-color mb-0.5">% Saldo</label>
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">% Saldo</label>
                                 <InputNumber v-model="form.parametros.porcentaje_saldo" :min="0" :max="100" suffix="%" fluid class="text-xs" placeholder="Ej: 80%" />
                             </div>
                         </div>
@@ -595,25 +662,25 @@
                         </div>
                         <div class="grid grid-cols-2 gap-2">
                             <div>
-                                <label class="block text-[11px] font-semibold text-muted-color mb-0.5">Banco</label>
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">Banco</label>
                                 <InputText v-model="form.parametros.cuenta_garantia_banco" fluid class="text-xs" placeholder="Ej: Banco Unión S.A." />
                             </div>
                             <div>
-                                <label class="block text-[11px] font-semibold text-muted-color mb-0.5">N° Cuenta</label>
-                                <InputText v-model="form.parametros.cuenta_garantia_numero" fluid class="text-xs font-mono font-bold" placeholder="Ej: 10000041433686" />
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">N° Cuenta</label>
+                                <InputText v-model="form.parametros.cuenta_garantia_numero" fluid class="text-xs font-bold" placeholder="Ej: 10000041433686" />
                             </div>
                         </div>
                         <div>
-                            <label class="block text-[11px] font-semibold text-muted-color mb-0.5">Titular de la Cuenta</label>
+                            <label class="block text-xs font-semibold text-muted-color mb-0.5">Titular de la Cuenta</label>
                             <InputText v-model="form.parametros.cuenta_garantia_titular" fluid class="text-xs font-bold" placeholder="Ej: MEFP-UCPP-FONDO ROTATIVO" />
                         </div>
                         <div class="grid grid-cols-2 gap-2 pt-1">
                             <div>
-                                <label class="block text-[11px] font-semibold text-muted-color mb-0.5">% Garantía</label>
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">% Garantía</label>
                                 <InputNumber v-model="form.parametros.porcentaje_garantia" :min="0" :max="100" suffix="%" fluid class="text-xs" placeholder="Ej: 20%" />
                             </div>
-                            <div>
-                                <label class="block text-[11px] font-semibold text-muted-color mb-0.5">Plazo Saldo</label>
+                            <div v-if="!esServiciosAdicionales">
+                                <label class="block text-xs font-semibold text-muted-color mb-0.5">Plazo Saldo</label>
                                 <InputText v-model="form.parametros.plazo_saldo" fluid class="text-xs" placeholder="Ej: hasta diez (10) días calendario" />
                             </div>
                         </div>
@@ -629,16 +696,7 @@
                     </div>
 
                     <div class="space-y-3">
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">Teléfono</label>
-                                <InputText v-model="form.parametros.telefono" fluid class="text-xs" placeholder="Ej: 77240445" />
-                            </div>
-                            <div>
-                                <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">Correo Oficial</label>
-                                <InputText v-model="form.parametros.correo_electronico" fluid class="text-xs" placeholder="Ej: correo@ucpp.gob.bo" />
-                            </div>
-                        </div>
+                        <p class="text-xs text-muted-color m-0">Los canales oficiales (teléfono y correo) son los del usuario marcado como contacto oficial en Usuarios; las moscas, las de los firmantes y el usuario que emite la nota.</p>
 
                         <div>
                             <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">Texto Normativa / Reglamento (Opcional)</label>
@@ -655,7 +713,7 @@
                             <InputText v-model.trim="form.estatico.formula_cierre" fluid class="text-xs" :placeholder="esEstructuraTabular ? 'Es cuanto informo para fines consiguientes.' : 'Atentamente,'" />
                         </div>
 
-                        <div class="space-y-2 pt-2 border-t border-surface-200 dark:border-surface-700">
+                        <div v-if="esGenerico" class="space-y-2 pt-2 border-t border-surface-200 dark:border-surface-700">
                             <div class="flex items-center justify-between">
                                 <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase">Pie de Firma Oficial</label>
                                 <span v-if="esEstructuraTabular" class="text-xs text-primary font-semibold flex items-center gap-1">
@@ -718,7 +776,7 @@
                             class="p-2.5 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 space-y-1.5"
                         >
                             <div class="flex items-center justify-between">
-                                <span class="font-bold text-primary text-[11px]">Criterio N.º {{ cIdx + 1 }}</span>
+                                <span class="font-bold text-primary text-xs">Criterio N.º {{ cIdx + 1 }}</span>
                                 <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="eliminarCriterioVerificacion(cIdx)" class="!w-6 !h-6" />
                             </div>
                             <Textarea v-model="form.estatico.criterios_verificacion[cIdx]" rows="2" fluid autoResize class="text-xs" />
@@ -729,16 +787,18 @@
                 <!-- BLOQUE VERIF 4: OPCIONES DE RESULTADO Y NOTA LEGAL -->
                 <div v-show="tabActiva === 'verif_resultado_nota'" class="p-4 rounded-2xl bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 shadow-xs space-y-3 text-xs">
                     <div class="pb-2 border-b border-surface-200 dark:border-surface-700 font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider flex items-center gap-2">
-                        <i class="pi pi-shield text-primary"></i> Opciones de Resultado y Nota
+                        <i class="pi pi-shield text-primary"></i> Nota Legal
                     </div>
-                    <div v-for="(op, oIdx) in (form.estatico?.opciones_resultado || [])" :key="op.codigo || oIdx" class="space-y-1">
-                        <label class="block font-bold text-surface-600 dark:text-surface-300 text-[11px]">Opción: {{ op.codigo }}</label>
-                        <InputText v-model="form.estatico.opciones_resultado[oIdx].texto" fluid class="text-xs" />
-                    </div>
+                    <p class="text-xs text-muted-color">Las opciones de resultado y sus reglas provienen del catálogo de resultados de habilitación.</p>
                     <div class="pt-2 border-t border-surface-200 dark:border-surface-700">
                         <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase mb-1">Nota Legal al Pie</label>
                         <Textarea v-model="form.estatico.nota_legal" rows="5" fluid autoResize class="text-xs" />
                     </div>
+                </div>
+
+                <!-- BLOQUES ACTA DE REUNIÓN OPERATIVA: contenido fijo de toda acta -->
+                <div v-if="esActaReunion && tabActiva.startsWith('acta_')" class="p-4 rounded-2xl bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 shadow-xs">
+                    <EditorActaReunion v-model="form.estatico" :seccion="tabActiva.replace('acta_', '')" />
                 </div>
 
                 <!-- BLOQUES EMISION DE FACTURA -->
@@ -746,25 +806,9 @@
                     <div class="pb-2 border-b border-surface-200 dark:border-surface-700 font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider flex items-center gap-2">
                         <i class="pi pi-users text-primary"></i> Cabecera Nota Interna (A / VÍA / DE / REF)
                     </div>
-                    <div>
-                        <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase mb-1">A: (Destinatario)</label>
-                        <InputText v-model="form.parametros.destinatario_nombre" fluid class="text-xs mb-1.5" placeholder="Nombre" />
-                        <InputText v-model="form.parametros.destinatario_cargo_institucion" fluid class="text-xs" placeholder="Cargo" />
-                    </div>
-                    <div class="pt-2 border-t border-surface-200 dark:border-surface-700 space-y-2">
-                        <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase">VÍA: (Autoridades intermedias)</label>
-                        <div v-for="(vp, vIdx) in (form.parametros.via_personas || [])" :key="vIdx" class="p-2 rounded-lg bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700 space-y-1">
-                            <InputText v-model="form.parametros.via_personas[vIdx].nombre" fluid class="text-xs" placeholder="Nombre" />
-                            <InputText v-model="form.parametros.via_personas[vIdx].cargo" fluid class="text-xs" placeholder="Cargo" />
-                        </div>
-                    </div>
-                    <div class="pt-2 border-t border-surface-200 dark:border-surface-700">
-                        <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase mb-1">DE: (Usuario que genera la solicitud)</label>
-                        <div class="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-[#990033] dark:text-rose-300 font-semibold text-xs mb-1.5">
-                            Dinámico: Usuario autenticado (Ej. Heidy Alicia Burgoa Beltrán)
-                        </div>
-                        <InputText v-model="form.parametros.remitente_cargo" fluid class="text-xs" placeholder="Cargo por defecto" />
-                    </div>
+                    <p class="text-xs text-muted-color m-0">
+                        A, VÍA y DE se resuelven desde los usuarios con cargo asignado (Jefe UAF, Jefe de la Unidad, Encargado de Comercialización) y el usuario que emite la nota.
+                    </p>
                     <div class="pt-2 border-t border-surface-200 dark:border-surface-700">
                         <label class="block font-bold text-surface-600 dark:text-surface-300 uppercase mb-1">REF.: (Título fijo)</label>
                         <InputText v-model="form.estatico.referencia_titulo" fluid class="text-xs" />
@@ -776,7 +820,7 @@
                         <i class="pi pi-align-left text-primary"></i> Redacción y Simulación de Fechas
                     </div>
                     <div class="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1.5">
-                        <label class="block font-bold text-amber-800 dark:text-amber-200 uppercase text-[11px]">Simular duración del evento (Vista Previa)</label>
+                        <label class="block font-bold text-amber-800 dark:text-amber-200 uppercase text-xs">Simular duración del evento (Vista Previa)</label>
                         <div class="flex gap-2">
                             <Button
                                 label="1 Día (1 fecha)"
@@ -817,16 +861,8 @@
             <!-- ======================================================================= -->
             <div class="lg:col-span-8 xl:col-span-9 max-h-[84vh] overflow-y-auto p-2 sm:p-4 rounded-2xl bg-surface-100/80 dark:bg-surface-950/80 border border-surface-200 dark:border-surface-800 shadow-inner flex flex-col">
                 <DocumentoHojaCanvas
-                    ref="canvasStudioRef"
-                    :pdf-url="pdfBlobUrl"
-                    :loading="cargandoPdf"
-                    :naturaleza-juridica="simularNaturaleza"
-                    :tipo-documento="tipoDocumentoSlug"
-                    :imprimiendo="imprimiendoPdfMuestra"
+                    :naturaleza-juridica="naturalezaSimulada?.nombre"
                     :datos="datosCanvasSimulados"
-                    @actualizar="() => actualizarVistaPreviaPdf(true)"
-                    @descargar-pdf="descargarPdfMuestra"
-                    @imprimir-pdf="imprimirPdfMuestra"
                 />
             </div>
 
@@ -896,14 +932,25 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue';
+import { onBeforeRouteLeave } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
+import { useConfirmar } from '@/composables/useConfirmar';
 import plantillaDocumentoServices from '@/services/plantillaDocumento.services';
+import resultadoHabilitacionServices from '@/services/resultadoHabilitacion.services';
+import cargoServices from '@/services/cargo.services';
+import clienteServices from '@/services/cliente.services';
+import { NATURALEZA } from '@/utils/naturalezaJuridica';
 import DocumentoHojaCanvas from '@/components/cotizacion/DocumentoHojaCanvas.vue';
-import { imprimirPdfBlob } from '@/utils/pdfPrinter';
-import { sanitizarPayload, normalizarCodigoCite } from '@/utils/formSanitizer';
+import EditorTextosRespuesta from '@/components/plantillas/EditorTextosRespuesta.vue';
+import EditorImagenPlantilla from '@/components/plantillas/EditorImagenPlantilla.vue';
+import EditorMargenesHoja from '@/components/plantillas/EditorMargenesHoja.vue';
+import EditorActaReunion from '@/components/plantillas/EditorActaReunion.vue';
+import { plazoDiasHabiles } from '@/utils/textoPlantilla';
+import { sanitizarPayload } from '@/utils/formSanitizer';
 
 const toast = useToast();
+const confirmar = useConfirmar();
 
 const plantillas = ref([]);
 const plantillaActiva = ref(null);
@@ -911,26 +958,21 @@ const plantillaSeleccionadaId = ref(null);
 const cargando = ref(false);
 const guardando = ref(false);
 
+// Imágenes iniciales de una plantilla nueva (luego cada plantilla las cambia o quita en el diseñador)
 const LOGO_OFICIAL_DEFAULT = '/image/plantilla/logo-ucpp-oficial.png';
 const FONDO_AGUA_DEFAULT = '/image/plantilla/fondo-agua.png';
+const PIE_IZQUIERDO_DEFAULT = '/image/plantilla/logo-mefp.png';
+const PIE_DERECHO_DEFAULT = '/image/plantilla/info-oficina.png';
 
 const subiendoLogo = ref(false);
 const subiendoFondo = ref(false);
 
 const tabActiva = ref('parrafos'); // 'membrete' | 'parrafos' | 'legales' | 'cuentas' | 'pie'
 
-const listaNaturalezas = [
-    'Persona Natural',
-    'Persona natural o jurídica dedicada al comercio',
-    'Representación diplomática',
-    'Fundación y/o asociación',
-    'Sociedad Civil',
-    'Otros solicitantes'
-];
-
-const simularNaturaleza = ref('Persona natural o jurídica dedicada al comercio');
-const naturalezaSeleccionadaEditor = ref('Persona natural o jurídica dedicada al comercio');
-const nuevoRequisitoTexto = ref('');
+// Naturalezas con sus requisitos (tabla requisitos_legales_naturaleza, solo lectura) para simular la nota
+const naturalezas = ref([]);
+const simularNaturalezaId = ref(null);
+const naturalezaSimulada = computed(() => naturalezas.value.find((n) => n.id === simularNaturalezaId.value) || null);
 
 const ROMANOS = ['i.', 'ii.', 'iii.', 'iv.', 'v.', 'vi.', 'vii.', 'viii.'];
 const getRomano = (idx) => ROMANOS[idx] || `${idx + 1}.`;
@@ -987,7 +1029,7 @@ const catalogoTiposDocumento = [
         codigoPrefijo: 'RESPUESTA_ARRENDAMIENTO_',
         icon: 'pi pi-building',
         bgClass: 'bg-teal-600',
-        descripcion: 'Clon comercial de cotización con cuentas de Banco Unión y requisitos legales.'
+        descripcion: 'Clon comercial de cotización con cuentas bancarias y requisitos legales.'
     },
     {
         id: 'servicios',
@@ -1048,6 +1090,18 @@ const form = reactive({
     estatico: {}
 });
 
+// Logos a la derecha del principal: lista ordenada en contenido_estatico.logos_adicionales (quitar la imagen quita el logo)
+const logosAdicionales = computed(() => (Array.isArray(form.estatico?.logos_adicionales) ? form.estatico.logos_adicionales : []));
+const agregarLogoAdicional = () => (form.estatico.logos_adicionales = [...logosAdicionales.value, '']);
+const editarLogoAdicional = (idx, url) => {
+    form.estatico.logos_adicionales = url ? logosAdicionales.value.map((u, i) => (i === idx ? url : u)) : logosAdicionales.value.filter((_, i) => i !== idx);
+};
+const moverLogoAdicional = (idx, paso) => {
+    const lista = [...logosAdicionales.value];
+    [lista[idx], lista[idx + paso]] = [lista[idx + paso], lista[idx]];
+    form.estatico.logos_adicionales = lista;
+};
+
 const esLogoPersonalizado = computed(() => {
     const url = form.estatico?.logo_url;
     return Boolean(url && url !== LOGO_OFICIAL_DEFAULT);
@@ -1080,30 +1134,15 @@ function restablecerFondoOficial() {
     });
 }
 
-const esServiciosAdicionales = computed(() => {
-    return (form.codigo || '').toUpperCase().includes('SERVICIOS');
-});
-
-const esArrendamiento = computed(() => {
-    return (form.codigo || '').toUpperCase().includes('ARRENDAMIENTO');
-});
-
-const esGenerico = computed(() => {
-    return !esArrendamiento.value && !esServiciosAdicionales.value;
-});
-
-const tipoEstructuraActiva = computed(() => {
-    if (form.estatico?.tipo_estructura) return form.estatico.tipo_estructura;
-    if (esServiciosAdicionales.value || esArrendamiento.value) return 'nota_externa';
-    const cod = (form.codigo || '').toUpperCase();
-    if (cod.includes('INFORME') || cod.includes('INF')) return 'informe_tecnico';
-    if (cod.includes('INTERNA') || cod.includes('NI')) return 'nota_interna';
-    if (cod.includes('MEMO')) return 'memorandum';
-    return 'en_blanco';
-});
+// Única fuente del tipo: contenido_estatico.tipo_estructura (ids de catalogoTiposDocumento y de los documentos del flujo)
+const tipoEstructuraActiva = computed(() => form.estatico?.tipo_estructura || 'en_blanco');
+const esArrendamiento = computed(() => tipoEstructuraActiva.value === 'arrendamiento');
+const esServiciosAdicionales = computed(() => tipoEstructuraActiva.value === 'servicios');
+const esGenerico = computed(() => !esArrendamiento.value && !esServiciosAdicionales.value);
 
 const esFormularioVerificacion = computed(() => tipoEstructuraActiva.value === 'formulario_verificacion');
 const esEmisionFactura = computed(() => tipoEstructuraActiva.value === 'emision_factura');
+const esActaReunion = computed(() => tipoEstructuraActiva.value === 'acta_reunion_operativa');
 const simularRangoFactura = ref('un_dia');
 const esInforme = computed(() => tipoEstructuraActiva.value === 'informe_tecnico');
 const esNotaInterna = computed(() => tipoEstructuraActiva.value === 'nota_interna');
@@ -1111,6 +1150,15 @@ const esMemorandum = computed(() => tipoEstructuraActiva.value === 'memorandum')
 const esEstructuraTabular = computed(() => esInforme.value || esNotaInterna.value || esMemorandum.value);
 
 const tabsEditor = computed(() => {
+    if (esActaReunion.value) {
+        return [
+            { id: 'membrete', label: '1. Membrete y Hoja', icon: 'pi pi-id-card' },
+            { id: 'acta_encabezado', label: '2. Información General', icon: 'pi pi-info-circle' },
+            { id: 'acta_agenda', label: '3. Agenda', icon: 'pi pi-list' },
+            { id: 'acta_condiciones', label: '4. Condiciones', icon: 'pi pi-clock' },
+            { id: 'acta_firmas', label: '5. Firmas', icon: 'pi pi-users' },
+        ];
+    }
     if (esEmisionFactura.value) {
         return [
             { id: 'membrete', label: '1. Membrete / CITE', icon: 'pi pi-id-card' },
@@ -1124,7 +1172,7 @@ const tabsEditor = computed(() => {
             { id: 'membrete', label: '1. Membrete', icon: 'pi pi-id-card' },
             { id: 'verif_encabezado', label: '2. Encabezado', icon: 'pi pi-align-left' },
             { id: 'verif_criterios', label: '3. Criterios', icon: 'pi pi-check-circle' },
-            { id: 'verif_resultado_nota', label: '4. Resultado y Nota', icon: 'pi pi-shield' },
+            { id: 'verif_resultado_nota', label: '4. Nota Legal', icon: 'pi pi-shield' },
         ];
     }
     if (esInforme.value) {
@@ -1174,28 +1222,6 @@ watch(tabsEditor, (newTabs) => {
     }
 });
 
-const tipoDocumentoSlug = computed(() => {
-    if (esServiciosAdicionales.value) return 'respuesta-servicios-adicionales';
-    if (esArrendamiento.value) return 'respuesta-arrendamiento';
-    return 'documento-generico';
-});
-
-const requisitosLegalesMap = computed(() => {
-    return form.estatico?.requisitos_legales_por_naturaleza || {};
-});
-
-const requisitosActualesEditor = computed(() => {
-    const map = form.estatico?.requisitos_legales_por_naturaleza;
-    if (!map) return null;
-    return map[naturalezaSeleccionadaEditor.value] || null;
-});
-
-const requisitosFiltradosSimulados = computed(() => {
-    const map = form.estatico?.requisitos_legales_por_naturaleza;
-    if (!map) return null;
-    return map[simularNaturaleza.value] || null;
-});
-
 // Canvas reactivity binding in real-time
 function agregarCriterioVerificacion() {
     if (!form.estatico) form.estatico = {};
@@ -1220,7 +1246,7 @@ const datosCanvasSimulados = computed(() => ({
     fecha: new Date(),
     del: null,
     tipo_estructura: tipoEstructuraActiva.value,
-    plazo: form.parametros?.plazo_anticipo || (esGenerico.value ? '' : 'tres (3) días hábiles'),
+    plazo: plazoDiasHabiles(form.parametros?.plazo_formalizacion_dias) || form.parametros?.plazo_anticipo || '',
     destinatario_nombre: form.estatico?.destinatario_nombre || (esGenerico.value ? 'DESTINATARIO' : 'ING. CARLOS MENDOZA FLORES'),
     destinatario_cargo_institucion: form.estatico?.destinatario_cargo_institucion || (esGenerico.value ? 'CARGO / INSTITUCIÓN' : 'REPRESENTANTE LEGAL - GRUPO EMPRESARIAL S.R.L.'),
     remitente_nombre: form.estatico?.remitente_nombre || (esEstructuraTabular.value ? 'LIC. MARCO ANTONIO PÉREZ' : ''),
@@ -1236,37 +1262,40 @@ const datosCanvasSimulados = computed(() => ({
     fecha_montaje_texto: esGenerico.value ? '' : '14 de octubre de 2026',
     fecha_desmontaje_texto: esGenerico.value ? '' : '19 de octubre de 2026',
     espacios_texto: esServiciosAdicionales.value ? 'Depósito 4 y Sala de Prensa' : (esArrendamiento.value ? 'Auditorio Illimani y Sala VIP' : ''),
-    telefono: form.parametros?.telefono || '',
-    correo_electronico: form.parametros?.correo_electronico || '',
-    hoja_ruta: form.parametros?.hoja_ruta || (esGenerico.value ? '' : '2026-04812-R'),
-    moscas: form.parametros?.moscas || '',
-    formula_cierre: form.estatico?.formula_cierre || (esEstructuraTabular.value ? 'Es cuanto informo para fines consiguientes.' : 'Atentamente,'),
-    requisitos_filtrados: requisitosFiltradosSimulados.value,
-    requisitos_legales_por_naturaleza: form.estatico?.requisitos_legales_por_naturaleza || {},
-    naturaleza_simulada: simularNaturaleza.value,
-    esServiciosAdicionales: esServiciosAdicionales.value,
-    esArrendamiento: esArrendamiento.value,
-    esGenerico: esGenerico.value,
+    telefono: firmantes.value.canales_oficiales?.telefono || '',
+    correo_electronico: firmantes.value.canales_oficiales?.correo_electronico || '',
+    hoja_ruta: esGenerico.value ? '' : '2026-04812-R',
+    moscas: moscasDe(firmantes.value.jefe_unidad, firmantes.value.encargado_comercializacion, firmantes.value.remitente),
+    requisitos_filtrados: naturalezaSimulada.value,
     resaltar_variables: true,
     titulo: form.titulo || 'Documento_Oficial',
     ...(esEmisionFactura.value ? {
-        cite: form.parametros?.cite || '0683',
+        cite: '0001',
         prefijo_cite: form.prefijo_cite || 'MEFP/UCPP/UCFCM/NI Nº',
-        destinatario_nombre: form.parametros?.destinatario_nombre || 'Humberto Nina Apaza',
-        destinatario_cargo_institucion: form.parametros?.destinatario_cargo_institucion || 'JEFE DE LA UNIDAD ADMINISTRATIVA FINANCIERA',
-        via_personas: form.parametros?.via_personas || [],
-        remitente_nombre: 'Heidy Alicia Burgoa Beltrán',
-        remitente_cargo: form.parametros?.remitente_cargo || 'PROFESIONAL EN COMERCIALIZACIÓN Y VENTAS',
+        destinatario_nombre: firmantes.value.jefe_uaf?.nombre || '',
+        destinatario_cargo_institucion: firmantes.value.jefe_uaf?.cargo || '',
+        via_personas: [firmantes.value.jefe_unidad, firmantes.value.encargado_comercializacion].filter(Boolean),
+        remitente_nombre: firmantes.value.remitente?.nombre || '',
+        remitente_cargo: firmantes.value.remitente?.cargo || '',
         evento_nombre: 'ASAMBLEA DE CIRCUITO DE LOS TESTIGOS DE JEHOVÁ AYMARA (AP-1)',
         espacios_texto: 'Teatro Auditorio Illimani',
         fechas_evento_texto: simularRangoFactura.value === 'varios_dias' ? 'del 27 al 28 de diciembre del 2026' : '27 de diciembre del 2026',
         monto_cotizado_texto: '7.500',
         contacto_entrega_nombre: 'Sr. Manuel Salas',
         contacto_entrega_telefono: 'xxx',
-        hoja_ruta: form.parametros?.hoja_ruta || '2026-45040-R',
-        moscas: form.parametros?.moscas || 'HNA/RMRR/JLJC/HABB',
-        adjuntos: form.parametros?.adjuntos || 'Adj. Boucher de Deposito Bancario',
-        copia: form.parametros?.copia || 'CC: Arch',
+        hoja_ruta: '2026-04812-R',
+        moscas: moscasDe(firmantes.value.jefe_uaf, firmantes.value.jefe_unidad, firmantes.value.encargado_comercializacion, firmantes.value.remitente),
+        // Detalle de factura de ejemplo para simular la tabla (en la nota real viene del expediente)
+        facturas_detalle: [{ nombre: 'WATCH TOWER BIBLE AND TRACT SOCIETY OF PENNSYLVANIA', nit: '1015147021', monto: '7.500,00', concepto: 'PAGO POR 100% DEL ARRENDAMIENTO DE ESPACIO' }],
+    } : {}),
+    // Acta: solo la estructura de la plantilla, en blanco (los datos de cada acta vienen de la cotización y su formulario)
+    ...(esActaReunion.value ? {
+        lugar: form.estatico?.lugar_default,
+        info_general: {},
+        condiciones: (form.estatico?.actividades_condiciones || []).map((a) => ({ actividad_nombre: a.nombre, fecha: '', hora_inicio: '', hora_conclusion: '' })),
+        acuerdos_observaciones: '',
+        asistentes_organizador: [],
+        asistentes_cfcm: []
     } : {}),
     ...(esFormularioVerificacion.value ? {
         fecha_solicitud_texto: '30/11/2026',
@@ -1275,35 +1304,62 @@ const datosCanvasSimulados = computed(() => ({
         ambientes_solicitados: 'Auditorio Illimani, Sala VIP',
         representante: 'ING. CARLOS MENDOZA FLORES',
         nit_ci: '1020323023 / 4928190 LP',
-        telefono_contacto: '+591 77240445',
+        telefono_contacto: '+591 70000000',
         tipo_evento: 'Feria y Exposición',
         criterios_respuestas: (form.estatico?.criterios_verificacion || []).map((c, idx) => ({
             numero: idx + 1,
             criterio: typeof c === 'string' ? c : (c?.criterio || ''),
             respuesta: idx === 0 || idx === 3 ? 'si' : 'no'
         })),
-        resultado: 'HABILITADO',
+        opciones_resultado: resultadosHabilitacion.value.map((op) => ({ codigo: op.codigo, texto: op.texto_dictamen })),
+        resultado: resultadosHabilitacion.value.find((op) => op.permite_avanzar)?.codigo ?? null,
         justificacion: 'Observación / justificación ingresada desde el formulario al verificar la cotización.'
     } : {}),
 }));
 
-watch(esLogoPersonalizado, (val) => {
-    if (!val) {
-        form.estatico.logo_url = '/image/plantilla/logo-ucpp-oficial.png';
-    }
-});
-
-const pdfBlobUrl = ref(null);
-const cargandoPdf = ref(false);
-
 // La previsualización es 100% reactiva en el cliente con Vue 3. Cero llamadas HTTP al backend mientras se teclea.
 
-onUnmounted(() => {
-    if (pdfBlobUrl.value) URL.revokeObjectURL(pdfBlobUrl.value);
-});
+// Catálogo de resultados de habilitación para la vista previa del formulario de verificación
+const resultadosHabilitacion = ref([]);
+// Firmantes vigentes (titulares de cargo y usuario actual) para la vista previa de las notas
+const firmantes = ref({});
+const moscasDe = (...personas) => personas.filter(Boolean).map((p) => p.iniciales).join('/');
 
-onMounted(() => {
+// Cambios sin guardar: el formulario se compara con su estado al cargar o guardar la plantilla
+const estadoGuardado = ref('');
+const serializarForm = () => JSON.stringify({ titulo: form.titulo, prefijo_cite: form.prefijo_cite, activo: form.activo, parametros: form.parametros, estatico: form.estatico });
+const hayCambiosSinGuardar = computed(() => Boolean(form.id) && serializarForm() !== estadoGuardado.value);
+
+async function puedeDescartarCambios() {
+    if (!hayCambiosSinGuardar.value) return true;
+    return confirmar({
+        titulo: 'Cambios sin guardar',
+        mensaje: `La plantilla "${form.titulo}" tiene cambios que no se guardaron.`,
+        detalle: 'Si continúa, esos cambios se perderán.',
+        aceptar: 'Descartar cambios',
+        severity: 'danger',
+        icono: 'pi pi-exclamation-triangle'
+    });
+}
+
+const avisarAntesDeCerrar = (e) => {
+    if (hayCambiosSinGuardar.value) e.preventDefault();
+};
+
+onBeforeRouteLeave(() => puedeDescartarCambios());
+onBeforeUnmount(() => window.removeEventListener('beforeunload', avisarAntesDeCerrar));
+
+onMounted(async () => {
+    window.addEventListener('beforeunload', avisarAntesDeCerrar);
     cargarPlantillas();
+    try {
+        resultadosHabilitacion.value = (await resultadoHabilitacionServices.listar()).data || [];
+        firmantes.value = (await cargoServices.firmantes()).data || {};
+        naturalezas.value = (await clienteServices.requisitosNaturalezas()).data || [];
+        simularNaturalezaId.value = (naturalezas.value.find((n) => n.codigo === NATURALEZA.COMERCIO) || naturalezas.value[0])?.id ?? null;
+    } catch (e) {
+        console.error('Error al cargar catálogos del diseñador', e);
+    }
 });
 
 async function cargarPlantillas() {
@@ -1326,11 +1382,14 @@ async function cargarPlantillas() {
     }
 }
 
-function onPlantillaDropdownChange(event) {
+async function onPlantillaDropdownChange(event) {
     const found = plantillas.value.find(p => p.id === event.value);
-    if (found) {
-        seleccionarPlantilla(found);
+    if (!found) return;
+    if (!(await puedeDescartarCambios())) {
+        plantillaSeleccionadaId.value = plantillaActiva.value?.id ?? null;
+        return;
     }
+    seleccionarPlantilla(found);
 }
 
 function seleccionarPlantilla(p) {
@@ -1359,6 +1418,7 @@ function seleccionarPlantilla(p) {
     if (form.estatico.fondo_agua_opacidad === undefined) {
         form.estatico.fondo_agua_opacidad = 25;
     }
+    estadoGuardado.value = serializarForm();
 }
 
 async function onSubirImagen(e, tipo) {
@@ -1427,36 +1487,8 @@ function agregarParrafoAdicional() {
     });
 }
 
-function inicializarRequisitosEstandar() {
-    const origen = plantillas.value.find(p => p.codigo?.includes('ARRENDAMIENTO'));
-    if (origen?.contenido_estatico?.requisitos_legales_por_naturaleza) {
-        if (!form.estatico) form.estatico = {};
-        form.estatico.requisitos_legales_por_naturaleza = JSON.parse(JSON.stringify(origen.contenido_estatico.requisitos_legales_por_naturaleza));
-        toast.add({ severity: 'info', summary: 'Requisitos Inicializados', detail: 'Se cargó la estructura estándar de requisitos legales.', life: 3000 });
-    }
-}
-
 function eliminarParrafoAdicional(idx) {
     form.estatico.parrafos_adicionales.splice(idx, 1);
-}
-
-function agregarRequisito() {
-    if (!nuevoRequisitoTexto.value.trim()) return;
-    const map = form.estatico?.requisitos_legales_por_naturaleza;
-    if (map && map[naturalezaSeleccionadaEditor.value]) {
-        if (!map[naturalezaSeleccionadaEditor.value].requisitos) {
-            map[naturalezaSeleccionadaEditor.value].requisitos = [];
-        }
-        map[naturalezaSeleccionadaEditor.value].requisitos.push(nuevoRequisitoTexto.value.trim());
-        nuevoRequisitoTexto.value = '';
-    }
-}
-
-function eliminarRequisito(rIdx) {
-    const map = form.estatico?.requisitos_legales_por_naturaleza;
-    if (map && map[naturalezaSeleccionadaEditor.value]?.requisitos) {
-        map[naturalezaSeleccionadaEditor.value].requisitos.splice(rIdx, 1);
-    }
 }
 
 async function guardarPlantilla() {
@@ -1477,6 +1509,7 @@ async function guardarPlantilla() {
             plantillas.value[idx] = res.data.plantilla;
             plantillaActiva.value = res.data.plantilla;
         }
+        estadoGuardado.value = serializarForm();
 
         toast.add({
             severity: 'success',
@@ -1493,7 +1526,8 @@ async function guardarPlantilla() {
     }
 }
 
-function abrirCrearPlantilla() {
+async function abrirCrearPlantilla() {
+    if (!(await puedeDescartarCambios())) return;
     nuevaPlantillaForm.titulo = '';
     nuevaPlantillaForm.codigo = '';
     nuevaPlantillaForm.prefijo_cite = 'MEFP/UCPP/ UCFCM/NE N°';
@@ -1508,35 +1542,24 @@ async function confirmarCrearPlantilla() {
     }
     creandoPlantilla.value = true;
     try {
-        let parametrosDefault = {
-            telefono: '',
-            correo_electronico: '',
-            moscas: '',
-            plazo_anticipo: '',
-            plazo_saldo: '',
-            cuenta_anticipo_banco: '',
-            cuenta_anticipo_numero: '',
-            cuenta_anticipo_titular: '',
-            cuenta_garantia_banco: '',
-            cuenta_garantia_numero: '',
-            cuenta_garantia_titular: '',
-            porcentaje_anticipo: null,
-            porcentaje_saldo: null,
-            porcentaje_garantia: null
-        };
+        let parametrosDefault = {};
 
         let contenidoEstatico = {
             tipo_estructura: nuevaPlantillaForm.tipo_estructura,
-            logo_url: '/image/plantilla/logo-ucpp-oficial.png',
-            fondo_agua_url: '/image/plantilla/fondo-agua.png',
+            logo_url: LOGO_OFICIAL_DEFAULT,
+            fondo_agua_url: FONDO_AGUA_DEFAULT,
             fondo_agua_opacidad: 25,
             mostrar_fondo_agua: true,
+            mostrar_pie_pagina: true,
+            pie_logo_izquierdo_url: PIE_IZQUIERDO_DEFAULT,
+            pie_logo_derecho_url: PIE_DERECHO_DEFAULT,
             referencia: nuevaPlantillaForm.titulo,
             saludo: '',
             parrafo_intro: '',
             parrafo_agradecimiento: '',
             normativa_reglamento: '',
             despedida: '',
+            formula_cierre: 'Atentamente,',
             cargo_firma: 'DIRECCIÓN GENERAL EJECUTIVA',
             institucion_firma: 'Unidad de Coordinación de Programas y Proyectos - UCPP',
             ministerio_firma: 'Ministerio de Economía y Finanzas Públicas',
@@ -1550,64 +1573,16 @@ async function confirmarCrearPlantilla() {
             seccion_analisis: '',
             seccion_conclusiones: '',
             seccion_recomendaciones: '',
-            parrafos_adicionales: [],
-            requisitos_legales_por_naturaleza: {}
+            parrafos_adicionales: []
         };
 
-        if (nuevaPlantillaForm.tipo_estructura === 'arrendamiento') {
-            parametrosDefault = {
-                telefono: '77240445',
-                correo_electronico: 'heidy.burgoa@economiayfinanzas.gob.bo',
-                moscas: 'RMRR/JLJC/HABB',
-                cuenta_anticipo_banco: 'Banco Unión S.A.',
-                cuenta_anticipo_numero: '10000041434220',
-                cuenta_anticipo_titular: 'MEFP-UCPP-RECURSOS PROPIOS',
-                cuenta_garantia_banco: 'Banco Unión S.A.',
-                cuenta_garantia_numero: '10000041433686',
-                cuenta_garantia_titular: 'MEFP-UCPP-FONDO ROTATIVO',
-                porcentaje_anticipo: 20,
-                porcentaje_saldo: 80,
-                porcentaje_garantia: 20,
-                plazo_saldo: 'hasta diez (10) días calendario'
-            };
-            const origen = plantillas.value.find(p => p.codigo?.includes('ARRENDAMIENTO')) || plantillaActiva.value;
+        if (['arrendamiento', 'servicios'].includes(nuevaPlantillaForm.tipo_estructura)) {
+            const origen = plantillas.value.find(p => p.contenido_estatico?.tipo_estructura === nuevaPlantillaForm.tipo_estructura) || plantillaActiva.value;
+            // Textos, porcentajes, plazos y cuentas: copia de la plantilla de origen (se editan luego en el diseñador)
+            parametrosDefault = JSON.parse(JSON.stringify(origen?.parametros_default || {}));
             contenidoEstatico = {
-                ...contenidoEstatico,
-                saludo: 'De mi consideración:',
-                parrafo_agradecimiento: origen?.contenido_estatico?.parrafo_agradecimiento || 'Agradeciendo la consideración del Campo Ferial Chuquiago Marka para la realización de su evento, expresamos nuestra disposición para atender sus consultas y requerimientos, brindando la orientación y coordinación necesarias para la adecuada organización y desarrollo de la actividad.',
-                normativa_reglamento: origen?.contenido_estatico?.normativa_reglamento || '',
-                despedida: 'Sin otro particular, reitero a usted las seguridades de mi consideración y estima.',
-                cargo_firma: 'DIRECCIÓN GENERAL EJECUTIVA',
-                institucion_firma: 'Unidad de Coordinación de Programas y Proyectos - UCPP',
-                ministerio_firma: 'Ministerio de Economía y Finanzas Públicas',
-                requisitos_legales_por_naturaleza: origen?.contenido_estatico?.requisitos_legales_por_naturaleza || {}
-            };
-        } else if (nuevaPlantillaForm.tipo_estructura === 'servicios') {
-            parametrosDefault = {
-                telefono: '77240445',
-                correo_electronico: 'heidy.burgoa@economiayfinanzas.gob.bo',
-                moscas: 'RMRR/JLJC/HABB',
-                cuenta_anticipo_banco: 'Banco Unión S.A.',
-                cuenta_anticipo_numero: '10000041434220',
-                cuenta_anticipo_titular: 'MEFP-UCPP-RECURSOS PROPIOS',
-                cuenta_garantia_banco: 'Banco Unión S.A.',
-                cuenta_garantia_numero: '10000041433686',
-                cuenta_garantia_titular: 'MEFP-UCPP-FONDO ROTATIVO',
-                porcentaje_anticipo: 100,
-                porcentaje_saldo: 0,
-                porcentaje_garantia: 10
-            };
-            const origen = plantillas.value.find(p => p.codigo?.includes('SERVICIOS')) || plantillaActiva.value;
-            contenidoEstatico = {
-                ...contenidoEstatico,
-                saludo: 'De mi consideración:',
-                parrafo_intro: origen?.contenido_estatico?.parrafo_intro || 'A tiempo de saludarlo con la mayor atención, habiéndose recibido su nota de solicitud de cotización de servicios adicionales para el alquiler de las instalaciones, adjunto a la presente se remite la cotización correspondiente.',
-                normativa_reglamento: origen?.contenido_estatico?.normativa_reglamento || '',
-                despedida: 'Sin otro particular, reitero a usted las seguridades de mi consideración y estima.',
-                cargo_firma: 'DIRECCIÓN GENERAL EJECUTIVA',
-                institucion_firma: 'Unidad de Coordinación de Programas y Proyectos - UCPP',
-                ministerio_firma: 'Ministerio de Economía y Finanzas Públicas',
-                requisitos_legales_por_naturaleza: origen?.contenido_estatico?.requisitos_legales_por_naturaleza || {}
+                ...JSON.parse(JSON.stringify(origen?.contenido_estatico || {})),
+                tipo_estructura: nuevaPlantillaForm.tipo_estructura
             };
         } else if (nuevaPlantillaForm.tipo_estructura === 'nota_externa') {
             contenidoEstatico = {
@@ -1618,6 +1593,7 @@ async function confirmarCrearPlantilla() {
         } else if (nuevaPlantillaForm.tipo_estructura === 'informe_tecnico') {
             contenidoEstatico = {
                 ...contenidoEstatico,
+                formula_cierre: 'Es cuanto informo para fines consiguientes.',
                 cargo_firma: 'RESPONSABLE TÉCNICO',
                 institucion_firma: 'Unidad de Coordinación de Programas y Proyectos - UCPP',
                 ministerio_firma: 'Ministerio de Economía y Finanzas Públicas'
@@ -1625,6 +1601,7 @@ async function confirmarCrearPlantilla() {
         } else if (nuevaPlantillaForm.tipo_estructura === 'nota_interna') {
             contenidoEstatico = {
                 ...contenidoEstatico,
+                formula_cierre: 'Es cuanto informo para fines consiguientes.',
                 cargo_firma: 'JEFE DE UNIDAD',
                 institucion_firma: 'Unidad de Coordinación de Programas y Proyectos - UCPP',
                 ministerio_firma: 'Ministerio de Economía y Finanzas Públicas'
@@ -1632,6 +1609,7 @@ async function confirmarCrearPlantilla() {
         } else if (nuevaPlantillaForm.tipo_estructura === 'memorandum') {
             contenidoEstatico = {
                 ...contenidoEstatico,
+                formula_cierre: 'Es cuanto informo para fines consiguientes.',
                 cargo_firma: 'DIRECTOR GENERAL EJECUTIVO',
                 institucion_firma: 'Unidad de Coordinación de Programas y Proyectos - UCPP',
                 ministerio_firma: 'Ministerio de Economía y Finanzas Públicas'
@@ -1662,27 +1640,4 @@ async function confirmarCrearPlantilla() {
         creandoPlantilla.value = false;
     }
 }
-
-const canvasStudioRef = ref(null);
-const descargandoPdfMuestra = ref(false);
-
-const descargarPdfMuestra = () => {
-    if (canvasStudioRef.value?.descargarPdf) {
-        canvasStudioRef.value.descargarPdf();
-    } else if (canvasStudioRef.value?.imprimirDocumento) {
-        canvasStudioRef.value.imprimirDocumento();
-    } else {
-        window.print();
-    }
-};
-
-const imprimiendoPdfMuestra = ref(false);
-
-const imprimirPdfMuestra = () => {
-    if (canvasStudioRef.value?.imprimirDocumento) {
-        canvasStudioRef.value.imprimirDocumento();
-    } else {
-        window.print();
-    }
-};
 </script>

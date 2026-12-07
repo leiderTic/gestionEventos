@@ -5,40 +5,26 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Contenido del Acta de Reunión Operativa. La fecha, quién la registró, el PDF firmado y el bloqueo
+ * son de su documento (`cotizacion_documentos`, codigo_tipo ACTA_REUNION_OPERATIVA). Los temas de la agenda son texto fijo
+ * de la plantilla y quedan solo en el html_canvas congelado.
+ */
 class Acta extends Model
 {
     use HasFactory;
 
     protected $fillable = [
-        'reunion_id',
-        'archivo_path',
-        'resumen_acuerdos',
+        'cotizacion_documento_id',
         'hora_inicio',
         'hora_fin',
         'lugar',
         'acuerdos_observaciones',
-        'pdf_firmado_path',
-        'bloqueado',
-        'user_id',
     ];
 
-    protected $casts = [
-        'bloqueado' => 'boolean',
-    ];
-
-    public function reunion()
+    public function documento()
     {
-        return $this->belongsTo(Reunion::class);
-    }
-
-    public function user()
-    {
-        return $this->belongsTo(User::class, 'user_id');
-    }
-
-    public function agendaDetalles()
-    {
-        return $this->hasMany(ActaAgendaDetalle::class, 'acta_id')->orderBy('orden');
+        return $this->belongsTo(CotizacionDocumento::class, 'cotizacion_documento_id');
     }
 
     public function condiciones()

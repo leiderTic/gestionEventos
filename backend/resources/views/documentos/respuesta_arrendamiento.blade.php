@@ -58,7 +58,7 @@
 </p>
 
 <div class="seccion-inciso" style="margin-bottom: 2px;">
-    <b>A. Servicio de arrendamiento:</b> Depósito bancario original o comprobante de transferencia electrónica por el <b>{{ $porcentaje_anticipo }}% del monto total cotizado</b> de arrendamiento por concepto de <b>ANTICIPO</b> a la Cuenta corriente fiscal del Banco Unión S.A. N° {{ $cuenta_anticipo_numero }} “{{ $cuenta_anticipo_titular }}”, consignando en la glosa: “ANTICIPO – <span class="uppercase">{{ $evento_nombre }}</span>”.
+    <b>A. Servicio de arrendamiento:</b> Depósito bancario original o comprobante de transferencia electrónica por el <b>{{ $porcentaje_anticipo }}% del monto total cotizado</b> de arrendamiento por concepto de <b>ANTICIPO</b> a la Cuenta corriente fiscal del {{ $cuenta_anticipo_banco }} N° {{ $cuenta_anticipo_numero }} “{{ $cuenta_anticipo_titular }}”, consignando en la glosa: “ANTICIPO – <span class="uppercase">{{ $evento_nombre }}</span>”.
 </div>
 
 <div class="seccion-inciso" style="margin-bottom: 0;">
@@ -133,11 +133,11 @@
 </p>
 
 <div class="seccion-inciso" style="margin-top: 0; margin-bottom: 4px;">
-    <b>A) Servicio de arrendamiento:</b> Depósito bancario original o comprobante de transferencia electrónica del <b>{{ $porcentaje_saldo }}% del monto total cotizado</b> de arrendamiento, por concepto del <b>SALDO</b> restante a la Cuenta Corriente Fiscal del Banco Unión S.A. N° {{ $cuenta_anticipo_numero }} “{{ $cuenta_anticipo_titular }}”, consignando en la glosa: “SALDO – <span class="uppercase">{{ $evento_nombre }}</span>”, a fin de contar con el pago del 100% del costo total del servicio.
+    <b>A) Servicio de arrendamiento:</b> Depósito bancario original o comprobante de transferencia electrónica del <b>{{ $porcentaje_saldo }}% del monto total cotizado</b> de arrendamiento, por concepto del <b>SALDO</b> restante a la Cuenta Corriente Fiscal del {{ $cuenta_anticipo_banco }} N° {{ $cuenta_anticipo_numero }} “{{ $cuenta_anticipo_titular }}”, consignando en la glosa: “SALDO – <span class="uppercase">{{ $evento_nombre }}</span>”, a fin de contar con el pago del 100% del costo total del servicio.
 </div>
 
 <div class="seccion-inciso" style="margin-bottom: 5px;">
-    <b>B) Garantía:</b> Depósito bancario original o comprobante de transferencia electrónica correspondiente al <b>{{ $porcentaje_garantia }}% del monto total cotizado</b> de arrendamiento, por concepto de <b>GARANTÍA</b>, a la Cuenta Corriente Fiscal del Banco Unión S.A. N° {{ $cuenta_garantia_numero }} “{{ $cuenta_garantia_titular }}”, consignando en la glosa: “GARANTÍA – <span class="uppercase">{{ $evento_nombre }}</span>”. Este pago no forma parte del anticipo señalado precedentemente.
+    <b>B) Garantía:</b> Depósito bancario original o comprobante de transferencia electrónica correspondiente al <b>{{ $porcentaje_garantia }}% del monto total cotizado</b> de arrendamiento, por concepto de <b>GARANTÍA</b>, a la Cuenta Corriente Fiscal del {{ $cuenta_garantia_banco }} N° {{ $cuenta_garantia_numero }} “{{ $cuenta_garantia_titular }}”, consignando en la glosa: “GARANTÍA – <span class="uppercase">{{ $evento_nombre }}</span>”. Este pago no forma parte del anticipo señalado precedentemente.
 </div>
 
 @foreach(preg_split("/\r\n|\r|\n/", $normativa_reglamento ?? 'Por otra parte, se hace conocer que la organización deberá desarrollar su evento de acuerdo a las disposiciones establecidas en el Reglamento Operativo del Campo Ferial Chuquiago Marka, particularmente a las previsiones contenidas en el Título II – Eventos y Participación, Capítulo VII – Régimen Técnico Operativo, así como en el Título IV – Régimen Sancionatorio, Reparación del Daño y Gestión de Cobranza, en lo que resulte aplicable.') as $linea)
@@ -150,7 +150,7 @@
 </p>
 
 <div style="margin-left: 16px; margin-bottom: 6px;">
-    <b>Teléfono:</b> {{ $telefono }}.<br>
+    @if(!empty($telefono))<b>Teléfono:</b> {{ $telefono }}.<br>@endif
     <b>Correo electrónico:</b> <span style="text-decoration: underline; color: #0044cc;">{{ $correo_electronico }}</span>
 </div>
 

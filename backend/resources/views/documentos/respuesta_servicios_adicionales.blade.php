@@ -142,7 +142,7 @@
 </p>
 
 <div style="margin-bottom: 14px;">
-    <b>Teléfono:</b> {{ $telefono }}.<br>
+    @if(!empty($telefono))<b>Teléfono:</b> {{ $telefono }}.<br>@endif
     <b>Correo electrónico:</b> <span style="text-decoration: underline; color: #0044cc;">{{ $correo_electronico }}</span>
 </div>
 

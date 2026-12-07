@@ -26,7 +26,7 @@
                     <i class="pi pi-list-check text-xs text-primary" />
                     <span>Flujo de Aprobación</span>
                     <span class="bg-primary/10 text-primary text-[10px] font-black px-1.5 py-0.5 rounded-full border border-primary/20">
-                        Etapa {{ cotizacion.paso || 1 }}/14
+                        Etapa {{ obtenerEstado(cotizacion).orden }}/{{ estadosStore.total }}
                     </span>
                 </div>
             </Button>
@@ -75,12 +75,12 @@
                         <!-- Estado y Etapa Oficial -->
                         <div class="flex flex-col md:items-end justify-start gap-1 flex-shrink-0">
                             <Tag
-                                :severity="obtenerEstadoPaso(cotizacion).severity"
-                                :value="obtenerEstadoPaso(cotizacion).label"
+                                :severity="obtenerEstado(cotizacion).severity"
+                                :value="obtenerEstado(cotizacion).label"
                                 class="!text-xs font-bold !px-3 !py-1"
                             />
                             <span class="text-xs text-surface-600 dark:text-surface-400 font-semibold mt-0.5">
-                                {{ obtenerEstadoPaso(cotizacion).area }}
+                                {{ obtenerEstado(cotizacion).descripcion }}
                             </span>
                         </div>
                     </div>
@@ -101,8 +101,8 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2.5">
-                            <!-- Acciones para Paso 1 (En gestión) -->
-                            <template v-if="cotizacion.paso < 2">
+                            <!-- Acciones del estado Cotización -->
+                            <template v-if="enEstado(cotizacion, ESTADO.COTIZACION)">
                                 <Button
                                     label="Reimprimir PDF"
                                     icon="pi pi-print"
@@ -178,15 +178,6 @@
                                     class="font-semibold"
                                     @click="abrirFichaReserva"
                                 />
-                                <Button
-                                    v-if="puedeSubirActa"
-                                    label="Acta Reunión Operativa"
-                                    icon="pi pi-clipboard"
-                                    size="small"
-                                    severity="primary"
-                                    class="font-bold shadow-xs"
-                                    @click="showModalActaReunion = true"
-                                />
                             </template>
                         </div>
                     </div>
@@ -261,6 +252,37 @@
                     <!-- SECCIÓN INDEPENDIENTE DE DOCUMENTOS FINANCIEROS UAF (C31 Y FACTURA) -->
                     <SeccionDocumentosUaf
                         :cotizacion="cotizacion"
+                        :etapa="ESTADO.VERIFICACION_UAF"
+                        @updated="fetchCotizacion"
+                        @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
+                    />
+
+                    <!-- PREPARACIÓN DEL EVENTO: ACTA DE REUNIÓN OPERATIVA -->
+                    <SeccionActaReunion
+                        :cotizacion="cotizacion"
+                        :docActa="docActaReunion"
+                        :canEditar="puedeEditarActa"
+                        @abrir-acta="showModalActa = true"
+                        @abrir-subir-firmado="abrirModalSubirFirmado"
+                        @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
+                    />
+
+                    <!-- EN ESPERA: SALDO, GARANTÍA Y SU EMISIÓN DE FACTURA (UAF los valida en Liquidación) -->
+                    <SeccionEnEspera
+                        :cotizacion="cotizacion"
+                        :canEditar="puedeGestionarEnEspera"
+                        :puedeValidar="puedeValidarLiquidacion"
+                        @updated="fetchCotizacion"
+                        @registrar-deposito="showModalDeposito = true"
+                        @abrir-emision-factura="abrirModalEmisionFactura"
+                        @abrir-subir-firmado="abrirModalSubirFirmado"
+                        @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
+                    />
+
+                    <!-- LIQUIDACIÓN: SEGUNDO C31 Y FACTURA DE UAF -->
+                    <SeccionDocumentosUaf
+                        :cotizacion="cotizacion"
+                        :etapa="ESTADO.LIQUIDACION"
                         @updated="fetchCotizacion"
                         @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
                     />
@@ -412,7 +434,7 @@
                                             )"
                                         />
                                         <Button
-                                            v-if="!esSoloLectura"
+                                            v-if="puedeEditar && (!buscarDocLegalSubido(reqItem) || esPropietarioDocLegal(buscarDocLegalSubido(reqItem)))"
                                             :label="buscarDocLegalSubido(reqItem) ? 'Cambiar' : 'Subir PDF'"
                                             :icon="buscarDocLegalSubido(reqItem) ? 'pi pi-refresh' : 'pi pi-upload'"
                                             :severity="buscarDocLegalSubido(reqItem) ? 'secondary' : 'primary'"
@@ -423,7 +445,7 @@
                                             @click="triggerUploadLegal(idx)"
                                         />
                                         <Button
-                                            v-if="!esSoloLectura && buscarDocLegalSubido(reqItem)"
+                                            v-if="puedeEditar && esPropietarioDocLegal(buscarDocLegalSubido(reqItem))"
                                             icon="pi pi-trash"
                                             severity="danger"
                                             text
@@ -439,9 +461,9 @@
                         </div>
                     </div>
 
-                    <!-- ESTADO DE PAGOS (Activo en paso >= 2 o con pagos registrados) -->
+                    <!-- ESTADO DE PAGOS (desde Verificación UAF o con pagos registrados) -->
                     <div
-                        v-if="cotizacion.paso >= 2 || (cotizacion.pagos && cotizacion.pagos.length > 0)"
+                        v-if="alcanzoEstado(cotizacion, ESTADO.VERIFICACION_UAF) || (cotizacion.pagos && cotizacion.pagos.length > 0)"
                         class="mt-6 p-5 rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50/30 dark:bg-surface-800/20"
                     >
                         <div class="flex items-center gap-2 text-xs font-bold text-surface-700 dark:text-surface-300 mb-3 uppercase tracking-wider">
@@ -449,43 +471,52 @@
                             <span>Estado de Liquidación y Pagos</span>
                         </div>
 
+                        <!-- Obligación desde el estado Acta: precio completo y garantía -->
+                        <Message
+                            v-if="resumenFinanciero.pagos_obligatorios && !resumenFinanciero.completo"
+                            severity="warn"
+                            icon="pi pi-exclamation-triangle"
+                            class="mb-3"
+                        >
+                            Desde esta etapa los pagos son obligatorios: falta
+                            <strong v-if="tipoPrecio.pendiente > 0">saldo Bs {{ formatCurrency(tipoPrecio.pendiente) }}</strong>
+                            <span v-if="tipoPrecio.pendiente > 0 && tipoGarantia.pendiente > 0"> y </span>
+                            <strong v-if="tipoGarantia.pendiente > 0">garantía Bs {{ formatCurrency(tipoGarantia.pendiente) }}</strong>
+                            (límite {{ formatDateShort(fechaLimitePago) }}).
+                        </Message>
+
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <!-- Columna 1: ANTICIPO PAGADO -->
+                            <!-- Precio pagado (anticipo + saldo) -->
                             <div class="p-3.5 rounded-lg bg-surface-0 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
-                                <span class="text-[11px] font-semibold text-surface-500 uppercase tracking-tight block">
-                                    Anticipo Registrado
-                                </span>
+                                <span class="text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-tight block">Precio registrado</span>
                                 <p class="text-lg font-bold text-emerald-600 dark:text-emerald-400 m-0 mt-1 leading-tight">
-                                    Bs {{ formatCurrency(pagoAnticipoMonto) }}
+                                    Bs {{ formatCurrency(tipoPrecio.registrado) }}
                                 </p>
-                                <span class="text-[11px] text-surface-400 mt-1 block">
-                                    {{ pagoAnticipoFecha }}
+                                <span class="text-xs text-surface-500 mt-1 block">
+                                    Validado por UAF: Bs {{ formatCurrency(tipoPrecio.verificado) }}
                                 </span>
                             </div>
 
-                            <!-- Columna 2: SALDO PENDIENTE -->
+                            <!-- Saldo del precio -->
                             <div class="p-3.5 rounded-lg bg-surface-0 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
-                                <span class="text-[11px] font-semibold text-surface-500 uppercase tracking-tight block">
-                                    Saldo Pendiente (80%)
-                                </span>
-                                <p class="text-lg font-bold text-surface-900 dark:text-surface-0 m-0 mt-1 leading-tight">
-                                    Bs {{ formatCurrency(saldoPendienteMonto) }}
+                                <span class="text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-tight block">Saldo pendiente</span>
+                                <p class="text-lg font-bold m-0 mt-1 leading-tight" :class="tipoPrecio.pendiente > 0 ? 'text-surface-900 dark:text-surface-0' : 'text-emerald-600 dark:text-emerald-400'">
+                                    Bs {{ formatCurrency(tipoPrecio.pendiente) }}
                                 </p>
-                                <span class="text-[11px] text-surface-500 mt-1 block">
-                                    Límite: {{ fechaLimitePagoStr }}
+                                <span class="text-xs text-surface-500 mt-1 block">
+                                    {{ tipoPrecio.pendiente > 0 ? `Límite: ${formatDateShort(fechaLimitePago)}` : 'Precio cubierto' }}
                                 </span>
                             </div>
 
-                            <!-- Columna 3: GARANTÍA PENDIENTE -->
-                            <div class="p-3.5 rounded-lg bg-surface-0 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
-                                <span class="text-[11px] font-semibold text-surface-500 uppercase tracking-tight block">
-                                    Garantía (20%)
-                                </span>
+                            <!-- Garantía (depósito independiente) -->
+                            <div class="p-3.5 rounded-lg bg-surface-0 dark:bg-surface-800 border border-dashed border-surface-300 dark:border-surface-600">
+                                <span class="text-xs font-semibold text-surface-600 dark:text-surface-400 uppercase tracking-tight block">Garantía {{ pctGarantia }}% · depósito aparte</span>
                                 <p class="text-lg font-bold text-amber-600 dark:text-amber-400 m-0 mt-1 leading-tight">
-                                    Bs {{ formatCurrency(garantiaPendienteMonto) }}
+                                    Bs {{ formatCurrency(tipoGarantia.registrado) }}
+                                    <span class="text-sm font-semibold text-surface-500">/ {{ formatCurrency(tipoGarantia.monto_requerido) }}</span>
                                 </p>
-                                <span class="text-[11px] text-surface-500 mt-1 block">
-                                    Límite: {{ fechaLimitePagoStr }}
+                                <span class="text-xs text-surface-500 mt-1 block">
+                                    {{ tipoGarantia.pendiente > 0 ? `Falta Bs ${formatCurrency(tipoGarantia.pendiente)} · límite ${formatDateShort(fechaLimiteGarantia)}` : 'Garantía cubierta' }}
                                 </span>
                             </div>
                         </div>
@@ -592,7 +623,7 @@
                             <span class="font-bold text-sm leading-none">GESTIONAR COTIZACIÓN</span>
                             <span class="text-xs text-surface-400 uppercase tracking-widest mt-0.5">
                                 {{ formEdit.codigo || cotizacion?.codigo || 'COT-000' }} •
-                                <span class="text-surface-0 font-bold">{{ getEstadoLabel(cotizacion?.paso) }}</span>
+                                <span class="text-surface-0 font-bold">{{ obtenerEstado(cotizacion).label }}</span>
                             </span>
                         </div>
                     </div>
@@ -1050,13 +1081,13 @@
                                 <span class="text-xs text-surface-400 mt-1">Subtotal liquidado</span>
                             </div>
 
-                            <!-- Anticipo Mínimo 20% (Destacado) -->
+                            <!-- Anticipo Mínimo (Destacado) -->
                             <div class="bg-emerald-500/15 border-2 border-emerald-400/40 rounded-xl p-3.5 flex flex-col justify-between text-center relative overflow-hidden">
-                                <span class="text-xs text-emerald-300 uppercase font-black tracking-tight">Anticipo Mín. 20%</span>
+                                <span class="text-xs text-emerald-300 uppercase font-black tracking-tight">Anticipo Mín. {{ pctAnticipo }}%</span>
                                 <div class="text-xl sm:text-2xl font-black text-emerald-400 mt-0.5">
                                     Bs {{ formatCurrency(anticipoReserva) }}
                                 </div>
-                                <span class="text-xs text-emerald-200/80 mt-1 font-medium">Rango: 20% a 100%</span>
+                                <span class="text-xs text-emerald-200/80 mt-1 font-medium">Rango: {{ pctAnticipo }}% a 100%</span>
                             </div>
 
                             <!-- Saldo Pendiente -->
@@ -1068,31 +1099,23 @@
                                 <span class="text-xs text-surface-400 mt-1">Hasta: {{ formatDateShort(fechaLimitePago) }}</span>
                             </div>
 
-                            <!-- Garantía 20% -->
+                            <!-- Garantía -->
                             <div class="bg-white/5 border border-white/10 rounded-xl p-3.5 flex flex-col justify-between text-center">
-                                <span class="text-xs text-surface-400 uppercase font-bold tracking-tight">Garantía 20%</span>
+                                <span class="text-xs text-surface-400 uppercase font-bold tracking-tight">Garantía {{ pctGarantia }}%</span>
                                 <div class="text-lg sm:text-xl font-black text-white mt-1">
                                     Bs {{ formatCurrency(garantiaReserva) }}
                                 </div>
-                                <span class="text-xs text-surface-400 mt-1">Fondo rotativo</span>
+                                <span class="text-xs text-surface-400 mt-1">Depósito aparte · Fondo rotativo</span>
                             </div>
                         </div>
 
-                        <!-- Fechas normativas de cumplimiento -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4 pt-3 border-t border-surface-800 relative z-10 text-xs">
-                            <div class="flex items-center gap-2 bg-white/5 px-3 py-2 rounded-lg border border-white/10 text-surface-300">
-                                <i class="pi pi-calendar-clock text-amber-400 text-xs"></i>
-                                <span>
-                                    <strong class="text-white">Límite pago saldo:</strong> {{ formatDateShort(fechaLimitePago) }}
-                                    <span class="text-surface-400 ml-1">(10 días antes del evento)</span>
-                                </span>
-                            </div>
-                            <div class="flex items-center gap-2 bg-white/5 px-3 py-2 rounded-lg border border-white/10 text-surface-300">
-                                <i class="pi pi-shield text-surface-400 text-xs"></i>
-                                <span>
-                                    <strong class="text-white">Límite garantía:</strong> {{ formatDateShort(fechaLimitePago) }}
-                                </span>
-                            </div>
+                        <!-- Plazo normativo de cumplimiento -->
+                        <div class="flex items-center gap-2 mt-4 pt-3 border-t border-surface-800 relative z-10 text-xs text-surface-300">
+                            <i class="pi pi-calendar-clock text-amber-400 text-xs"></i>
+                            <span>
+                                <strong class="text-white">Saldo y garantía hasta:</strong> {{ formatDateShort(fechaLimitePago) }}
+                                <span class="text-surface-400 ml-1">· obligatorios al volver de UAF</span>
+                            </span>
                         </div>
                     </div>
 
@@ -1153,11 +1176,11 @@
                                     <h4 class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0 leading-tight">
                                         Registro de Anticipo y Boucher de Depósito
                                     </h4>
-                                    <span class="text-xs text-surface-500 font-medium">Mínimo 20% (Bs {{ formatCurrency(anticipoReserva) }}) hasta 100% (Bs {{ formatCurrency(subtotalReserva) }})</span>
+                                    <span class="text-xs text-surface-500 font-medium">Mínimo {{ pctAnticipo }}% (Bs {{ formatCurrency(anticipoReserva) }}) hasta 100% (Bs {{ formatCurrency(subtotalReserva) }})</span>
                                 </div>
                             </div>
                             <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700">
-                                Cta. Cte. Fiscal N° 10000041434220
+                                {{ textoCuenta(tipoPrecio) }}
                             </span>
                         </div>
 
@@ -1237,7 +1260,7 @@
                         </div>
                     </div>
 
-                    <!-- SECCIÓN 2C: PAGO DE GARANTÍA 20% (OPCIONAL EN ESTA ETAPA) -->
+                    <!-- SECCIÓN 2C: PAGO DE GARANTÍA (OPCIONAL EN ESTA ETAPA) -->
                     <div class="border border-surface-200 dark:border-surface-800 rounded-xl p-5 bg-surface-50/50 dark:bg-surface-900/40 shadow-xs space-y-4">
                         <div class="flex items-center justify-between pb-3 border-b border-surface-200 dark:border-surface-800 flex-wrap gap-2">
                             <div class="flex items-center gap-2.5">
@@ -1246,9 +1269,9 @@
                                 </div>
                                 <div>
                                     <h4 class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0 leading-tight">
-                                        Pago de Garantía (20% — Bs {{ formatCurrency(garantiaReserva) }})
+                                        Pago de Garantía ({{ pctGarantia }}% — Bs {{ formatCurrency(garantiaReserva) }})
                                     </h4>
-                                    <span class="text-xs text-surface-500 font-medium">Opcional en esta etapa si el cliente ya realizó el depósito</span>
+                                    <span class="text-xs text-surface-500 font-medium">Depósito independiente del precio · opcional ahora, obligatorio al volver de UAF</span>
                                 </div>
                             </div>
                             <div class="flex items-center gap-2">
@@ -1321,14 +1344,14 @@
                                 <i class="pi pi-calendar-check text-emerald-600 mt-0.5 text-base shrink-0"></i>
                                 <div>
                                     <span class="font-bold text-surface-900 dark:text-surface-100 block">Pago de saldo ({{ porcentajeSaldoReserva }}%): Bs {{ formatCurrency(saldoReserva) }}</span>
-                                    <span class="text-surface-500 text-[11px] block mt-1">Límite: {{ formatDateShort(fechaLimitePago) }} &bull; Cta. Cte. Fiscal N° 10000041434220</span>
+                                    <span class="text-surface-500 text-xs block mt-1">Límite: {{ formatDateShort(fechaLimitePago) }} &bull; {{ textoCuenta(tipoPrecio) }}</span>
                                 </div>
                             </div>
                             <div class="flex items-start gap-3 bg-surface-0 dark:bg-surface-900 p-3 rounded-xl border border-surface-200 dark:border-surface-700">
                                 <i class="pi pi-shield text-emerald-600 mt-0.5 text-base shrink-0"></i>
                                 <div>
-                                    <span class="font-bold text-surface-900 dark:text-surface-100 block">Pago de garantía 20%: Bs {{ formatCurrency(garantiaReserva) }}</span>
-                                    <span class="text-surface-500 text-[11px] block mt-1">Límite: {{ formatDateShort(fechaLimitePago) }} &bull; Cta. Fondo Rotativo N° 10000041433685</span>
+                                    <span class="font-bold text-surface-900 dark:text-surface-100 block">Pago de garantía {{ pctGarantia }}%: Bs {{ formatCurrency(garantiaReserva) }}</span>
+                                    <span class="text-surface-500 text-xs block mt-1">Límite: {{ formatDateShort(fechaLimiteGarantia) }} &bull; {{ textoCuenta(tipoGarantia) }}</span>
                                 </div>
                             </div>
                         </div>
@@ -1415,125 +1438,9 @@
         </template>
     </Dialog>
 
-    <!-- Modal Acta Reunión Operativa (Art. 41) -->
-    <Dialog v-model:visible="showModalActaReunion" modal :style="{ width: '50vw', maxWidth: '700px' }"
-        :pt="{ header: { class: 'bg-surface-900 text-surface-0 border-b border-surface-800' }, closeButton: { class: 'text-surface-0 hover:bg-surface-800' } }">
-        <template #header>
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-full bg-surface-800 flex items-center justify-center text-primary">
-                    <i class="pi pi-calendar text-lg"></i>
-                </div>
-                <div>
-                    <h3 class="m-0 text-base font-bold text-surface-0 leading-tight">Reunión Operativa (Art. 41)</h3>
-                    <p class="m-0 text-xs text-surface-400 leading-none mt-1">Coordinación Técnica y Logística</p>
-                </div>
-            </div>
-        </template>
-
-        <div class="p-6 space-y-6 text-sm">
-            <!-- Datos de la Reunión Programada -->
-            <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-xl p-4">
-                <div class="flex items-center justify-between mb-3">
-                    <div class="flex items-center gap-2">
-                        <i class="pi pi-clock text-amber-600 dark:text-amber-400"></i>
-                        <span class="font-bold text-amber-900 dark:text-amber-200 text-xs uppercase">Programación de Reunión</span>
-                    </div>
-                    <span class="bg-amber-500 text-white text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase">
-                        {{ reunionData?.estado || 'Programada' }}
-                    </span>
-                </div>
-                <div class="grid grid-cols-3 gap-4 text-left">
-                    <div>
-                        <span class="text-[11px] text-amber-800/70 dark:text-amber-400 block font-bold">FECHA</span>
-                        <span class="font-black text-surface-900 dark:text-surface-100 text-sm">{{ reunionData?.fecha || '-' }}</span>
-                    </div>
-                    <div>
-                        <span class="text-[11px] text-amber-800/70 dark:text-amber-400 block font-bold">HORA</span>
-                        <span class="font-black text-surface-900 dark:text-surface-100 text-sm">{{ reunionData?.hora ? reunionData.hora.slice(0, 5) : '10:00' }}</span>
-                    </div>
-                    <div>
-                        <span class="text-[11px] text-amber-800/70 dark:text-amber-400 block font-bold">MODALIDAD</span>
-                        <span class="font-black text-surface-900 dark:text-surface-100 text-sm">{{ reunionData?.modalidad?.descripcion || 'Presencial' }}</span>
-                    </div>
-                </div>
-                <div v-if="reunionData?.observaciones" class="mt-3 pt-3 border-t border-amber-200 dark:border-amber-800">
-                    <span class="text-[11px] text-amber-800/70 dark:text-amber-400 block font-bold">OBSERVACIONES</span>
-                    <p class="text-xs text-surface-700 dark:text-surface-300 m-0 mt-0.5 italic">"{{ reunionData.observaciones }}"</p>
-                </div>
-            </div>
-
-            <!-- Formulario o Vista del Acta -->
-            <div v-if="reunionData?.acta" class="bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700 rounded-xl p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                    <span class="font-bold text-surface-900 dark:text-surface-100 text-xs">
-                        {{ reunionData.acta.archivo_path ? 'Acta Firmada y Resumen' : 'Acta Operativa Registrada (Pendiente de Firma)' }}
-                    </span>
-                    <span class="text-emerald-600 font-bold text-xs flex items-center gap-1">
-                        <i class="pi pi-check-circle"></i> Registrada
-                    </span>
-                </div>
-                <p v-if="reunionData.acta.resumen_acuerdos" class="text-xs text-surface-600 dark:text-surface-300 m-0 bg-white dark:bg-surface-900 p-3 rounded border border-surface-200 dark:border-surface-700">
-                    {{ reunionData.acta.resumen_acuerdos }}
-                </p>
-                <div class="flex flex-wrap items-center gap-2">
-                    <Button
-                        label="Ver / Editar Acta Oficial (Plantilla)"
-                        icon="pi pi-file-edit"
-                        size="small"
-                        severity="primary"
-                        class="font-bold text-xs"
-                        @click="showModalActaPlantilla = true"
-                    />
-                    <Button
-                        v-if="reunionData.acta.archivo_path"
-                        label="Ver Acta Adjunta"
-                        icon="pi pi-eye"
-                        size="small"
-                        severity="secondary"
-                        outlined
-                        class="font-bold text-xs"
-                        @click="abrirVisorPdf('Acta de Reunión Operativa (Firmada)', 'Documento respaldatorio oficial', reunionData.acta.archivo_path)"
-                    />
-                </div>
-            </div>
-
-            <div v-else class="space-y-4">
-                <div class="flex items-center justify-between flex-wrap gap-2">
-                    <h4 class="text-xs font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider m-0">Registrar Acta de Reunión</h4>
-                    <Button
-                        v-if="reunionData"
-                        label="Llenar Plantilla Oficial de Acta"
-                        icon="pi pi-file-edit"
-                        size="small"
-                        severity="primary"
-                        class="font-bold text-xs"
-                        @click="showModalActaPlantilla = true"
-                    />
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-surface-500 uppercase mb-2">Subir Acta Firmada / Escaneada (PDF, JPG, PNG)</label>
-                    <input type="file" @change="onActaFileSelect" accept=".pdf,.jpg,.jpeg,.png"
-                        class="w-full text-xs text-surface-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer" />
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-surface-500 uppercase mb-2">Resumen de Acuerdos Técnicos</label>
-                    <Textarea v-model="resumenAcuerdos" rows="3" class="w-full text-xs" placeholder="Detalle los compromisos técnicos, requerimientos de montaje o fechas límite acordadas..." />
-                </div>
-            </div>
-        </div>
-
-        <template #footer>
-            <div class="flex justify-end gap-2">
-                <Button label="Cerrar" severity="secondary" outlined @click="showModalActaReunion = false" />
-                <Button v-if="!reunionData?.acta?.archivo_path" label="Subir Acta Escaneada" icon="pi pi-upload" severity="success"
-                    :loading="uploadingActa" @click="guardarActaReunion" />
-            </div>
-        </template>
-    </Dialog>
-
     <ModalActaReunionOperativa
-        v-model:visible="showModalActaPlantilla"
-        :reunion="selectedReunion || reunionData"
+        v-model:visible="showModalActa"
+        :cotizacion="cotizacion"
         @saved="fetchCotizacion"
     />
 
@@ -1555,6 +1462,12 @@
         v-model:visible="showModalEmisionFactura"
         :cotizacion="cotizacion"
         @saved="fetchCotizacion"
+    />
+
+    <ModalRegistrarDeposito
+        v-model:visible="showModalDeposito"
+        :cotizacion="cotizacion"
+        @guardado="fetchCotizacion"
     />
 
     <ModalRespuestaArrendamiento
@@ -1590,20 +1503,21 @@ import Image from 'primevue/image';
 import cotizacionServices from '@/services/cotizacion.services';
 import bancoServices from '@/services/banco.services';
 import tiporespaldoServices from '@/services/tiporespaldo.services';
-import modalidadServices from '@/services/modalidad.services';
-import reunionServices from '@/services/reunion.services';
 import documentoServices from '@/services/documento.services';
-import pagoServices from '@/services/pago.services';
 import eventoServices from '@/services/evento.services';
 import espacioServices from '@/services/espacio.services';
 import servicioServices from '@/services/servicio.services';
 import tarifaServices from '@/services/tarifa.services';
 import SeccionDocumentosPaso1 from '@/components/cotizacion/SeccionDocumentosPaso1.vue';
 import SeccionDocumentosUaf from '@/components/cotizacion/SeccionDocumentosUaf.vue';
+import SeccionActaReunion from '@/components/cotizacion/SeccionActaReunion.vue';
+import SeccionEnEspera from '@/components/cotizacion/SeccionEnEspera.vue';
+import ModalRegistrarDeposito from '@/components/cotizacion/ModalRegistrarDeposito.vue';
 import DetalleFlujoAprobacion from '@/components/cotizacion/DetalleFlujoAprobacion.vue';
 import BitacoraComercial from '@/components/cotizacion/BitacoraComercial.vue';
 import bitacoraComercialServices from '@/services/bitacoraComercial.services';
-import { obtenerEstadoPaso } from '@/utils/cotizacionProcesos';
+import { obtenerEstado, enEstado, alcanzoEstado, presentacionEstado, pagoAnticipo, pagoGarantia, documentoDeEtapa, ESTADO } from '@/utils/cotizacionProcesos';
+import { useEstadosStore } from '@/stores/estados';
 import ModalDocumentosBase from '@/components/cotizacion/ModalDocumentosBase.vue';
 import ModalRespuestaArrendamiento from '@/components/cotizacion/ModalRespuestaArrendamiento.vue';
 import ModalEmisionFactura from '@/components/cotizacion/ModalEmisionFactura.vue';
@@ -1616,14 +1530,27 @@ import { useToast } from 'primevue/usetoast';
 const route = useRoute();
 const toast = useToast();
 const authStore = useAuthStore();
+const estadosStore = useEstadosStore();
 const loading = ref(true);
 const cotizacion = ref(null);
 const drawerVisible = ref(false);
 
-const puedeEditar = computed(() => {
-    if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
-    return authStore.can('cotizaciones.editar') && (cotizacion.value?.paso < 2);
+// Solo el ejecutivo propietario del expediente modifica sus archivos (ningún rol, ni Administrador, edita expedientes ajenos).
+const esPropietarioCotizacion = computed(() => {
+    return Boolean(cotizacion.value) && Number(cotizacion.value.user_id) === Number(authStore.user?.id);
 });
+
+const puedeEditar = computed(() => {
+    if (authStore.isJefe) return false;
+    return authStore.can('cotizaciones.editar') && enEstado(cotizacion.value, ESTADO.COTIZACION) && esPropietarioCotizacion.value;
+});
+
+// Un documento legal sin propietario registrado pertenece al propietario del expediente.
+const esPropietarioDocLegal = (doc) => {
+    if (!doc) return false;
+    const propietarioId = doc.user_id ?? cotizacion.value?.user_id;
+    return Number(propietarioId) === Number(authStore.user?.id);
+};
 
 const puedeRegistrarBitacoraComercial = computed(() => {
     if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
@@ -1638,8 +1565,8 @@ const puedeRegistrarBitacoraComercial = computed(() => {
 });
 
 const puedeConfirmarReserva = computed(() => {
-    if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
-    return authStore.can('reservas.confirmar') && (cotizacion.value?.paso < 2);
+    if (authStore.isJefe) return false;
+    return authStore.can('reservas.confirmar') && enEstado(cotizacion.value, ESTADO.COTIZACION) && esPropietarioCotizacion.value;
 });
 
 // Documentos obligatorios para habilitar el botón de Confirmar Reserva
@@ -1655,8 +1582,8 @@ const documentosPendientesParaReserva = computed(() => {
         faltantes.push('Verificación de Habilitación (PDF)');
     }
     const resVerif = cotizacion.value.verificacion_habilitacion?.resultado;
-    if (resVerif && resVerif !== 'HABILITADO') {
-        faltantes.push(`Verificación en estado ${resVerif} (debe ser HABILITADO)`);
+    if (resVerif && !resVerif.permite_avanzar) {
+        faltantes.push(`Verificación de Habilitación con resultado ${resVerif.nombre}`);
     }
 
     // 2. Respuesta a Solicitud de Arrendamiento firmada
@@ -1679,7 +1606,7 @@ const tieneDocumentosCompletosParaReserva = computed(() => {
 
 const tooltipConfirmarReserva = computed(() => {
     if (tieneDocumentosCompletosParaReserva.value) {
-        return 'Habilitado: Registrar anticipo, respaldos y reunión operativa';
+        return 'Habilitado: Registrar anticipo y respaldo';
     }
     return `Debe subir primero: ${documentosPendientesParaReserva.value.join(', ')}`;
 });
@@ -1701,7 +1628,7 @@ const pendientesParaFinalizarPaso1 = computed(() => {
     }
     const tieneReserva = Boolean(cotizacion.value?.reserva) && (cotizacion.value?.pagos?.length > 0) && (cotizacion.value?.respaldos?.length > 0);
     if (!tieneReserva) {
-        faltantes.push('Anticipo, Respaldo y Reunión Operativa');
+        faltantes.push('Anticipo y Respaldo');
     }
     if (!docEmisionFactura.value || !docEmisionFactura.value.pdf_firmado_path) {
         faltantes.push('Nota Interna de Emisión de Factura (PDF firmado)');
@@ -1746,10 +1673,23 @@ const finalizarPaso1 = async () => {
     }
 };
 
-const puedeSubirActa = computed(() => {
-    if (authStore.isJefe || authStore.roles.includes('Jefe')) return false;
-    return authStore.can(['reservas.confirmar', 'cotizaciones.editar']);
+// El Acta se registra en su estado (Acta) y solo por quien la registró (o el propietario del expediente si aún no existe).
+const docActaReunion = computed(() => cotizacion.value?.documentos?.find((d) => d.codigo_tipo === 'ACTA_REUNION_OPERATIVA') || null);
+const showModalActa = ref(false);
+const puedeEditarActa = computed(() => {
+    if (authStore.isJefe) return false;
+    if (!enEstado(cotizacion.value, ESTADO.REUNION_OPERATIVA) || !authStore.can('cotizaciones.editar')) return false;
+    const propietarioId = docActaReunion.value?.usuario_id ?? cotizacion.value?.user_id;
+    return Number(propietarioId) === Number(authStore.user?.id);
 });
+
+// En espera: el propietario registra saldo y garantía, emite su nota de factura y envía a Liquidación
+const showModalDeposito = ref(false);
+const puedeGestionarEnEspera = computed(() =>
+    !authStore.isJefe && enEstado(cotizacion.value, ESTADO.EN_ESPERA) && authStore.can('pagos.registrar') && esPropietarioCotizacion.value
+);
+// Liquidación: UAF valida los depósitos de En espera
+const puedeValidarLiquidacion = computed(() => !authStore.isJefe && authStore.can('uaf.subir_c21_factura') && enEstado(cotizacion.value, ESTADO.LIQUIDACION));
 
 const esSoloLectura = computed(() => {
     return authStore.isJefe ||
@@ -1758,12 +1698,6 @@ const esSoloLectura = computed(() => {
 });
 
 const savingCrm = ref(false);
-const selectedReunion = ref(null);
-
-const abrirModalActaDesdeHistorial = (reunion) => {
-    selectedReunion.value = reunion || null;
-    showModalActaReunion.value = true;
-};
 
 const guardarGestionCrm = async (gestion) => {
     try {
@@ -1863,12 +1797,12 @@ const docVerificacionHabilitacion = computed(() => {
 });
 
 const showModalEmisionFactura = ref(false);
-const docEmisionFactura = computed(() => {
-    if (!cotizacion.value || !cotizacion.value.documentos) return null;
-    return cotizacion.value.documentos.find(d => d.codigo_tipo === 'EMISION_FACTURA') || null;
-});
+// Una nota por etapa de cobro: la de Cotización va en los documentos del Paso 1; la de En espera, en su sección
+const docEmisionFactura = computed(() => documentoDeEtapa(cotizacion.value, 'EMISION_FACTURA', ESTADO.COTIZACION));
 const abrirModalEmisionFactura = () => {
-    if (docEmisionFactura.value && (docEmisionFactura.value.bloqueado || docEmisionFactura.value.pdf_firmado_path)) {
+    // El formulario edita la nota de la etapa actual
+    const docActual = documentoDeEtapa(cotizacion.value, 'EMISION_FACTURA', cotizacion.value?.estado?.codigo);
+    if (docActual && (docActual.bloqueado || docActual.pdf_firmado_path)) {
         toast.add({
             severity: 'info',
             summary: 'Documento Firmado y Bloqueado',
@@ -1936,7 +1870,6 @@ const savingReserva = ref(false);
 
 const bancos = ref([]);
 const tiposRespaldo = ref([]);
-const modalidades = ref([]);
 const boucherPreviewUrl = ref(null);
 const garantiaPreviewUrl = ref(null);
 const verificacionMensaje = ref('');
@@ -1950,11 +1883,6 @@ const formReserva = reactive({
     banco_id: null,
     fecha_deposito: null,
     monto_deposito: 0,
-    reunion_fecha: null,
-    reunion_hora: '10:00',
-    modalidad_id: null,
-    observaciones_reunion: '',
-    archivo_acta: null,
     incluir_garantia: false,
     garantia_boucher: null,
     garantia_comprobante: '',
@@ -2047,14 +1975,12 @@ const eliminarDocLegal = async (docId) => {
 
 const loadCatalogosReserva = async () => {
     try {
-        const [resBancos, resTipos, resModalidades] = await Promise.all([
+        const [resBancos, resTipos] = await Promise.all([
             bancoServices.listar(),
-            tiporespaldoServices.listar(),
-            modalidadServices.listar()
+            tiporespaldoServices.listar()
         ]);
         bancos.value = resBancos.data?.data || resBancos.data || [];
         tiposRespaldo.value = resTipos.data?.data || resTipos.data || [];
-        modalidades.value = resModalidades.data?.data || resModalidades.data || [];
     } catch (e) {
         console.error('Error al cargar catálogos:', e);
     }
@@ -2075,11 +2001,9 @@ const abrirModalReserva = () => {
     }
 
     // Precargar datos existentes si ya fueron registrados previamente en Paso 1
-    const pagosLista = cotizacion.value?.pagos || [];
-    const pagoAnt = pagosLista.find(p => p.tipo_pago === 'ANTICIPO') || pagosLista[0] || null;
-    const pagoGar = pagosLista.find(p => p.tipo_pago === 'GARANTIA') || null;
+    const pagoAnt = pagoAnticipo(cotizacion.value);
+    const pagoGar = pagoGarantia(cotizacion.value);
     const resp = cotizacion.value?.respaldos?.[0] || null;
-    const reu = reunionData.value || null;
 
     formReserva.tipo_respaldo_id = resp?.id_tipo_respaldo || (tiposRespaldo.value.length > 0 ? tiposRespaldo.value[0].id : null);
     formReserva.archivo_respaldo = null;
@@ -2090,13 +2014,8 @@ const abrirModalReserva = () => {
     formReserva.nro_comprobante = pagoAnt?.nro_comprobante || '';
     formReserva.banco_id = pagoAnt?.banco_id || (bancos.value.length > 0 ? bancos.value[0].id : null);
     formReserva.fecha_deposito = pagoAnt?.fecha_deposito ? new Date(pagoAnt.fecha_deposito + 'T12:00:00') : new Date();
-    formReserva.monto_deposito = pagoAnt?.monto_pagado ? Number(pagoAnt.monto_pagado) : Number(((cotizacion.value?.monto_total || 0) * 0.2).toFixed(2));
+    formReserva.monto_deposito = pagoAnt?.monto_pagado ? Number(pagoAnt.monto_pagado) : anticipoReserva.value;
 
-    formReserva.reunion_fecha = reu?.fecha ? new Date(reu.fecha + 'T12:00:00') : (cotizacion.value.fecha_ini ? new Date(cotizacion.value.fecha_ini) : new Date());
-    formReserva.reunion_hora = reu?.hora ? String(reu.hora).slice(0, 5) : '10:00';
-    formReserva.modalidad_id = reu?.modalidad_id || (modalidades.value.length > 0 ? modalidades.value[0].id : null);
-    formReserva.observaciones_reunion = reu?.observaciones || '';
-    formReserva.archivo_acta = null;
 
     formReserva.incluir_garantia = Boolean(pagoGar);
     formReserva.garantia_boucher = null;
@@ -2105,7 +2024,7 @@ const abrirModalReserva = () => {
     formReserva.garantia_comprobante = pagoGar?.nro_comprobante || '';
     formReserva.garantia_banco_id = pagoGar?.banco_id || (bancos.value.length > 0 ? bancos.value[0].id : null);
     formReserva.garantia_fecha = pagoGar?.fecha_deposito ? new Date(pagoGar.fecha_deposito + 'T12:00:00') : new Date();
-    formReserva.garantia_monto = pagoGar?.monto_pagado ? Number(pagoGar.monto_pagado) : Number(((cotizacion.value?.monto_total || 0) * 0.2).toFixed(2));
+    formReserva.garantia_monto = pagoGar?.monto_pagado ? Number(pagoGar.monto_pagado) : garantiaReserva.value;
     cargarDocumentosLegales();
 
     submittedReserva.value = false;
@@ -2141,13 +2060,13 @@ const onFileSelect = (event, field) => {
 const confirmarReserva = async () => {
     submittedReserva.value = true;
 
-    // Bloquear si el formulario de verificación tiene estado INHABILITADO u OBSERVADO
+    // Bloquear si el resultado de la verificación no permite avanzar (regla del catálogo)
     const resVerifActual = cotizacion.value.verificacion_habilitacion?.resultado;
-    if (resVerifActual && resVerifActual !== 'HABILITADO') {
+    if (resVerifActual && !resVerifActual.permite_avanzar) {
         toast.add({
             severity: 'error',
-            summary: `Arrendatario ${resVerifActual}`,
-            detail: `No se puede registrar la reserva mientras la Verificación de Habilitación figure como ${resVerifActual}.`,
+            summary: `Arrendatario ${resVerifActual.nombre}`,
+            detail: `No se puede registrar la reserva mientras la Verificación de Habilitación figure como ${resVerifActual.nombre}.`,
             life: 6000
         });
         showModalReserva.value = false;
@@ -2168,9 +2087,8 @@ const confirmarReserva = async () => {
         return;
     }
 
-    const pagosLista = cotizacion.value?.pagos || [];
-    const yaTieneAnticipo = pagosLista.some(p => p.tipo_pago === 'ANTICIPO') || pagosLista.length > 0;
-    const yaTieneGarantia = pagosLista.some(p => p.tipo_pago === 'GARANTIA');
+    const yaTieneAnticipo = Boolean(pagoAnticipo(cotizacion.value));
+    const yaTieneGarantia = Boolean(pagoGarantia(cotizacion.value));
     const yaTieneRespaldo = (cotizacion.value?.respaldos?.length || 0) > 0;
 
     // Validaciones básicas requeridas por reglamento
@@ -2180,7 +2098,7 @@ const confirmarReserva = async () => {
         return;
     }
 
-    // Validar rango del monto depositado (mínimo 20% hasta el 100%)
+    // Validar rango del monto depositado (mínimo configurado hasta el 100%)
     const total = Number(subtotalReserva.value);
     const minimo = Number(anticipoReserva.value);
     const ingresado = Number(formReserva.monto_deposito || 0);
@@ -2190,7 +2108,7 @@ const confirmarReserva = async () => {
         toast.add({
             severity: 'error',
             summary: 'Monto fuera de rango',
-            detail: `El monto del depósito debe estar entre el 20% (Bs ${formatCurrency(minimo)}) y el 100% (Bs ${formatCurrency(total)}).`,
+            detail: `El monto del depósito debe estar entre el ${pctAnticipo.value}% (Bs ${formatCurrency(minimo)}) y el 100% (Bs ${formatCurrency(total)}).`,
             life: 5000
         });
         return;
@@ -2239,8 +2157,6 @@ const confirmarReserva = async () => {
             fdConfirmacion.append('archivo_respaldo', formReserva.archivo_respaldo);
         }
 
-        fdConfirmacion.append('jefe_ucfchm', 'Sergio N. Rivera Céspedes');
-
         await cotizacionServices.confirmarReserva(cotizacion.value.id, fdConfirmacion);
 
         // Refrescar expediente completo
@@ -2263,16 +2179,16 @@ const confirmarReserva = async () => {
     }
 };
 
-const isSeccion2Complete = computed(() => {
-    return formReserva.archivo_boucher &&
-        formReserva.nro_comprobante &&
-        formReserva.banco_id &&
-        formReserva.fecha_deposito;
-});
-
+// Situación financiera calculada por el servidor (porcentajes en config/cfchm.php)
+const resumenFinanciero = computed(() => cotizacion.value?.resumen_financiero || { tipos: [] });
+// Tipos de pago del catálogo: el que cubre el precio (con anticipo mínimo) y el depósito aparte (garantía)
+const tipoPrecio = computed(() => resumenFinanciero.value.tipos?.find((t) => t.cubre_precio) || {});
+const tipoGarantia = computed(() => resumenFinanciero.value.tipos?.find((t) => !t.cubre_precio) || {});
 const subtotalReserva = computed(() => Number(cotizacion.value?.monto_total || 0));
-const anticipoReserva = computed(() => Number((subtotalReserva.value * 0.2).toFixed(2)));
-const garantiaReserva = computed(() => Number((subtotalReserva.value * 0.2).toFixed(2)));
+const anticipoReserva = computed(() => Number(tipoPrecio.value.monto_minimo_inicial || 0));
+const garantiaReserva = computed(() => Number(tipoGarantia.value.monto_requerido || 0));
+const pctAnticipo = computed(() => tipoPrecio.value.porcentaje_minimo_inicial ?? 0);
+const pctGarantia = computed(() => tipoGarantia.value.porcentaje_requerido ?? 0);
 
 const porcentajePagadoReserva = computed(() => {
     const total = subtotalReserva.value;
@@ -2302,7 +2218,7 @@ const verificarMonto = () => {
     const ingresado = Number(formReserva.monto_deposito);
 
     if (ingresado + 0.01 < minimo) {
-        verificacionMensaje.value = `❌ Monto insuficiente (${porcentajePagadoReserva.value}%). El mínimo requerido es el 20% (Bs ${formatCurrency(minimo)})`;
+        verificacionMensaje.value = `❌ Monto insuficiente (${porcentajePagadoReserva.value}%). El mínimo requerido es el ${pctAnticipo.value}% (Bs ${formatCurrency(minimo)})`;
         verificacionEstado.value = 'error';
     } else if (ingresado - 0.01 > total) {
         verificacionMensaje.value = `❌ Monto excede el total (${porcentajePagadoReserva.value}%). El máximo permitido es el 100% (Bs ${formatCurrency(total)})`;
@@ -2313,12 +2229,9 @@ const verificarMonto = () => {
     }
 };
 
-const fechaLimitePago = computed(() => {
-    if (!cotizacion.value?.fecha_ini) return '-';
-    const date = new Date(cotizacion.value.fecha_ini);
-    date.setDate(date.getDate() - 10);
-    return date.toISOString().split('T')[0];
-});
+const fechaLimitePago = computed(() => tipoPrecio.value.fecha_limite || null);
+const fechaLimiteGarantia = computed(() => tipoGarantia.value.fecha_limite || null);
+const textoCuenta = (tipo) => (tipo?.cuenta ? `${tipo.cuenta.nombre} N° ${tipo.cuenta.numero}` : '');
 
 // Modelo del formulario de edición
 const formEdit = reactive({
@@ -2398,33 +2311,6 @@ watch(
     }
 );
 
-// PASOS
-const stepsBase = [
-    { id: 1, label: 'En gestión', short: 'En gestión', desc: 'Cotización y CRM', icon: 'pi pi-user' },
-    { id: 2, label: 'Confirmación de Reserva', short: "Confirmación\nde Reserva", desc: 'Anticipo + documentos (Art.40)', icon: 'pi pi-file' },
-    { id: 3, label: 'Reunión Operativa', short: "Reunión\nOperativa", desc: 'Agendar reunión operativa', icon: 'pi pi-calendar' },
-    { id: 4, label: 'Pago Total + Garantía', short: "Pago Total +\nGarantía", desc: 'Garantía 20%', icon: 'pi pi-credit-card' },
-    { id: 5, label: 'Informe de Inicio', short: "Informe de\nInicio", desc: 'Ejecutivo -> Jefe UCFCHM', icon: 'pi pi-file' },
-    { id: 6, label: 'En Revisión Legal', short: "En Revisión\nLegal", desc: 'Extendido a área legal', icon: 'pi pi-briefcase' },
-    { id: 7, label: 'Contrato Suscrito', short: "Contrato\nSuscrito", desc: 'Elaboración y firma (Art.44)', icon: 'pi pi-pencil' },
-    { id: 8, label: 'Inicio Premontaje', short: "Inicio\nPremontaje", desc: 'Autorización de montaje', icon: 'pi pi-wrench' },
-    { id: 9, label: 'Acta de Entrega', short: "Acta de\nEntrega", desc: 'Firma + anexo', icon: 'pi pi-home' },
-    { id: 10, label: 'En Curso', short: "En Curso", desc: 'Evento activo', icon: 'pi pi-play' },
-    { id: 11, label: 'Acta de Devolución', short: "Acta de\nDevolución", desc: 'Devolución conforme', icon: 'pi pi-replay' },
-    { id: 12, label: 'Informe de Cierre', short: "Informe de\nCierre", desc: 'Evaluación final', icon: 'pi pi-flag' },
-    { id: 13, label: 'Análisis de Garantía', short: "Análisis de\nGarantía", desc: 'Análisis', icon: 'pi pi-chart-pie' },
-    { id: 14, label: 'Cerrado', short: "Cerrado", desc: 'Fin', icon: 'pi pi-check-circle' },
-];
-
-const approvalSteps = computed(() => {
-    if (!cotizacion.value) return [];
-    const pasoActual = cotizacion.value.paso || 1;
-    return stepsBase.map(s => ({
-        ...s,
-        status: s.id < pasoActual ? 'completed' : (s.id === pasoActual ? 'current' : 'pending')
-    }));
-});
-
 // Helpers
 const formatDateShort = (dateString) => {
     if (!dateString) return '';
@@ -2462,13 +2348,6 @@ const getInstitucionNombre = () => {
     return inst ? inst.nombre : (perso ? perso.nombre : 'S/N');
 };
 
-const getInstitucionNit = () => {
-    if (!cotizacion.value?.clientes) return '00000';
-    const inst = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 1);
-    const perso = getPersoActivo();
-    return inst ? (inst.ci_nit || '-') : (perso ? (perso.ci_nit || '-') : '-');
-};
-
 const getContactoNombre = () => {
     if (!cotizacion.value?.clientes) return '-';
     const inst = cotizacion.value.clientes.find(c => c.tipo_cliente_id === 1);
@@ -2499,20 +2378,10 @@ const getEspaciosList = () => {
 // Función para formatear moneda
 const formatCurrency = (val) => Number(val || 0).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const getEstadoLabel = (paso) => {
-    const found = stepsBase.find(s => s.id === paso);
-    return found ? found.label : 'En gestión';
-};
-
 // ============================================================================
 // HELPERS Y COMPUTEDS PARA CONFIRMACIÓN DE RESERVA Y FLUJO DE APROBACIÓN
 // ============================================================================
 const showModalFichaReserva = ref(false);
-const showModalActaReunion = ref(false);
-const showModalActaPlantilla = ref(false);
-const uploadingActa = ref(false);
-const archivoActa = ref(null);
-const resumenAcuerdos = ref('');
 
 const getStorageUrl = (path) => {
     if (!path) return '';
@@ -2521,216 +2390,46 @@ const getStorageUrl = (path) => {
     return `http://${host}:8081/storage/${path}`;
 };
 
-const primerPago = computed(() => cotizacion.value?.pagos?.[0] || null);
-const primerRespaldo = computed(() => cotizacion.value?.respaldos?.[0] || null);
-const reunionData = computed(() => selectedReunion.value || cotizacion.value?.reuniones?.[0] || null);
-
-const isImageFile = (path) => {
-    if (!path) return false;
-    const clean = path.split('?')[0].toLowerCase();
-    return clean.endsWith('.jpg') || clean.endsWith('.jpeg') || clean.endsWith('.png') || clean.endsWith('.webp') || clean.endsWith('.gif');
-};
-
-const isPdfFile = (path) => {
-    if (!path) return false;
-    const clean = path.split('?')[0].toLowerCase();
-    return clean.endsWith('.pdf');
-};
-
-const copiarAlPortapapeles = async (texto) => {
-    if (!texto) return;
-    try {
-        await navigator.clipboard.writeText(texto);
-        toast.add({ severity: 'info', summary: 'Copiado', detail: `Nro. comprobante copiado al portapapeles: ${texto}`, life: 2500 });
-    } catch (err) {
-        // fallback
-    }
-};
-
-const espaciosSeleccionados = computed(() => {
-    if (!cotizacion.value?.tarifas) return [];
-    const map = new Map();
-    cotizacion.value.tarifas.forEach(t => {
-        if (t.espacio?.id && !map.has(t.espacio.id)) {
-            map.set(t.espacio.id, {
-                id: t.espacio.id,
-                nombre: t.espacio.nombre,
-                codigo: t.espacio.codigo || '',
-                tipo: t.tipo_tarifa?.nombre || t.evento?.descripcion || 'Tarifa'
-            });
-        }
-    });
-    return Array.from(map.values());
-});
-
-const pagoAnticipoMonto = computed(() => {
-    if (primerPago.value) return Number(primerPago.value.monto_pagado || 0);
-    return Number(((cotizacion.value?.monto_total || 0) * 0.2).toFixed(2));
-});
-
-const pagoAnticipoFecha = computed(() => {
-    if (primerPago.value?.fecha_deposito) return formatDateShort(primerPago.value.fecha_deposito);
-    return formatDateShort(cotizacion.value?.created_at || new Date());
-});
-
-const saldoPendienteMonto = computed(() => {
-    const total = Number(cotizacion.value?.monto_total || 0);
-    const pagado = Number(pagoAnticipoMonto.value || 0);
-    return Math.max(0, total - pagado);
-});
-
-const garantiaPendienteMonto = computed(() => {
-    return Number(((cotizacion.value?.monto_total || 0) * 0.2).toFixed(2));
-});
-
-const fechaLimitePagoStr = computed(() => {
-    if (!cotizacion.value?.fecha_ini) return '-';
-    const fIni = new Date(cotizacion.value.fecha_ini);
-    fIni.setDate(fIni.getDate() - 10);
-    return formatDateShort(fIni);
-});
-
-const onActaFileSelect = (event) => {
-    const file = event.target.files[0];
-    if (file) {
-        archivoActa.value = file;
-    }
-};
-
-const guardarActaReunion = async () => {
-    if (!reunionData.value?.id) {
-        toast.add({ severity: 'warn', summary: 'Atención', detail: 'No hay una reunión registrada en este expediente.', life: 3000 });
-        return;
-    }
-    if (!archivoActa.value) {
-        toast.add({ severity: 'warn', summary: 'Atención', detail: 'Debe adjuntar el archivo del acta (PDF/imagen).', life: 3000 });
-        return;
-    }
-
-    try {
-        uploadingActa.value = true;
-        const formData = new FormData();
-        formData.append('acta', archivoActa.value);
-        if (resumenAcuerdos.value) {
-            formData.append('resumen_acuerdos', resumenAcuerdos.value);
-        }
-
-        await reunionServices.subirActa(reunionData.value.id, formData);
-        toast.add({ severity: 'success', summary: 'Acta Registrada', detail: 'El acta de reunión operativa ha sido guardada con éxito.', life: 4000 });
-        showModalActaReunion.value = false;
-        archivoActa.value = null;
-        resumenAcuerdos.value = '';
-        await fetchCotizacion();
-    } catch (e) {
-        console.error('Error al subir acta:', e);
-        toast.add({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar el acta de reunión.', life: 3000 });
-    } finally {
-        uploadingActa.value = false;
-    }
+// Panel del flujo generado desde el catálogo `estados` y el historial real del expediente
+const describirTramo = (tramo) => {
+    const responsable = tramo.user?.name ? ` · ${tramo.user.name}` : '';
+    return tramo.fecha_fin
+        ? `${formatDateTime(tramo.fecha_inicio)} → ${formatDateTime(tramo.fecha_fin)}${responsable}`
+        : `Desde ${formatDateTime(tramo.fecha_inicio)}${responsable}`;
 };
 
 const approvalCards = computed(() => {
     if (!cotizacion.value) return [];
-    const paso = Number(cotizacion.value.paso || 1);
-    const userNombre = cotizacion.value.user?.name || 'Patricia Castillo Santander';
+    const ordenActual = cotizacion.value.estado?.orden ?? 1;
+    const historial = cotizacion.value.historial_estados || [];
 
-    const anticipo = formatCurrency(pagoAnticipoMonto.value);
-    const saldo = formatCurrency(saldoPendienteMonto.value);
+    // Consultas disponibles desde el panel según el estado (reglas de la interfaz)
+    const consultaPorEstado = {
+        [ESTADO.COTIZACION]: () => { drawerVisible.value = true; },
+        [ESTADO.VERIFICACION_UAF]: () => { abrirFichaReserva(); },
+        [ESTADO.REUNION_OPERATIVA]: () => {
+            if (docActaReunion.value?.pdf_firmado_path) abrirVisorPdf('Acta de Reunión Operativa (FIRMADA)', cotizacion.value.codigo, docActaReunion.value.pdf_firmado_path);
+            else document.querySelector('[data-seccion-acta]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        },
+        [ESTADO.EN_ESPERA]: () => document.querySelector('[data-seccion-en-espera]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+        [ESTADO.LIQUIDACION]: () => document.querySelector('[data-seccion-en-espera]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    };
 
-    const reunion = reunionData.value;
-    const reunionFechaHora = reunion ? `${formatDateShort(reunion.fecha)} ${reunion.hora ? reunion.hora.slice(0, 5) : '10:00'}` : 'Pendiente';
-    const reunionEstado = reunion?.acta ? 'Acta firmada' : 'Acta pendiente';
-
-    return [
-        {
-            id: 1,
-            title: 'Ejecutivo Comercial',
-            line1: userNombre,
-            line2: 'Cotización y CRM',
-            icon: 'pi pi-user',
-            iconBgClass: 'bg-sky-100 text-sky-600 dark:bg-sky-900/40 dark:text-sky-300',
-            status: paso >= 2 ? 'completed' : 'current',
-            canView: true,
-            onView: () => { drawerVisible.value = true; }
-        },
-        {
-            id: 2,
-            title: 'Confirmación de Reserva',
-            line1: paso >= 2 ? `Anticipo 20% · Bs ${anticipo}` : 'Anticipo 20% pendiente',
-            line2: cotizacion.value?.reserva?.fecha_reserva ? `Reserva: ${formatDateShort(cotizacion.value.reserva.fecha_reserva)} · Saldo: Bs ${saldo}` : `Saldo: Bs ${saldo}`,
-            icon: 'pi pi-file-edit',
-            iconBgClass: 'bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300',
-            status: paso >= 2 ? 'completed' : 'pending',
-            canView: paso >= 2,
-            onView: () => { abrirFichaReserva(); }
-        },
-        {
-            id: 3,
-            title: 'Reunión Operativa',
-            line1: reunionEstado,
-            line2: reunionFechaHora,
-            icon: 'pi pi-calendar',
-            iconBgClass: 'bg-orange-100 text-orange-600 dark:bg-orange-900/40 dark:text-orange-300',
-            status: paso === 2 ? 'current' : (paso > 2 ? 'completed' : 'pending'),
-            canView: true,
-            onView: () => { showModalActaReunion.value = true; }
-        },
-        {
-            id: 4,
-            title: 'Pago Total + Garantía',
-            line1: `Saldo 80%: Bs ${saldo}`,
-            line2: 'Garantía 20% Fdo. Rotativo (Art. 42)',
-            icon: 'pi pi-credit-card',
-            iconBgClass: 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400',
-            status: paso === 4 ? 'current' : (paso > 4 ? 'completed' : 'pending'),
-            canView: false,
-            onView: () => {}
-        },
-        {
-            id: 5,
-            title: 'Informe de Inicio',
-            line1: 'Ejecutivo → Jefe UCFCHM',
-            line2: 'Máx. 5 días hábiles (Art. 43)',
-            icon: 'pi pi-file',
-            iconBgClass: 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400',
-            status: paso === 5 ? 'current' : (paso > 5 ? 'completed' : 'pending'),
-            canView: false,
-            onView: () => {}
-        },
-        {
-            id: 6,
-            title: 'Revisión Legal + Contrato',
-            line1: 'Asuntos Jurídicos → MAE',
-            line2: 'Elaboración y firma contrato (Art. 44)',
-            icon: 'pi pi-briefcase',
-            iconBgClass: 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400',
-            status: paso === 6 ? 'current' : (paso > 6 ? 'completed' : 'pending'),
-            canView: false,
-            onView: () => {}
-        },
-        {
-            id: 7,
-            title: 'Inicio Premontaje',
-            line1: 'Ramiro Atahuichi Ramos',
-            line2: 'Enc. Montaje y Desmontaje',
-            icon: 'pi pi-wrench',
-            iconBgClass: 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400',
-            status: paso === 7 ? 'current' : (paso > 7 ? 'completed' : 'pending'),
-            canView: false,
-            onView: () => {}
-        },
-        {
-            id: 8,
-            title: 'Acta de Entrega',
-            line1: 'Acta firmada + anexo',
-            line2: 'Estado de ambientes (Art. 48.I)',
-            icon: 'pi pi-building',
-            iconBgClass: 'bg-surface-100 text-surface-500 dark:bg-surface-800 dark:text-surface-400',
-            status: paso === 8 ? 'current' : (paso > 8 ? 'completed' : 'pending'),
-            canView: false,
-            onView: () => {}
-        }
-    ];
+    return estadosStore.lista.map((estado) => {
+        const status = ordenActual > estado.orden ? 'completed' : (ordenActual === estado.orden ? 'current' : 'pending');
+        const ultimoTramo = historial.filter((h) => h.estado_id === estado.id).at(-1);
+        const consulta = consultaPorEstado[estado.codigo];
+        return {
+            id: estado.id,
+            title: `${estado.orden}. ${estado.nombre}`,
+            line1: estado.descripcion,
+            line2: ultimoTramo ? describirTramo(ultimoTramo) : null,
+            icon: presentacionEstado(estado.codigo).icon,
+            status,
+            canView: Boolean(consulta) && status !== 'pending',
+            onView: consulta || (() => {})
+        };
+    });
 });
 
 // ============================================================================
@@ -2784,12 +2483,12 @@ const getTarifaEventoLabel = (espacioId) => {
 const abrirModalEdicion = async () => {
     if (!cotizacion.value) return;
 
-    // Verificar que esté en estado "En gestión" (paso 1)
-    if (cotizacion.value.paso !== 1) {
+    // Solo se edita mientras el expediente está en el estado Cotización
+    if (!enEstado(cotizacion.value, ESTADO.COTIZACION)) {
         toast.add({
             severity: 'warn',
             summary: 'No editable',
-            detail: 'Solo se puede editar cotizaciones en estado "En gestión".',
+            detail: 'Solo se pueden editar cotizaciones en estado "Cotización".',
             life: 4000
         });
         return;

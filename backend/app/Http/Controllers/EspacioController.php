@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Cotizacion;
 use App\Models\Espacio;
+use App\Models\Estado;
 use App\Models\Tarifa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -146,20 +148,11 @@ class EspacioController extends Controller
             ->join('tarifas as t', 'ct.tarifa_id', '=', 't.id')
             ->join('espacios as e', 't.espacio_id', '=', 'e.id')
             ->join('cotizaciones as c', 'ct.cotizacion_id', '=', 'c.id')
-            ->leftJoin('reservas as r', 'r.cotizacion_id', '=', 'c.id')
-            ->leftJoin('cotizacion_pago as cp', 'cp.cotizacion_id', '=', 'c.id')
-            ->leftJoin('pagos as p', 'cp.pago_id', '=', 'p.id')
             ->leftJoin('eventos as ev', 'c.evento_id', '=', 'ev.id')
             ->whereNull('c.deleted_at')
             ->where('c.vencido', false)
-            ->where(function ($q) {
-                // Condición de ocupación oficial: Reserva confirmada O Pago verificado del 20% o superior
-                $q->where('r.estado', 'confirmada')
-                  ->orWhere(function ($sub) {
-                      $sub->where('p.estado', 'verificado')
-                          ->whereRaw('c.monto_total_pagado >= (c.monto_total * 0.20)');
-                  });
-            })
+            // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
+            ->where(Cotizacion::condicionOcupacion('c'))
             ->where(function ($q) use ($ventanaIni, $ventanaFin) {
                 // Solapamiento en PostgreSQL con fecha_ini - 1 día y fecha_fin + 1 día
                 $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
@@ -224,7 +217,7 @@ class EspacioController extends Controller
             $fechaHasta = $startOfMonth->copy()->endOfMonth()->addDays(7)->toDateString();
         }
 
-        $query = \App\Models\Cotizacion::with([
+        $query = Cotizacion::with([
             'tarifas.espacio.bloque',
             'evento',
             'clientes',
@@ -233,13 +226,8 @@ class EspacioController extends Controller
         ])
         ->whereNull('deleted_at')
         ->where('vencido', false)
-        ->where(function ($q) {
-            $q->whereHas('reserva', fn($r) => $r->where('estado', 'confirmada'))
-              ->orWhere(function ($sub) {
-                  $sub->whereHas('pagos', fn($p) => $p->where('estado', 'verificado'))
-                      ->whereRaw('monto_total_pagado >= (monto_total * 0.20)');
-              });
-        })
+        // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
+        ->where(Cotizacion::condicionOcupacion('cotizaciones'))
         ->where(function ($q) use ($fechaDesde, $fechaHasta) {
             // Ocupación considerando montaje (-1d) y desmontaje (+1d)
             $q->whereRaw("(fecha_ini - INTERVAL '1 day')::date <= ?", [$fechaHasta])
@@ -303,7 +291,7 @@ class EspacioController extends Controller
                     'fecha_montaje' => $fechaMontaje,
                     'fecha_desmontaje' => $fechaDesmontaje,
                     'color' => $color,
-                    'estado' => $c->reserva?->estado ?? ($c->paso >= 2 ? 'confirmada' : 'en gestión'),
+                    'estado' => $c->reserva?->estado ?? ($c->alcanzo(Estado::VERIFICACION_UAF) ? 'confirmada' : 'en gestión'),
                 ];
             }
         }

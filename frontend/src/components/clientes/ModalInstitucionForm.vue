@@ -42,8 +42,10 @@
                     Naturaleza Jurídica
                 </label>
                 <Select
-                    v-model="form.naturaleza_juridica"
+                    v-model="form.naturaleza_juridica_id"
                     :options="naturalezasJuridicas"
+                    optionLabel="nombre"
+                    optionValue="id"
                     placeholder="Seleccione la naturaleza jurídica..."
                     showClear
                     fluid
@@ -202,7 +204,7 @@ const form = reactive({
     telefono_codigo: defaultCode,
     telefono_fijo: '',
     direccion: '',
-    naturaleza_juridica: '',
+    naturaleza_juridica_id: null,
     tipo_cliente_id: 1,
     cliente_id: null
 });
@@ -220,7 +222,7 @@ watch(
                 form.telefono_codigo = props.institucion.telefono_codigo || defaultCode;
                 form.telefono_fijo = props.institucion.telefono_fijo || '';
                 form.direccion = props.institucion.direccion || '';
-                form.naturaleza_juridica = props.institucion.naturaleza_juridica || '';
+                form.naturaleza_juridica_id = props.institucion.naturaleza_juridica_id ?? null;
             } else {
                 form.id = null;
                 form.nombre = '';
@@ -230,7 +232,7 @@ watch(
                 form.telefono_codigo = defaultCode;
                 form.telefono_fijo = '';
                 form.direccion = '';
-                form.naturaleza_juridica = '';
+                form.naturaleza_juridica_id = null;
             }
         }
     }
@@ -252,7 +254,7 @@ const guardar = async () => {
             telefono_codigo: form.telefono_codigo || defaultCode,
             telefono_fijo: form.telefono_fijo ? form.telefono_fijo.trim() : null,
             direccion: form.direccion ? form.direccion.trim() : null,
-            naturaleza_juridica: form.naturaleza_juridica || null,
+            naturaleza_juridica_id: form.naturaleza_juridica_id,
             tipo_cliente_id: 1,
             cliente_id: null
         };
