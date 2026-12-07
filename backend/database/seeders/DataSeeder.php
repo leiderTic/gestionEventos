@@ -138,8 +138,8 @@ class DataSeeder extends Seeder
             );
 
             // Crear las tarifas basándose en los Eventos y precios definidos (omitiendo nulls)
-            foreach ($eventosData as $index => $nombreEvento) {
-                $eventoId = $eventos[$nombreEvento];
+            foreach ($eventosData as $index => $evento) {
+                $eventoId = $eventos[$evento['descripcion']];
                 
                 // Baja
                 $precioBaja = $data['precios'][$index * 2] ?? null;

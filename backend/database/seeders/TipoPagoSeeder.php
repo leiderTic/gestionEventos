@@ -14,7 +14,10 @@ class TipoPagoSeeder extends Seeder
 {
     public function run(): void
     {
-        $bancoId = Banco::where('nombre', 'like', 'Banco Unión%')->value('id');
+        // En una base nueva este seeder corre desde su migración, antes que MasterDataSeeder: el banco se crea aquí con
+        // el mismo nombre que usa aquel (updateOrCreate por nombre), así no queda duplicado
+        $bancoId = Banco::where('nombre', 'like', 'Banco Unión%')->value('id')
+            ?? Banco::create(['nombre' => 'Banco Unión S.A.'])->id;
 
         $cuentas = [
             ['numero' => '10000041434220', 'nombre' => 'Cuenta Corriente Fiscal', 'titular' => 'MEFP-UCPP-RECURSOS PROPIOS', 'activo' => true],
