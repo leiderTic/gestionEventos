@@ -73,6 +73,31 @@ class NotificacionController extends Controller
             }
         }
 
+        // 2. Tareas de Asesoría Jurídica: expedientes en Revisión legal sin Contrato Administrativo de Arrendamiento
+        if ($esLegal) {
+            $enRevision = Cotizacion::with(["clientes"])
+                ->enEstado(Estado::REVISION_LEGAL)
+                ->whereDoesntHave("documentos", fn($q) => $q->where("codigo_tipo", RevisionLegalController::CONTRATO)->whereColumn("cotizacion_documentos.estado_id", "cotizaciones.estado_id"))
+                ->orderBy("updated_at", "desc")
+                ->get();
+
+            foreach ($enRevision as $cot) {
+                $notificaciones[] = [
+                    "id" => "legal-" . $cot->id,
+                    "tipo" => "legal_contrato",
+                    "categoria" => "Asesoría Jurídica",
+                    "titulo" => "Revisar informe y subir contrato",
+                    "subtitulo" => $cot->codigo . " · " . ($cot->clientes->first()->nombre ?? "Cliente"),
+                    "monto" => (float) $cot->monto_total,
+                    "fecha" => $cot->updated_at ? $cot->updated_at->format("d/m/Y") : "",
+                    "cotizacion_id" => $cot->id,
+                    "icono" => "pi pi-shield",
+                    "color" => "text-blue-500",
+                    "urgencia" => "alta"
+                ];
+            }
+        }
+
         // 3. Tareas Comerciales: Cotizaciones pendientes en Paso 1 (si no es admin ni uaf para no saturar)
         if ($esComercial && !$esAdmin && !$esUaf && !$esLegal) {
             $misCotizacionesPaso1 = Cotizacion::with(["clientes"])

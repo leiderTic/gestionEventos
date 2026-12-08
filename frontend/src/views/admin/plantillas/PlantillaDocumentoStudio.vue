@@ -38,7 +38,7 @@
                                         <div class="flex items-center gap-2 min-w-0">
                                             <i :class="[
                                                 'text-xs shrink-0',
-                                                slotProps.option.contenido_estatico?.tipo_estructura === 'servicios' ? 'pi pi-box text-indigo-600' : 'pi pi-file-edit text-primary'
+                                                slotProps.option.formato_salida === 'docx' ? 'pi pi-file-word text-blue-700' : slotProps.option.contenido_estatico?.tipo_estructura === 'servicios' ? 'pi pi-box text-indigo-600' : 'pi pi-file-edit text-primary'
                                             ]"></i>
                                             <span class="font-bold truncate">{{ slotProps.option.titulo }}</span>
                                         </div>
@@ -233,8 +233,13 @@
                             </div>
                         </div>
 
+                        <!-- Plantilla en Word: el documento se descarga en .docx (formato_salida) -->
+                        <p v-if="esWord" class="text-xs text-muted-color m-0 pt-2 border-t border-surface-200 dark:border-surface-700">
+                            <i class="pi pi-file-word text-primary mr-1"></i> Se entrega en Word: logotipo, márgenes y pie se convierten en el encabezado y el pie del documento. Word no lleva marca de agua ni logos adicionales.
+                        </p>
+
                         <!-- MARCA DE AGUA (FONDO DE AGUA) EDITABLE -->
-                        <div class="pt-3 border-t border-surface-200 dark:border-surface-700 space-y-3">
+                        <div v-if="!esWord" class="pt-3 border-t border-surface-200 dark:border-surface-700 space-y-3">
                             <div class="flex items-center justify-between">
                                 <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase">
                                     <i class="pi pi-image text-primary mr-1"></i> Fondo de Agua (Marca de Agua)
@@ -344,7 +349,7 @@
                         </div>
 
                         <!-- LOGOS ADICIONALES DEL ENCABEZADO (p. ej. el Acta: Ministerio + UCPP + Campo Ferial), en orden de izquierda a derecha -->
-                        <div class="pt-3 border-t border-surface-200 dark:border-surface-700 space-y-2.5">
+                        <div v-if="!esWord" class="pt-3 border-t border-surface-200 dark:border-surface-700 space-y-2.5">
                             <div class="flex items-center justify-between">
                                 <label class="block font-bold text-surface-700 dark:text-surface-300 uppercase">
                                     <i class="pi pi-images text-primary mr-1"></i> Logos a la derecha del principal
@@ -801,6 +806,11 @@
                     <EditorActaReunion v-model="form.estatico" :seccion="tabActiva.replace('acta_', '')" />
                 </div>
 
+                <!-- BLOQUES INFORME DE INICIO: contenido fijo de todo informe -->
+                <div v-if="esInformeInicio && tabActiva.startsWith('inf_')" class="p-4 rounded-2xl bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 shadow-xs">
+                    <EditorInformeInicio v-model="form.estatico" :seccion="tabActiva.replace('inf_', '')" />
+                </div>
+
                 <!-- BLOQUES EMISION DE FACTURA -->
                 <div v-show="tabActiva === 'factura_cabecera'" class="p-4 rounded-2xl bg-surface-0 dark:bg-surface-900 border border-surface-200 dark:border-surface-800 shadow-xs space-y-3 text-xs">
                     <div class="pb-2 border-b border-surface-200 dark:border-surface-700 font-bold text-surface-700 dark:text-surface-300 uppercase tracking-wider flex items-center gap-2">
@@ -946,6 +956,7 @@ import EditorTextosRespuesta from '@/components/plantillas/EditorTextosRespuesta
 import EditorImagenPlantilla from '@/components/plantillas/EditorImagenPlantilla.vue';
 import EditorMargenesHoja from '@/components/plantillas/EditorMargenesHoja.vue';
 import EditorActaReunion from '@/components/plantillas/EditorActaReunion.vue';
+import EditorInformeInicio from '@/components/plantillas/EditorInformeInicio.vue';
 import { plazoDiasHabiles } from '@/utils/textoPlantilla';
 import { sanitizarPayload } from '@/utils/formSanitizer';
 
@@ -1085,6 +1096,7 @@ const form = reactive({
     codigo: '',
     titulo: '',
     prefijo_cite: '',
+    formato_salida: 'pdf',
     activo: true,
     parametros: {},
     estatico: {}
@@ -1143,6 +1155,9 @@ const esGenerico = computed(() => !esArrendamiento.value && !esServiciosAdiciona
 const esFormularioVerificacion = computed(() => tipoEstructuraActiva.value === 'formulario_verificacion');
 const esEmisionFactura = computed(() => tipoEstructuraActiva.value === 'emision_factura');
 const esActaReunion = computed(() => tipoEstructuraActiva.value === 'acta_reunion_operativa');
+const esInformeInicio = computed(() => tipoEstructuraActiva.value === 'informe_inicio');
+// Se entrega en Word (plantillas_documentos.formato_salida, no se edita en el diseñador)
+const esWord = computed(() => form.formato_salida === 'docx');
 const simularRangoFactura = ref('un_dia');
 const esInforme = computed(() => tipoEstructuraActiva.value === 'informe_tecnico');
 const esNotaInterna = computed(() => tipoEstructuraActiva.value === 'nota_interna');
@@ -1150,6 +1165,16 @@ const esMemorandum = computed(() => tipoEstructuraActiva.value === 'memorandum')
 const esEstructuraTabular = computed(() => esInforme.value || esNotaInterna.value || esMemorandum.value);
 
 const tabsEditor = computed(() => {
+    if (esInformeInicio.value) {
+        return [
+            { id: 'membrete', label: '1. Membrete y Hoja', icon: 'pi pi-id-card' },
+            { id: 'inf_cabecera', label: '2. Cabecera', icon: 'pi pi-users' },
+            { id: 'inf_antecedentes', label: '3. Antecedentes', icon: 'pi pi-book' },
+            { id: 'inf_desarrollo', label: '4. Desarrollo', icon: 'pi pi-align-left' },
+            { id: 'inf_cuadro', label: '5. Cuadro del evento', icon: 'pi pi-table' },
+            { id: 'inf_cierre', label: '6. Conclusiones y cierre', icon: 'pi pi-check-square' },
+        ];
+    }
     if (esActaReunion.value) {
         return [
             { id: 'membrete', label: '1. Membrete y Hoja', icon: 'pi pi-id-card' },
@@ -1288,6 +1313,52 @@ const datosCanvasSimulados = computed(() => ({
         // Detalle de factura de ejemplo para simular la tabla (en la nota real viene del expediente)
         facturas_detalle: [{ nombre: 'WATCH TOWER BIBLE AND TRACT SOCIETY OF PENNSYLVANIA', nit: '1015147021', monto: '7.500,00', concepto: 'PAGO POR 100% DEL ARRENDAMIENTO DE ESPACIO' }],
     } : {}),
+    formato_salida: form.formato_salida,
+    // Informe de Inicio: datos de ejemplo para ver el formato (en el informe real vienen del expediente y su formulario)
+    ...(esInformeInicio.value ? {
+        prefijo_cite: form.prefijo_cite,
+        destinatarios: [firmantes.value.jefe_unidad, firmantes.value.encargado_comercializacion].filter(Boolean),
+        remitente_nombre: firmantes.value.remitente?.nombre || '',
+        remitente_cargo: firmantes.value.remitente?.cargo || '',
+        evento_nombre: 'Asamblea de Circuito de los Testigos de Jehová Aymara (AP-1)',
+        fechas_evento_texto: '27 de diciembre de 2026',
+        espacios_texto: 'Teatro Auditorio “Illimani”',
+        fecha_solicitud_texto: '15 de septiembre de 2026',
+        solicitante: 'el Sr. Manuel Salas',
+        cite_respuesta: 'MEFP/UCPP/UCFCM/NE N° 0498/2026',
+        codigo_cotizacion: 'COT-HB-219/2026',
+        fecha_respuesta_texto: '16 de septiembre de 2026',
+        monto_total: '7.500,00',
+        monto_total_literal: 'siete mil quinientos 00/100 bolivianos',
+        monto_pagado: '7.500,00',
+        monto_pagado_literal: 'siete mil quinientos 00/100 bolivianos',
+        porcentaje_pagado: '100',
+        fecha_deposito_texto: '21 de septiembre de 2026',
+        fecha_acta_texto: '21 de septiembre de 2026',
+        hora_evento_inicio: '09:20',
+        hora_evento_fin: '16:30',
+        monto_garantia: '1.500,00',
+        monto_garantia_literal: 'un mil quinientos 00/100 bolivianos',
+        porcentaje_garantia: '20',
+        cuenta_garantia_numero: '10000041433686',
+        cuenta_garantia_titular: 'MEFP-UCPP-FONDO ROTATIVO',
+        cuenta_arrendamiento_numero: '10000041434220',
+        cuenta_arrendamiento_titular: 'MEFP-UCPP-RECURSOS PROPIOS',
+        entrega_texto: '26/12/2026 Hrs. 09:00',
+        montaje_texto: '26/12/2026 de Hrs. 09:30 a Hrs. 16:30',
+        desmontaje_texto: '27/12/2026 de Hrs. 17:00 a Hrs. 20:00',
+        devolucion_texto: '27/12/2026 Hrs. 20:00',
+        arrendatario_nombre: 'MANUEL SABINO SALAS TABILO',
+        arrendatario_ci: '2296280',
+        contacto_nombre: 'MANUEL SABINO SALAS TABILO',
+        contacto_celular: '72518039',
+        depositos: [
+            { cuenta: '10000041434220 – MEFP-UCPP-RECURSOS PROPIOS', concepto: 'PAGO POR 100% DE ARRENDAMIENTO DE ESPACIO', fecha: '21/09/2026', comprobante: '79612588', monto: '7.500,00' },
+            { cuenta: '10000041433686 – MEFP-UCPP-FONDO ROTATIVO', concepto: 'PAGO POR GARANTÍA', fecha: '21/09/2026', comprobante: '779612857', monto: '1.500,00' }
+        ],
+        hoja_ruta: '2026-43866-R',
+        moscas: moscasDe(firmantes.value.jefe_unidad, firmantes.value.encargado_comercializacion, firmantes.value.remitente),
+    } : {}),
     // Acta: solo la estructura de la plantilla, en blanco (los datos de cada acta vienen de la cotización y su formulario)
     ...(esActaReunion.value ? {
         lugar: form.estatico?.lugar_default,
@@ -1399,6 +1470,7 @@ function seleccionarPlantilla(p) {
     form.codigo = p.codigo;
     form.titulo = p.titulo;
     form.prefijo_cite = p.prefijo_cite;
+    form.formato_salida = p.formato_salida;
     form.activo = p.activo;
     form.parametros = JSON.parse(JSON.stringify(p.parametros_default || {}));
     form.estatico = JSON.parse(JSON.stringify(p.contenido_estatico || {}));

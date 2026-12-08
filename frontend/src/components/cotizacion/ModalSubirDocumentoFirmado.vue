@@ -108,6 +108,7 @@ const TITULOS_DOCUMENTO = {
     'verificacion-habilitacion': 'Formulario de Verificación de Habilitación',
     'emision-factura': 'Nota Interna de Emisión de Factura',
     'acta-reunion-operativa': 'Acta de Reunión Operativa',
+    'informe-inicio': 'Informe de Inicio',
 };
 const tituloDocumento = computed(() => TITULOS_DOCUMENTO[props.tipoDocumento] || 'Documento');
 

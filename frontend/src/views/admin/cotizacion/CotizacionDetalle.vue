@@ -287,6 +287,25 @@
                         @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
                     />
 
+                    <!-- INFORME DE INICIO (se entrega en Word) -->
+                    <SeccionInformeInicio
+                        :cotizacion="cotizacion"
+                        :docInforme="docInformeInicio"
+                        :canEditar="puedeEditarInforme"
+                        @abrir-informe="showModalInforme = true"
+                        @abrir-subir-firmado="abrirModalSubirFirmado"
+                        @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
+                        @updated="fetchCotizacion"
+                    />
+
+                    <!-- REVISIÓN LEGAL: CONTRATO ADMINISTRATIVO DE ARRENDAMIENTO -->
+                    <SeccionRevisionLegal
+                        :cotizacion="cotizacion"
+                        @abrir-contrato="showModalContrato = true"
+                        @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
+                        @updated="fetchCotizacion"
+                    />
+
                     <!-- DESGLOSE CONTABLE + DOCUMENTACIÓN LEGAL DEL CLIENTE (2 COLUMNAS BALANCEADAS) -->
                     <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                         <div class="lg:col-span-5 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 p-4">
@@ -1444,6 +1463,20 @@
         @saved="fetchCotizacion"
     />
 
+    <ModalInformeInicio
+        v-model:visible="showModalInforme"
+        :cotizacion="cotizacion"
+        @saved="fetchCotizacion"
+    />
+
+    <ModalContratoArrendamiento
+        v-if="cotizacion"
+        v-model:visible="showModalContrato"
+        :cotizacion="cotizacion"
+        :contrato="cotizacion.documentos?.find((d) => d.codigo_tipo === 'CONTRATO_ARRENDAMIENTO') || null"
+        @guardado="fetchCotizacion"
+    />
+
     <!-- MODALES MODULARES DE DOCUMENTOS E IMPRESIÓN EN PÁGINA -->
     <ModalDocumentosBase
         v-model:visible="showModalDocumentosBase"
@@ -1522,6 +1555,10 @@ import ModalDocumentosBase from '@/components/cotizacion/ModalDocumentosBase.vue
 import ModalRespuestaArrendamiento from '@/components/cotizacion/ModalRespuestaArrendamiento.vue';
 import ModalEmisionFactura from '@/components/cotizacion/ModalEmisionFactura.vue';
 import ModalActaReunionOperativa from '@/components/cotizacion/ModalActaReunionOperativa.vue';
+import SeccionInformeInicio from '@/components/cotizacion/SeccionInformeInicio.vue';
+import ModalInformeInicio from '@/components/cotizacion/ModalInformeInicio.vue';
+import SeccionRevisionLegal from '@/components/cotizacion/SeccionRevisionLegal.vue';
+import ModalContratoArrendamiento from '@/components/cotizacion/ModalContratoArrendamiento.vue';
 import ModalVerificacionHabilitacion from '@/components/cotizacion/ModalVerificacionHabilitacion.vue';
 import ModalSubirDocumentoFirmado from '@/components/cotizacion/ModalSubirDocumentoFirmado.vue';
 import ModalVisorPdf from '@/components/cotizacion/ModalVisorPdf.vue';
@@ -1680,6 +1717,17 @@ const puedeEditarActa = computed(() => {
     if (authStore.isJefe) return false;
     if (!enEstado(cotizacion.value, ESTADO.REUNION_OPERATIVA) || !authStore.can('cotizaciones.editar')) return false;
     const propietarioId = docActaReunion.value?.usuario_id ?? cotizacion.value?.user_id;
+    return Number(propietarioId) === Number(authStore.user?.id);
+});
+
+// Informe de Inicio: lo registra en su estado quien lo creó (o el propietario del expediente si aún no existe)
+const docInformeInicio = computed(() => cotizacion.value?.documentos?.find((d) => d.codigo_tipo === 'INFORME_INICIO') || null);
+const showModalInforme = ref(false);
+const showModalContrato = ref(false);
+const puedeEditarInforme = computed(() => {
+    if (authStore.isJefe) return false;
+    if (!enEstado(cotizacion.value, ESTADO.INFORME_INICIO) || !authStore.can('cotizaciones.editar')) return false;
+    const propietarioId = docInformeInicio.value?.usuario_id ?? cotizacion.value?.user_id;
     return Number(propietarioId) === Number(authStore.user?.id);
 });
 

@@ -45,8 +45,22 @@
                     </button>
                 </div>
 
+                <!-- Plantilla en Word: el canvas es la vista previa y se descarga el .docx -->
+                <button
+                    v-if="esWord"
+                    type="button"
+                    @click="descargarWord"
+                    :disabled="descargandoWord"
+                    class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all bg-blue-700 hover:bg-blue-800 text-white shadow-xs flex items-center gap-1.5 cursor-pointer border-none disabled:opacity-50"
+                    title="Descargar el documento en Word (.docx)"
+                >
+                    <i :class="descargandoWord ? 'pi pi-spin pi-spinner' : 'pi pi-file-word'" class="text-xs"></i>
+                    <span>{{ descargandoWord ? 'Generando Word...' : 'Descargar Word' }}</span>
+                </button>
+
                 <!-- Botón de Descargar en PDF (DomPDF fiel) -->
                 <button
+                    v-if="!esWord"
                     type="button"
                     @click="descargarPdf"
                     :disabled="descargandoPdf"
@@ -59,6 +73,7 @@
 
                 <!-- Botón de Imprimir PDF Oficial (DomPDF fiel) -->
                 <button
+                    v-if="!esWord"
                     type="button"
                     @click="imprimirDocumento"
                     :disabled="imprimiendoPdf || descargandoPdf"
@@ -239,6 +254,9 @@ const esEstructuraTabular = computed(() => esInforme.value || esMemorandum.value
 const esFormularioVerificacion = computed(() => tipoEstructura.value === 'formulario_verificacion');
 const esEmisionFactura = computed(() => tipoEstructura.value === 'emision_factura');
 const esActaReunion = computed(() => tipoEstructura.value === 'acta_reunion_operativa');
+const esInformeInicio = computed(() => tipoEstructura.value === 'informe_inicio');
+// La plantilla se entrega en Word (plantillas_documentos.formato_salida): se descarga .docx en vez de PDF
+const esWord = computed(() => props.datos?.formato_salida === 'docx');
 // Notas de respuesta a cotización (contenido_estatico.tipo_estructura de su plantilla)
 // HOJA BASE (carta): márgenes de las notas, en cm, y alto útil calibrado para la paginación (px del navegador).
 // Una plantilla puede definir sus propios márgenes (contenido_estatico.margenes, p. ej. el Acta): solo entonces
@@ -408,6 +426,48 @@ const listaBloques = computed(() => {
         return b;
     }
 
+    // CASO 0D: INFORME DE INICIO. Textos y filas del cuadro vienen de la plantilla; las tablas paginan por fila
+    if (esInformeInicio.value) {
+        const d = props.datos;
+        const parrafo = (id, texto, suelto = false) => texto && b.push({ id, tipo: 'inf_parrafo', data: { texto, suelto } });
+        const titulo = (id, texto, centrado = false) => texto && b.push({ id, tipo: 'inf_titulo', data: { texto, centrado } });
+        // Desarrollo: depósitos validados del expediente; conclusiones: los mismos, corregibles en el formulario
+        const tablaDepositos = (grupo, depositos) => {
+            titulo(`${grupo}_titulo`, grupo === 'dep_desarrollo' ? d.titulo_tabla_depositos : '', true);
+            b.push({ id: `${grupo}_cabecera`, tipo: 'inf_depositos_cabecera', data: { grupo } });
+            (Array.isArray(depositos) ? depositos : []).forEach((deposito, idx) => {
+                b.push({ id: `${grupo}_fila_${idx}`, tipo: 'inf_deposito_fila', data: { grupo, deposito, numero: idx + 1 } });
+            });
+        };
+
+        b.push({ id: 'inf_encabezado', tipo: 'inf_encabezado' });
+        b.push({ id: 'inf_cabecera', tipo: 'inf_cabecera' });
+        parrafo('inf_saludo', d.saludo);
+        parrafo('inf_intro', d.parrafo_intro);
+        titulo('inf_tit_antecedentes', d.titulo_antecedentes);
+        (Array.isArray(d.antecedentes) ? d.antecedentes : []).forEach((texto, idx) => parrafo(`inf_antecedente_${idx}`, texto));
+        titulo('inf_tit_desarrollo', d.titulo_desarrollo);
+        parrafo('inf_des_solicitud', d.desarrollo_solicitud);
+        parrafo('inf_des_respuesta', d.desarrollo_respuesta);
+        parrafo('inf_des_deposito', d.desarrollo_deposito);
+        tablaDepositos('dep_desarrollo', d.depositos);
+        parrafo('inf_des_reunion', d.desarrollo_reunion);
+        (Array.isArray(d.filas_resumen) ? d.filas_resumen : []).forEach((fila, idx) => {
+            b.push({ id: `inf_resumen_${fila.codigo || idx}`, tipo: 'inf_resumen_fila', data: { grupo: 'resumen', fila, primera: idx === 0 } });
+        });
+        titulo('inf_tit_conclusiones', d.titulo_conclusiones);
+        parrafo('inf_conclusion', d.conclusion);
+        parrafo('inf_conclusion_depositos', d.conclusion_depositos);
+        tablaDepositos('dep_conclusion', d.depositos);
+        titulo('inf_tit_recomendaciones', d.titulo_recomendaciones);
+        parrafo('inf_recomendacion', d.recomendacion);
+        parrafo('inf_recomendacion_contrato', d.recomendacion_contrato);
+        (Array.isArray(d.contacto) ? d.contacto : []).forEach((texto, idx) => parrafo(`inf_contacto_${idx}`, texto, true));
+        parrafo('inf_cierre', d.formula_cierre);
+        b.push({ id: 'inf_pie', tipo: 'inf_pie' });
+        return b;
+    }
+
     // 1. CITE Y FECHA
     b.push({ id: 'cite', tipo: 'cite' });
 
@@ -539,7 +599,7 @@ function repaginar() {
     const ALTURA_MAXIMA_PAGINA_PX = alturaMaximaPagina.value;
 
     // Títulos que no deben quedar solos al pie: pasan a la hoja siguiente junto con su primer ítem
-    const TITULOS_CON_SIGUIENTE = ['req_filtro_titulo', 'titulo_seccion_bloque'];
+    const TITULOS_CON_SIGUIENTE = ['req_filtro_titulo', 'titulo_seccion_bloque', 'inf_titulo', 'inf_depositos_cabecera'];
 
     const nuevasPaginas = [];
     let paginaActual = [];
@@ -683,8 +743,64 @@ async function descargarPdf() {
     }
 }
 
+// Contenido para Word: los bloques en orden y sin paginar (Word pagina solo). Las filas de una tabla son bloques
+// separados para paginar la vista previa; aquí se vuelven a unir en una sola tabla por grupo (data-grupo).
+function capturarHtmlWord() {
+    if (!medidorRef.value) return '';
+    const contenedor = document.createElement('div');
+    let tablaAbierta = null;
+    medidorRef.value.querySelectorAll('.bloque-medible').forEach((el) => {
+        const tabla = el.querySelector('table[data-grupo]');
+        if (!tabla) {
+            tablaAbierta = null;
+            contenedor.insertAdjacentHTML('beforeend', el.innerHTML);
+            return;
+        }
+        if (tablaAbierta?.dataset.grupo === tabla.dataset.grupo) {
+            tabla.querySelectorAll(':scope > tbody > tr').forEach((tr) => tablaAbierta.tBodies[0].appendChild(tr.cloneNode(true)));
+            return;
+        }
+        tablaAbierta = tabla.cloneNode(true);
+        contenedor.appendChild(tablaAbierta);
+    });
+    return contenedor.innerHTML;
+}
+
+// Hoja de la plantilla para el Word: márgenes, logo e imágenes del pie (el backend arma encabezado y pie)
+const hojaWord = () => ({
+    margenes: margenes.value,
+    logo_url: props.datos?.logo_url || null,
+    pie_logo_izquierdo_url: props.datos?.pie_logo_izquierdo_url || null,
+    pie_logo_derecho_url: props.datos?.pie_logo_derecho_url || null,
+    mostrar_pie_pagina: props.datos?.mostrar_pie_pagina !== false
+});
+
+const descargandoWord = ref(false);
+
+async function descargarWord() {
+    try {
+        descargandoWord.value = true;
+        const titulo = props.datos?.titulo || 'Documento_Oficial';
+        const res = await plantillaDocumentoServices.htmlADocx({ html: capturarHtmlWord(), titulo, hoja: hojaWord() });
+        const blob = new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${titulo.replace(/[^a-zA-Z0-9_-]/g, '_')}.docx`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+        console.error('Error al generar el Word:', e);
+    } finally {
+        descargandoWord.value = false;
+    }
+}
+
 defineExpose({
     capturarHtml,
+    capturarHtmlWord,
     descargarPdf,
     imprimirDocumento,
     repaginar

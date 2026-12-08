@@ -6,6 +6,17 @@
             <div class="font-bold">{{ datos.prefijo_cite }} <span :class="claseVariable">{{ datos.cite }}</span>/{{ datos.anio || anioActual }}</div>
         </div>
 
+        <!-- INFORME DE INICIO (se entrega en Word: sus bloques solo usan estilos que Word entiende) -->
+        <BloqueInformeInicio
+            v-else-if="bloque.tipo.startsWith('inf_')"
+            :bloque="bloque"
+            :primero-de-hoja="primeroDeHoja"
+            :datos="datos"
+            :datos-texto="datosTexto"
+            :fecha-formateada="fechaFormateada"
+            :clase-variable="claseVariable"
+        />
+
         
         <!-- BLOQUES NOTA INTERNA: REMISIÓN DE DEPÓSITO Y EMISIÓN DE FACTURA -->
         <div v-else-if="bloque.tipo === 'factura_encabezado_ni'" class="text-center mb-1.5 text-[10.5pt] leading-[1.15]">
@@ -654,6 +665,7 @@
 <script setup>
 import { computed } from 'vue';
 import DocumentoTextoPlantilla from './DocumentoTextoPlantilla.vue';
+import BloqueInformeInicio from './BloqueInformeInicio.vue';
 import { datosDerivadosNota } from '@/utils/textoPlantilla';
 
 const props = defineProps({

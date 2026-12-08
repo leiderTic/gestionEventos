@@ -15,7 +15,9 @@ export const ESTADO = {
     REUNION_OPERATIVA: 'REUNION_OPERATIVA',
     EN_ESPERA: 'EN_ESPERA',
     LIQUIDACION: 'LIQUIDACION',
-    INFORME_INICIO: 'INFORME_INICIO'
+    INFORME_INICIO: 'INFORME_INICIO',
+    REVISION_LEGAL: 'REVISION_LEGAL',
+    PREMONTAJE: 'PREMONTAJE'
 };
 
 /**
@@ -38,7 +40,9 @@ const PRESENTACION_ESTADOS = {
     REUNION_OPERATIVA: { severity: 'warn', icon: 'pi pi-calendar' },
     EN_ESPERA: { severity: 'warn', icon: 'pi pi-hourglass' },
     LIQUIDACION: { severity: 'info', icon: 'pi pi-wallet' },
-    INFORME_INICIO: { severity: 'warn', icon: 'pi pi-file' }
+    INFORME_INICIO: { severity: 'warn', icon: 'pi pi-file' },
+    REVISION_LEGAL: { severity: 'info', icon: 'pi pi-shield' },
+    PREMONTAJE: { severity: 'warn', icon: 'pi pi-wrench' }
 };
 
 const PRESENTACION_DEFECTO = { severity: 'secondary', icon: 'pi pi-circle' };

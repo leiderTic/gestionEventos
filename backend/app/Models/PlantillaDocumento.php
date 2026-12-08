@@ -16,6 +16,7 @@ class PlantillaDocumento extends Model
         'codigo',
         'titulo',
         'prefijo_cite',
+        'formato_salida',
         'parametros_default',
         'contenido_estatico',
         'activo',

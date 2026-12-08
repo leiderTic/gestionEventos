@@ -15,6 +15,12 @@ export default {
             responseType: 'blob'
         });
     },
+    // Plantillas con formato_salida = docx: contenido del canvas sin paginar + hoja de la plantilla
+    htmlADocx: (payload) => {
+        return Api().post('plantillas-documentos/html-a-docx', payload, {
+            responseType: 'blob'
+        });
+    },
     subirImagen: (file, tipo = 'logo') => {
         const formData = new FormData();
         formData.append('imagen', file);

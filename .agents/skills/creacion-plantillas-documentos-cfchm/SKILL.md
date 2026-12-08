@@ -23,6 +23,7 @@ Este estándar define la arquitectura, geometría física y datos de las plantil
 ├────────────────────────────────────────────────────────┤
 │ 3. Impresión: POST plantillas-documentos/html-a-pdf    │
 │    (DomPDF imprime el HTML recibido, sin Blade)        │
+│    o html-a-docx si formato_salida = docx (PhpWord)    │
 ├────────────────────────────────────────────────────────┤
 │ 4. Diseñador: PlantillaDocumentoStudio.vue             │
 │    (edita lo estático; vista previa en el cliente)     │
@@ -67,7 +68,7 @@ Este estándar define la arquitectura, geometría física y datos de las plantil
 * `codigo`: llave estable en MAYÚSCULAS (`RESPUESTA_ARRENDAMIENTO`, `EMISION_FACTURA`…). Los documentos del flujo la ubican con `DocumentoCotizacionController::TIPOS_DOCUMENTO` (slug de URL → código).
 * `titulo`, `prefijo_cite`, `activo`.
 * `contenido_estatico` (JSON):
-  * `tipo_estructura` (**obligatorio**, única fuente del tipo): `arrendamiento`, `servicios`, `nota_externa`, `nota_interna`, `informe_tecnico`, `memorandum`, `en_blanco`, `formulario_verificacion`, `emision_factura`, `acta_reunion_operativa`. Decide las pestañas del diseñador y la estructura del canvas. Prohibido deducirlo con `includes()`/`str_contains()` sobre el código.
+  * `tipo_estructura` (**obligatorio**, única fuente del tipo): `arrendamiento`, `servicios`, `nota_externa`, `nota_interna`, `informe_tecnico`, `memorandum`, `en_blanco`, `formulario_verificacion`, `emision_factura`, `acta_reunion_operativa`, `informe_inicio`. Decide las pestañas del diseñador y la estructura del canvas. Prohibido deducirlo con `includes()`/`str_contains()` sobre el código.
   * Textos estáticos, logo, marca de agua y su opacidad. **El canvas no tiene textos de respaldo**: si una clave falta, el bloque no se imprime. Una clave nueva se agrega al seeder y a una migración de datos que solo añade la clave (sin pisar lo editado).
   * **Marcas en los textos** (`utils/textoPlantilla.js` + `DocumentoTextoPlantilla.vue`): `{clave}` inserta un dato del documento, `**texto**` negrita, `[ ... ]` tramo que se omite si algún dato interno está vacío, Enter = salto de línea. Los datos citables están en `VARIABLES_NOTA_RESPUESTA` (ayuda del diseñador); `datosDerivadosNota()` aporta `prefijo_del`.
   * Nota de respuesta de Arrendamiento (`arrendamiento`, `PlantillaDocumentoSeeder::TEXTOS_NOTA_RESPUESTA`, formato oficial 4A): `referencia` (con `[ - {evento_nombre_mayusculas}]`), `saludo`, `parrafo_agradecimiento`, `parrafo_disponibilidad`, `parrafo_formalizacion`, `inciso_anticipo`, `inciso_documentacion`, `inciso_facturacion`, `parrafo_saldo`, `inciso_saldo`, `inciso_garantia`, `normativa_reglamento`, `canales_intro`, `despedida`, `formula_cierre`, `pie_adjuntos`.
@@ -133,11 +134,19 @@ Para asegurar **cero latencia**, tiempo real reactivo al escribir y paridad 1:1:
   * El controlador `PlantillaDocumentoController::htmlAPdf` → `construirPdfDesdeHtml` (pendiente: según `arquitectura-modular-cfchm` debe salir del controlador de catálogo a una clase de soporte) **no utiliza ninguna vista Blade**: embebe las fuentes Century Gothic y las imágenes en base64, aplica `@page { size: letter portrait; margin: 0; }` y llama a `Pdf::loadHTML(...)`.
   * **Seguridad:** solo se embeben imágenes de `public/image` y `storage/app/public` (verificadas con `realpath` y tipo `image/`); cualquier otra ruta queda en `src=""`. Opciones obligatorias: `isRemoteEnabled => false`, `isPhpEnabled => false`, `chroot => [public_path(), storage_path()]`, más `font_dir`/`font_cache` en `storage/fonts`. La numeración `Página X de Y` la escribe el canvas.
 
+* **Plantillas que se entregan en Word (`plantillas_documentos.formato_salida = 'docx'`, por defecto `'pdf'`; hoy `INFORME_INICIO`):**
+  * Mismo principio: el canvas es el único diseño y `App\Services\DocumentoWord::construir($html, $hoja)` (PhpWord, `phpoffice/phpword`) solo convierte. Endpoints: `POST plantillas-documentos/html-a-docx` (diseñador, desde el canvas) y `GET cotizaciones/{id}/documentos/{documentoId}/docx` (documento guardado, desde `snapshot_datos.html_canvas` y `snapshot_datos.hoja`).
+  * **Cuerpo sin paginar:** `capturarHtmlWord()` (expuesto por `DocumentoHojaCanvas.vue`) toma los `.bloque-medible` del medidor, no las hojas; Word pagina solo. Las filas de una tabla que el canvas pinta como bloques sueltos (para paginar) llevan el mismo `data-grupo` y se unen en una sola tabla.
+  * **Hoja como partes de Word:** logo del encabezado, pie (imágenes y "Página {PAGE} de {NUMPAGES}") y márgenes salen de `hoja` (`margenes`, `logo_url`, `pie_logo_izquierdo_url`, `pie_logo_derecho_url`, `mostrar_pie_pagina`); nunca del HTML. Sin marca de agua ni logos adicionales (el diseñador los oculta).
+  * **CSS que Word entiende (solo estilos en línea en los bloques, ver `BloqueInformeInicio.vue`):** bordes `1px #000000 solid` con color de 6 dígitos, ancho (`width` %) y letra en cada celda, `margin-top`/`margin-bottom` por separado. PhpWord **no** aplica fondo de celda. `normalizarHtml()` corrige lo que reescribe el navegador al serializar (rgb → hex, orden de bordes, comillas de la familia) y deja solo imágenes de la lista blanca (`PlantillaDocumentoController::rutaImagenPermitida()`, la misma de DomPDF).
+  * En el canvas, `esWord` (`datos.formato_salida === 'docx'`) muestra **Descargar Word** en lugar de Descargar PDF e Imprimir.
+  * **Verificación:** convertir el `.docx` con `soffice --headless --convert-to pdf` y compararlo como imagen con la vista previa.
+
 ---
 
 ## 5. Procedimiento para Agregar o Modificar Plantillas
 
-1. **Datos:** registrar la plantilla en `PlantillaDocumentoSeeder` (idempotente, `updateOrCreate` por `codigo`) con su `tipo_estructura`. Si cambian datos ya guardados, migración de datos que toque solo las claves necesarias (respaldo de la BD antes).
+1. **Datos:** registrar la plantilla en `PlantillaDocumentoSeeder` (idempotente, `updateOrCreate` por `codigo`) con su `tipo_estructura` y, para una plantilla nueva en una base existente, sembrar solo esa fila desde su migración con un método estático del seeder (como `sembrarInformeInicio()`). **Nunca correr `PlantillaDocumentoSeeder` completo ni `db:seed` sobre una base con datos:** sobrescribe lo editado en el diseñador. Si cambian datos ya guardados, migración de datos que toque solo las claves necesarias (respaldo de la BD antes).
 2. **Canvas:** representar cada sección como bloque medible en `DocumentoBloqueItem.vue`; el texto estático sale de `datos` (plantilla), nunca escrito en el bloque. Sin datos de ejemplo.
 3. **Diseñador:** pestañas por `tipo_estructura` en `tabsEditor`; cada campo estático editable ahí. La vista previa usa firmantes reales y el catálogo de naturalezas.
 4. **Formulario de emisión:** enviar al canvas los datos dinámicos más el contenido estático de la plantilla; al guardar, `html_canvas` obligatorio.

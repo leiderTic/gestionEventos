@@ -33,6 +33,8 @@ class AreaEstadoSeeder extends Seeder
             [4, 'EN_ESPERA', 'En espera', 'Saldo, garantía y Emisión de Factura de los nuevos depósitos'],
             [5, 'LIQUIDACION', 'Liquidación', 'Validación de los pagos restantes y carga de C31 y Factura'],
             [6, 'INFORME_INICIO', 'Informe de inicio', 'Informe de inicio del evento'],
+            [7, 'REVISION_LEGAL', 'Revisión legal', 'Revisión del informe de inicio y Contrato Administrativo de Arrendamiento'],
+            [8, 'PREMONTAJE', 'Premontaje', 'Preparación del montaje con el contrato firmado'],
         ];
 
         foreach ($estados as [$orden, $codigo, $nombre, $descripcion]) {

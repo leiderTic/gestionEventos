@@ -17,6 +17,7 @@ use App\Http\Controllers\BancoController;
 use App\Http\Controllers\TipoRespaldoController;
 use App\Http\Controllers\TipoInteraccionComercialController;
 use App\Http\Controllers\ReservaController;
+use App\Http\Controllers\RevisionLegalController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DocumentoCotizacionController;
 use App\Http\Controllers\DocumentoUafController;
@@ -64,8 +65,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('bloques', BloqueController::class);
     Route::apiResource('tipo-espacios', TipoEspacioController::class);
 
-    // Conversión HTML Canvas a PDF (disponible para usuarios autenticados en Studio y Cotizaciones)
+    // Conversión HTML Canvas a PDF o Word (disponible para usuarios autenticados en Studio y Cotizaciones)
     Route::post('plantillas-documentos/html-a-pdf', [PlantillaDocumentoController::class, 'htmlAPdf']);
+    Route::post('plantillas-documentos/html-a-docx', [PlantillaDocumentoController::class, 'htmlADocx']);
 
     // Plantillas de Documentos (solo Administrador)
     Route::middleware('permission:catalogos.gestionar')->group(function () {
@@ -136,6 +138,19 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('acta-reunion-operativa', [DocumentoCotizacionController::class, 'guardarActaReunion'])
             ->middleware('permission:cotizaciones.editar');
 
+        // Informe de Inicio (se entrega en Word); su PDF firmado va por documentos/{tipo}/subir-firmado
+        Route::get('informe-inicio/formulario', [DocumentoCotizacionController::class, 'formularioInformeInicio']);
+        Route::post('informe-inicio', [DocumentoCotizacionController::class, 'guardarInformeInicio'])
+            ->middleware('permission:cotizaciones.editar');
+
+        // Revisión legal: Comercial envía el expediente con el Informe de Inicio firmado; Legal sube el contrato y lo devuelve
+        Route::post('enviar-legal', [RevisionLegalController::class, 'enviarALegal'])
+            ->middleware('permission:cotizaciones.editar');
+        Route::post('contrato-arrendamiento', [RevisionLegalController::class, 'subirContrato'])
+            ->middleware('permission:legal.revisar');
+        Route::post('legal-devolver-comercial', [RevisionLegalController::class, 'devolverAComercial'])
+            ->middleware('permission:legal.revisar');
+
         // Documentos legales según naturaleza jurídica del cliente
         Route::get('documentos-legales', [DocumentoCotizacionController::class, 'documentosLegales']);
         Route::post('documentos-legales', [DocumentoCotizacionController::class, 'subirDocumentoLegal'])
@@ -149,6 +164,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
         // Documentos de Respuesta a Cotización (respuesta-arrendamiento, respuesta-servicios-adicionales)
         Route::get('documentos/{documentoId}/pdf', [DocumentoCotizacionController::class, 'verPdf'])
+            ->whereNumber('documentoId');
+        Route::get('documentos/{documentoId}/docx', [DocumentoCotizacionController::class, 'verWord'])
             ->whereNumber('documentoId');
         Route::get('documentos/{tipo}/formulario', [DocumentoCotizacionController::class, 'formularioPorTipo']);
         Route::post('documentos/{tipo}', [DocumentoCotizacionController::class, 'guardarPorTipo'])

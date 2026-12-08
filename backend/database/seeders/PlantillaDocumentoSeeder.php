@@ -94,6 +94,95 @@ class PlantillaDocumentoSeeder extends Seeder
         'titulo_firmas_cfcm' => 'Personal Campo Ferial Chuquiago Marka:',
     ];
 
+    /**
+     * Contenido fijo del Informe de Inicio (formato oficial 8, se entrega en Word: formato_salida = docx). Márgenes del
+     * Word oficial. Los textos admiten las marcas de utils/textoPlantilla.js; los datos los llena el formulario.
+     * `filas_resumen` es el cuadro del evento: `codigo` es la llave estable que usan las reglas de llenado, el
+     * diseñador edita `etiqueta` y `parrafos` (cada fila es una celda con uno o más párrafos).
+     */
+    public const ESTRUCTURA_INFORME_INICIO = [
+        // cm; "encabezado" es la distancia del borde superior a los logos
+        'margenes' => ['superior' => 3.25, 'inferior' => 4.01, 'izquierdo' => 2.54, 'derecho' => 2.54, 'encabezado' => 0.75],
+        'titulo_superior' => 'UNIDAD DE COORDINACIÓN DE PROGRAMAS Y PROYECTOS',
+        'subtitulo_documento' => 'INFORME',
+        'referencia' => 'INFORME DE INICIO: {evento_nombre_mayusculas}',
+        'saludo' => 'De mi consideración:',
+        'parrafo_intro' => 'Tengo el agrado de dirigirme a su autoridad, para remitir el informe de inicio del evento: **{evento_nombre_mayusculas}.**',
+        'titulo_antecedentes' => '1. ANTECEDENTES',
+        'antecedentes' => [
+            'El Ministerio de Economía y Finanzas Públicas, mediante Resolución Ministerial N° 757 en fecha 13 de septiembre de 2013, autoriza a la Unidad de Coordinación de Programas y Proyectos, la responsabilidad de la implementación técnica, administrativa y legal del Campo Ferial Chuquiago Marka, encomienda la administración transitoria del Campo Ferial Chuquiago Marka e instruye al Director General Ejecutivo de la Unidad de Coordinación de Programas y Proyectos, ejercer la representación legal e institucional del Campo Ferial Chuquiago Marka, quedando autorizado a suscribir convenios, contratos y cualquier otro tipo de documento, así como la emisión de Resoluciones Administrativas inherentes administración del Campo Ferial.',
+            'La Resolución Administrativa MEFP/UCPP/DGE/AJ/RESADM N° 0016/2026 del 13 de marzo de 2026, emitida por la Dirección General Ejecutiva de la Unidad de Coordinación de Programas y Proyectos, aprueba el tarifario de servicios de arrendamiento de las instalaciones y otros espacios del Campo Ferial Chuquiago Marka, en tanto que el Reglamento Operativo del Campo Ferial Chuquiago Marka se encuentra normado por la Resolución Administrativa, MEFP/UCPP/DGE/AJ/RESADM N° 0013/2026 del 13 de marzo de 2026, Resolución Administrativa, MEFP/UCPP/DGE/AJ/RESADM N° 0027/2026 del 13 de mayo de 2026 y Resolución Administrativa, MEFP/UCPP/DGE/AJ/RESADM N° 0030/2026 del 17 de junio de 2026.',
+        ],
+        'titulo_desarrollo' => '2. DESARROLLO',
+        'desarrollo_solicitud' => 'En fecha {fecha_solicitud_texto}, mediante nota {solicitante} solicita la cotización del evento de referencia a desarrollarse el {fechas_evento_texto} en el {espacios_texto}.',
+        'desarrollo_respuesta' => 'En respuesta se remite la nota {cite_respuesta} y cotización {codigo_cotizacion}, ambas de fecha {fecha_respuesta_texto}, por un monto de **Bs{monto_total} ({monto_total_literal})** correspondiente al arrendamiento del espacio solicitado.',
+        'desarrollo_deposito' => 'Se recibe el depósito por **Bs{monto_pagado} ({monto_pagado_literal})** equivalente al **{porcentaje_pagado}% del monto total cotizado**, efectuado en fecha **{fecha_deposito_texto}**.',
+        'titulo_tabla_depositos' => 'Depósitos Bancarios efectuados',
+        'columnas_depositos' => ['N°', 'BANCO UNION', 'CONCEPTO', 'FECHA', 'N° DEPOSITO/ COMPROBANTE', 'MONTO Bs.'],
+        'desarrollo_reunion' => 'En fecha {fecha_acta_texto}, se realiza la Reunión operativa, cuyos temas considerados se encuentran plasmados en el Acta de Reunión en cumplimiento del Reglamento Operativo del Campo Ferial Chuquiago Marka.',
+        'filas_resumen' => [
+            ['codigo' => 'NOMBRE_EVENTO', 'etiqueta' => 'Nombre del evento:', 'parrafos' => ['**{evento_nombre_mayusculas}**']],
+            ['codigo' => 'FECHA_EVENTO', 'etiqueta' => 'Fecha del evento:', 'parrafos' => ['{fechas_evento_texto}']],
+            ['codigo' => 'ESPACIOS', 'etiqueta' => 'Espacio(s) a arrendar', 'parrafos' => ['{espacios_texto}']],
+            ['codigo' => 'HORARIO_EVENTO', 'etiqueta' => 'Horario del evento:', 'parrafos' => ['De Hrs. {hora_evento_inicio} a Hrs. {hora_evento_fin}']],
+            ['codigo' => 'MONTO_ARRENDAMIENTO', 'etiqueta' => 'Monto de arrendamiento:', 'parrafos' => ['El monto establecido para el arrendamiento es de Bs. {monto_total} ({monto_total_literal}).']],
+            ['codigo' => 'MONTO_GARANTIA', 'etiqueta' => 'Monto de la garantía:', 'parrafos' => ['El monto de la garantía es de Bs. {monto_garantia} ({monto_garantia_literal}) equivalente al {porcentaje_garantia}% del costo del servicio cotizado, depositados a la Cuenta Corriente Fiscal N° {cuenta_garantia_numero} {cuenta_garantia_titular}. (Ver cuadro de depósitos bancarios efectuados).']],
+            ['codigo' => 'DETALLE_PAGO', 'etiqueta' => 'Detalle del pago por arrendamiento', 'parrafos' => ['Se realizó el pago por el arrendamiento del espacio. En consecuencia, se evidencia que se efectuó el pago total de Bs. {monto_pagado} ({monto_pagado_literal}) a la Cuenta Corriente Fiscal N° {cuenta_arrendamiento_numero} {cuenta_arrendamiento_titular}. (Ver cuadro de depósitos bancarios efectuados).']],
+            ['codigo' => 'HORARIOS_ESPACIOS', 'etiqueta' => 'Horarios de Entrega, Montaje, Desmontaje y Devolución', 'parrafos' => [
+                'En el marco del Reglamento Operativo del Campo Ferial Chuquiago Marka, se realizará la entrega de acuerdo a disponibilidad y devolución de espacios según detalle:',
+                '**ENTREGA:** {entrega_texto}',
+                '**MONTAJE:** {montaje_texto}',
+                '**DESMONTAJE:** {desmontaje_texto}',
+                '**DEVOLUCIÓN:** {devolucion_texto}',
+                'El incumplimiento en el horario de devolución del(los) espacio(s) será sancionado con la multa establecida en el Contrato de Arrendamiento.',
+            ]],
+            ['codigo' => 'ARRENDATARIO', 'etiqueta' => 'Nombre del arrendatario:', 'parrafos' => ['{arrendatario_nombre}', 'CI. {arrendatario_ci}']],
+            ['codigo' => 'LIMPIEZA', 'etiqueta' => 'Limpieza antes, durante, posterior al evento y mecanismos de bioseguridad.', 'parrafos' => ['El arrendatario se encargará de la limpieza de los ambientes arrendados, incluyendo los baños y áreas de circulación utilizados para el desarrollo del evento.']],
+            ['codigo' => 'SEGURIDAD', 'etiqueta' => 'Servicio de Seguridad Física Privada', 'parrafos' => ['El servicio de seguridad física privada del evento se establece en el Acta de Reunión Operativa, según corresponda.']],
+            ['codigo' => 'ASISTENCIA_MEDICA', 'etiqueta' => 'Servicios de asistencia médica', 'parrafos' => ['El servicio de atención médica de emergencia de acuerdo a las características del evento se establece en el Acta de Reunión Operativa.']],
+            ['codigo' => 'PARQUEO', 'etiqueta' => 'Parqueo', 'parrafos' => ['Se otorgarán los espacios autorizados para uso de la organización del evento, el cobro de la entrada del parqueo a otros usuarios es de responsabilidad de la administración del Campo Ferial (el detalle de placas se enviará de forma previa al inicio del evento)']],
+        ],
+        'titulo_conclusiones' => '3. CONCLUSIONES',
+        'conclusion' => 'A partir de los antecedentes y desarrollo expuestos, se concluye que corresponde proseguir con la elaboración del Contrato de Arrendamiento para el evento {evento_nombre_mayusculas} a desarrollarse el {fechas_evento_texto} en el {espacios_texto}, considerando que el arrendatario ha cumplido con las condiciones establecidas.',
+        'conclusion_depositos' => 'En ese sentido, se evidencia que se efectuó el depósito de:',
+        'titulo_recomendaciones' => '4. RECOMENDACIONES',
+        'recomendacion' => 'En tal sentido, se recomienda: Derivar el presente informe al área de Asuntos Jurídicos para la elaboración del Contrato Administrativo de Arrendamiento y gestionar la correspondiente suscripción a la Dirección General Ejecutiva.',
+        'recomendacion_contrato' => 'El documento contractual deberá ser emitido a nombre de {arrendatario_nombre} con CI. {arrendatario_ci}',
+        'contacto' => ['Contacto: {contacto_nombre}', 'Celular: {contacto_celular}'],
+        'formula_cierre' => 'Es cuanto se informa para fines consiguientes.',
+        'hoja_ruta_texto' => 'HR. {hoja_ruta}',
+        'adjuntos' => 'ADJ. Antecedentes',
+        'copia' => 'CC.ARCH.',
+    ];
+
+    /**
+     * Informe de Inicio (Word). Separado de run() para que su migración lo cree sin pisar las demás plantillas,
+     * que el usuario pudo haber editado en el diseñador.
+     */
+    public static function sembrarInformeInicio(): void
+    {
+        PlantillaDocumento::updateOrCreate(
+            ['codigo' => 'INFORME_INICIO'],
+            [
+                'titulo' => 'Informe de Inicio',
+                'prefijo_cite' => 'MEFP/UCPP/UCFCM/INF Nº',
+                'formato_salida' => 'docx',
+                'activo' => true,
+                'parametros_default' => [],
+                'contenido_estatico' => [
+                    'tipo_estructura' => 'informe_inicio',
+                    'logo_url' => '/image/plantilla/logo-ucpp-oficial.png',
+                    'fondo_agua_url' => '/image/plantilla/fondo-agua.png',
+                    'fondo_agua_opacidad' => 25,
+                    'mostrar_fondo_agua' => false,
+                    'pie_logo_izquierdo_url' => '/image/plantilla/logo-mefp.png',
+                    'pie_logo_derecho_url' => '/image/plantilla/info-oficina.png',
+                    ...self::ESTRUCTURA_INFORME_INICIO,
+                ],
+            ]
+        );
+    }
+
     public function run(): void
     {
         PlantillaDocumento::updateOrCreate(
@@ -241,5 +330,7 @@ class PlantillaDocumentoSeeder extends Seeder
                 ],
             ]
         );
+
+        self::sembrarInformeInicio();
     }
 }

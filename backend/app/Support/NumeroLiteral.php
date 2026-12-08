@@ -36,6 +36,29 @@ class NumeroLiteral
         return trim("{$texto} {$parte}");
     }
 
+    /** Monto en letras como lo citan las notas: 7500 → «siete mil quinientos 00/100 bolivianos», 1500 → «un mil quinientos…». */
+    public static function bolivianos(float $monto): string
+    {
+        $entero = (int) floor(round($monto, 2));
+        $centavos = (int) round(($monto - $entero) * 100);
+        $millones = intdiv($entero, 1000000);
+        $miles = intdiv($entero % 1000000, 1000);
+        $unidades = $entero % 1000;
+
+        $partes = [];
+        if ($millones) {
+            $partes[] = $millones === 1 ? 'un millón' : self::enLetras($millones) . ' millones';
+        }
+        if ($miles) {
+            $partes[] = self::enLetras($miles) . ' mil';
+        }
+        if ($unidades || !$partes) {
+            $partes[] = self::enLetras($unidades);
+        }
+
+        return implode(' ', $partes) . sprintf(' %02d/100 bolivianos', $centavos);
+    }
+
     /** «cinco (5) días hábiles», «un (1) día calendario». */
     public static function dias(int $dias, string $tipo): string
     {

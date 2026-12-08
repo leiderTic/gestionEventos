@@ -411,8 +411,7 @@ class Cotizacion extends Model
 
     /**
      * Alcance para la bandeja institucional de seguimiento y revisión por áreas
-     * (Administración, Tesorería/UAF). Asesoría Jurídica no ve expedientes
-     * hasta que exista su estado en el catálogo `estados`.
+     * (Administración, Tesorería/UAF, Asesoría Jurídica desde Revisión legal).
      */
     public function scopeBandejaInstitucional($query, ?User $user)
     {
@@ -429,6 +428,9 @@ class Cotizacion extends Model
             if ($user->can('uaf.ver_con_boucher')) {
                 $q->orWhereIn('cotizaciones.estado_id', Estado::idsDesde(Estado::VERIFICACION_UAF));
             }
+            if ($user->can('legal.ver_pagadas')) {
+                $q->orWhereIn('cotizaciones.estado_id', Estado::idsDesde(Estado::REVISION_LEGAL));
+            }
         });
     }
 
@@ -437,6 +439,7 @@ class Cotizacion extends Model
      *  - cotizaciones.ver_todas   → sin filtro (Administrador)
      *  - cotizaciones.ver_propias → creadas por el usuario (Técnico Comercial)
      *  - uaf.ver_con_boucher      → desde Verificación UAF (Técnico UAF)
+     *  - legal.ver_pagadas        → desde Revisión legal (Técnico Legal)
      */
     public function scopeVisiblePara($query, ?User $user)
     {
@@ -455,6 +458,9 @@ class Cotizacion extends Model
             }
             if ($user->can('uaf.ver_con_boucher')) {
                 $q->orWhereIn('cotizaciones.estado_id', Estado::idsDesde(Estado::VERIFICACION_UAF));
+            }
+            if ($user->can('legal.ver_pagadas')) {
+                $q->orWhereIn('cotizaciones.estado_id', Estado::idsDesde(Estado::REVISION_LEGAL));
             }
         });
     }

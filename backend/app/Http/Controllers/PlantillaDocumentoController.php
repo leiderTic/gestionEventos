@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PlantillaDocumento;
+use App\Services\DocumentoWord;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
@@ -166,34 +167,73 @@ class PlantillaDocumentoController extends Controller
         return $pdf->download($nombreLimpio);
     }
 
+    /**
+     * Versión Word de htmlAPdf para las plantillas con formato_salida = docx: recibe el contenido del canvas sin
+     * paginar y la hoja de la plantilla (márgenes, logo e imágenes del pie); PhpWord solo lo convierte.
+     */
+    public function htmlADocx(Request $request)
+    {
+        $datos = $request->validate([
+            'html' => 'required|string',
+            'titulo' => 'nullable|string|max:150',
+            'hoja' => 'required|array',
+            'hoja.margenes' => 'nullable|array',
+            'hoja.margenes.*' => 'numeric|min:0|max:10',
+            'hoja.logo_url' => 'nullable|string|max:255',
+            'hoja.pie_logo_izquierdo_url' => 'nullable|string|max:255',
+            'hoja.pie_logo_derecho_url' => 'nullable|string|max:255',
+            'hoja.mostrar_pie_pagina' => 'nullable|boolean',
+        ]);
+
+        $ruta = DocumentoWord::construir($datos['html'], $datos['hoja']);
+        $nombre = \Illuminate\Support\Str::slug($datos['titulo'] ?? 'Documento_Oficial') . '.docx';
+
+        return response()->download($ruta, $nombre, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ])->deleteFileAfterSend();
+    }
+
+    /**
+     * Ruta real de una imagen citada en el HTML del navegador (/image/..., /storage/... o URL local), solo si es una
+     * imagen dentro de las carpetas permitidas (realpath descarta "../"). Cualquier otra referencia devuelve null.
+     */
+    public static function rutaImagenPermitida(string $src): ?string
+    {
+        $carpetasPermitidas = array_filter([realpath(public_path('image')), realpath(storage_path('app/public'))]);
+        $relPath = ltrim(rawurldecode(parse_url($src, PHP_URL_PATH) ?: ''), '/');
+        $candidatos = [public_path($relPath)];
+        if (str_starts_with($relPath, 'storage/')) {
+            $candidatos[] = storage_path('app/public/' . substr($relPath, 8));
+        }
+
+        foreach ($candidatos as $candidato) {
+            $fullPath = realpath($candidato);
+            if (!$fullPath || !is_file($fullPath)) {
+                continue;
+            }
+            $permitido = collect($carpetasPermitidas)->contains(fn ($dir) => str_starts_with($fullPath, $dir . DIRECTORY_SEPARATOR));
+            if ($permitido && str_starts_with(mime_content_type($fullPath) ?: '', 'image/')) {
+                return $fullPath;
+            }
+        }
+
+        return null;
+    }
+
     public static function construirPdfDesdeHtml(string $htmlCrudo, string $titulo = 'Documento_Oficial')
     {
         // Convertir rutas de imágenes (/image/..., /storage/..., o URLs locales) a base64 embebido.
         // El HTML llega del navegador: solo se leen imágenes reales dentro de las carpetas permitidas
         // (realpath descarta "../"); cualquier otra referencia se vacía para que DomPDF no la resuelva.
-        $carpetasPermitidas = array_filter([realpath(public_path('image')), realpath(storage_path('app/public'))]);
-        $htmlProcesado = preg_replace_callback('/src=["\']([^"\']+)["\']/i', function ($matches) use ($carpetasPermitidas) {
+        $htmlProcesado = preg_replace_callback('/src=["\']([^"\']+)["\']/i', function ($matches) {
             $src = $matches[1];
             if (str_starts_with($src, 'data:image/')) {
                 return $matches[0];
             }
 
-            $relPath = ltrim(rawurldecode(parse_url($src, PHP_URL_PATH) ?: ''), '/');
-            $candidatos = [public_path($relPath)];
-            if (str_starts_with($relPath, 'storage/')) {
-                $candidatos[] = storage_path('app/public/' . substr($relPath, 8));
-            }
-
-            foreach ($candidatos as $candidato) {
-                $fullPath = realpath($candidato);
-                if (!$fullPath || !is_file($fullPath)) {
-                    continue;
-                }
-                $permitido = collect($carpetasPermitidas)->contains(fn ($dir) => str_starts_with($fullPath, $dir . DIRECTORY_SEPARATOR));
-                $mime = mime_content_type($fullPath) ?: '';
-                if ($permitido && str_starts_with($mime, 'image/')) {
-                    return 'src="data:' . $mime . ';base64,' . base64_encode(file_get_contents($fullPath)) . '"';
-                }
+            $fullPath = self::rutaImagenPermitida($src);
+            if ($fullPath) {
+                return 'src="data:' . mime_content_type($fullPath) . ';base64,' . base64_encode(file_get_contents($fullPath)) . '"';
             }
 
             return 'src=""';

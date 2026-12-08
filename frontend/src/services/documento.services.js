@@ -64,6 +64,13 @@ export default {
     /**
      * Obtiene el PDF almacenado de un documento emitido
      */
+    // Word de un documento guardado (plantillas con formato_salida docx), desde su contenido congelado
+    getDocumentoWord: (cotizacionId, documentoId) => {
+        return Api().get(`cotizaciones/${cotizacionId}/documentos/${documentoId}/docx`, {
+            responseType: 'blob'
+        });
+    },
+
     getDocumentoPdf: (cotizacionId, documentoId) => {
         return Api().get(`cotizaciones/${cotizacionId}/documentos/${documentoId}/pdf`, {
             responseType: 'blob'
@@ -89,5 +96,29 @@ export default {
 
     guardarEmisionFactura(cotizacionId, data) {
         return Api().post(`/cotizaciones/${cotizacionId}/emision-factura`, data);
+    },
+
+    // Informe de Inicio (se entrega en Word)
+    getFormularioInformeInicio(cotizacionId) {
+        return Api().get(`/cotizaciones/${cotizacionId}/informe-inicio/formulario`);
+    },
+
+    guardarInformeInicio(cotizacionId, data) {
+        return Api().post(`/cotizaciones/${cotizacionId}/informe-inicio`, data);
+    },
+
+    // Revisión legal: Comercial envía el expediente; Legal sube el Contrato Administrativo de Arrendamiento
+    enviarALegal(cotizacionId) {
+        return Api().post(`/cotizaciones/${cotizacionId}/enviar-legal`);
+    },
+
+    devolverDeLegalAComercial(cotizacionId) {
+        return Api().post(`/cotizaciones/${cotizacionId}/legal-devolver-comercial`);
+    },
+
+    subirContratoArrendamiento(cotizacionId, formData) {
+        return Api().post(`/cotizaciones/${cotizacionId}/contrato-arrendamiento`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
     },
 };

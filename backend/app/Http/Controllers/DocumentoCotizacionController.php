@@ -15,9 +15,11 @@ use App\Models\DocumentoLegalCotizacion;
 use App\Models\RequisitoLegalNaturaleza;
 use App\Models\EstadoPago;
 use App\Models\Pago;
+use App\Models\TipoPago;
 use App\Models\ResultadoHabilitacion;
 use App\Models\Cargo;
 use App\Models\User;
+use App\Services\DocumentoWord;
 use App\Support\NumeroLiteral;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +37,7 @@ class DocumentoCotizacionController extends Controller
      * Mensajes de validación de los formularios de documentos: se muestran debajo de cada campo del modal
      * (frontend useErroresValidacion), por eso no repiten el nombre del campo.
      */
-    private const MENSAJES_VALIDACION = [
+    public const MENSAJES_VALIDACION = [
         'required' => 'Este campo es obligatorio.',
         'date' => 'Ingrese una fecha válida.',
         'email' => 'Ingrese un correo electrónico válido.',
@@ -82,6 +84,26 @@ class DocumentoCotizacionController extends Controller
             'editable_en' => Estado::REUNION_OPERATIVA,
             'al_firmar' => Estado::EN_ESPERA,
         ],
+        // Se entrega en Word (formato_salida de su plantilla); el envío al área legal es un paso aparte
+        'INFORME_INICIO' => [
+            'vista' => 'documentos.documento_generico',
+            'prefijo_archivo' => 'informe_inicio',
+            'mensaje_exito' => 'Informe de Inicio guardado exitosamente.',
+            'qr_titulo' => 'INFORME DE INICIO',
+            'editable_en' => Estado::INFORME_INICIO,
+        ],
+    ];
+
+    /**
+     * Actividades del Acta (por su `codigo`) de las que salen los horarios del Informe de Inicio.
+     * La entrega de ambientes se cita con la fecha y hora de inicio del montaje.
+     */
+    private const CONDICIONES_INFORME = [
+        'entrega' => 'MONTAJE',
+        'montaje' => 'MONTAJE',
+        'desmontaje' => 'DESMONTAJE',
+        'devolucion' => 'DEVOLUCION',
+        'evento' => 'DESARROLLO_EVENTO',
     ];
 
     /**
@@ -115,6 +137,7 @@ class DocumentoCotizacionController extends Controller
             'verificacion-habilitacion', 'verificacion_habilitacion' => 'VERIFICACION_HABILITACION',
             'emision-factura', 'emision_factura' => 'EMISION_FACTURA',
             'acta-reunion-operativa', 'acta_reunion_operativa' => 'ACTA_REUNION_OPERATIVA',
+            'informe-inicio', 'informe_inicio' => 'INFORME_INICIO',
             default => abort(404, 'Tipo de documento no soportado.'),
         };
     }
@@ -577,6 +600,28 @@ class DocumentoCotizacionController extends Controller
         $pdf = $this->crearInstanciaPdf($config['vista'], $data);
 
         return $pdf->stream("{$config['prefijo_archivo']}_{$citeLimpio}.pdf");
+    }
+
+    /**
+     * Word de un documento cuya plantilla se entrega en .docx (Informe de Inicio): PhpWord convierte el HTML y la hoja
+     * congelados al guardarlo, el equivalente de verPdf.
+     */
+    public function verWord($cotizacionId, $documentoId)
+    {
+        $cotizacion = Cotizacion::visiblePara(Auth::user())->findOrFail($cotizacionId);
+        $documento = CotizacionDocumento::where('cotizacion_id', $cotizacion->id)->findOrFail($documentoId);
+        $data = $documento->snapshot_datos ?? [];
+        if (empty($data['html_canvas']) || empty($data['hoja'])) {
+            return response()->json(['message' => 'El documento no tiene contenido para Word.'], 422);
+        }
+
+        $config = self::TIPOS_DOCUMENTO[$documento->codigo_tipo] ?? [];
+        $citeLimpio = preg_replace('/[^A-Za-z0-9_-]/', '_', $documento->cite ?: $cotizacion->codigo);
+        $nombre = ($config['prefijo_archivo'] ?? 'documento') . "_{$citeLimpio}.docx";
+
+        return response()->download(DocumentoWord::construir($data['html_canvas'], $data['hoja']), $nombre, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        ])->deleteFileAfterSend();
     }
 
     /**
@@ -1065,23 +1110,15 @@ class DocumentoCotizacionController extends Controller
         foreach ($this->depositosPorFacturar($cotizacion) as $idx => $pago) {
             $tipoPago = $pago->tipoPago;
             $montoNum = (float) $pago->monto_pagado;
-            $esGarantia = !$tipoPago->cubre_precio;
-            if (!$esGarantia) {
+            if ($tipoPago->cubre_precio) {
                 $montoFacturable += $montoNum;
             }
-            $porc = $montoTotal > 0 ? round(($montoNum / $montoTotal) * 100) : 0;
-            $conceptoDefault = $esGarantia
-                ? 'PAGO POR ' . mb_strtoupper($tipoPago->nombre)
-                : ($porc >= 99 ? 'PAGO POR 100% DE ARRENDAMIENTO DE ESPACIO' : "PAGO POR {$porc}% DE ARRENDAMIENTO DE ESPACIO");
-
-            $cuenta = $tipoPago->cuentaBancaria;
-            $bancoCuenta = $cuenta ? trim("{$cuenta->numero} – {$cuenta->titular}", ' –') : '';
 
             $depositosDefault[] = [
                 'numero' => $idx + 1,
                 'tipo_pago' => $tipoPago->nombre,
-                'banco_cuenta' => $bancoCuenta,
-                'concepto' => $conceptoDefault,
+                'banco_cuenta' => $this->cuentaDeposito($pago),
+                'concepto' => $this->conceptoDeposito($pago, $montoTotal),
                 'fecha' => $pago->fecha_deposito ? Carbon::parse($pago->fecha_deposito)->format('d/m/Y') : Carbon::today()->format('d/m/Y'),
                 'comprobante' => (string) ($pago->nro_comprobante ?? ''),
                 'monto' => number_format($montoNum, 2, ',', '.'),
@@ -1475,6 +1512,238 @@ class DocumentoCotizacionController extends Controller
      *
      * @return array{ORGANIZADOR: array{precargado: ?array, opciones: array}, CFCM: array{precargado: array, opciones: array}}
      */
+    /** Concepto con que las notas citan un depósito: «PAGO POR 20% DE ARRENDAMIENTO DE ESPACIO», «PAGO POR GARANTÍA». */
+    private function conceptoDeposito(Pago $pago, float $montoTotal): string
+    {
+        if (!$pago->tipoPago->cubre_precio) {
+            return 'PAGO POR ' . mb_strtoupper($pago->tipoPago->nombre);
+        }
+        $porc = $montoTotal > 0 ? round(((float) $pago->monto_pagado / $montoTotal) * 100) : 0;
+
+        return $porc >= 99 ? 'PAGO POR 100% DE ARRENDAMIENTO DE ESPACIO' : "PAGO POR {$porc}% DE ARRENDAMIENTO DE ESPACIO";
+    }
+
+    /** Cuenta institucional del tipo de pago: «10000041434220 – MEFP-UCPP-RECURSOS PROPIOS». */
+    private function cuentaDeposito(Pago $pago): string
+    {
+        $cuenta = $pago->tipoPago->cuentaBancaria;
+
+        return $cuenta ? trim("{$cuenta->numero} – {$cuenta->titular}", ' –') : '';
+    }
+
+    /**
+     * Formulario del Informe de Inicio: lo fijo de su plantilla, los firmantes, los datos que salen del expediente
+     * (solo lectura) y los que se escriben en el formulario (precargados o los guardados). Los del expediente se
+     * recalculan hasta que el informe se firma; firmado, todo sale de su snapshot.
+     */
+    public function formularioInformeInicio($cotizacionId)
+    {
+        $cotizacion = Cotizacion::visiblePara(Auth::user())->findOrFail($cotizacionId);
+        $plantilla = PlantillaDocumento::where('codigo', 'INFORME_INICIO')->first();
+        $doc = $this->informeInicioDe($cotizacion);
+        $snapshot = $doc?->snapshot_datos ?? [];
+        $firmado = (bool) ($doc && ($doc->bloqueado || !empty($doc->pdf_firmado_path)));
+        $usuarioActual = Auth::user()->load('cargo');
+        $sistema = $firmado && !empty($snapshot['datos_sistema']) ? $snapshot['datos_sistema'] : $this->datosSistemaInforme($cotizacion);
+
+        return response()->json([
+            'bloqueado' => $firmado,
+            'documento' => $doc,
+            'plantilla' => [
+                ...($plantilla?->contenido_estatico ?? []),
+                'prefijo_cite' => $plantilla?->prefijo_cite,
+                'formato_salida' => $plantilla?->formato_salida,
+                ...($snapshot['firmantes'] ?? $this->firmantesInforme()),
+            ],
+            'datos_sistema' => $sistema,
+            'valores_defecto' => [
+                'fecha' => $doc?->fecha ? $doc->fecha->format('Y-m-d') : Carbon::today()->format('Y-m-d'),
+                'cite' => $doc?->cite ?? '',
+                'hoja_ruta' => $doc?->hoja_ruta ?? '',
+                'moscas' => $doc?->moscas ?? User::moscas(Cargo::titular(Cargo::JEFE_UNIDAD), Cargo::titular(Cargo::ENCARGADO_COMERCIALIZACION), $usuarioActual),
+            ],
+        ]);
+    }
+
+    /**
+     * Guarda el Informe de Inicio antes de su firma. html_canvas es el contenido del canvas sin paginar (fuente del
+     * Word); la hoja (márgenes, logo, pie) se congela desde la plantilla.
+     */
+    public function guardarInformeInicio(Request $request, $cotizacionId)
+    {
+        $cotizacion = Cotizacion::findOrFail($cotizacionId);
+        if ($bloqueo = $this->bloqueoEdicion($cotizacion, self::TIPOS_DOCUMENTO['INFORME_INICIO']['editable_en'])) {
+            return $bloqueo;
+        }
+
+        $doc = $this->informeInicioDe($cotizacion);
+        if ($doc && $doc->usuario_id && (int) $doc->usuario_id !== (int) Auth::id()) {
+            return response()->json(['message' => 'Otro usuario creó este documento. Solo el usuario que lo registró puede editarlo.'], 403);
+        }
+        if ($doc && ($doc->bloqueado || !empty($doc->pdf_firmado_path))) {
+            return response()->json(['message' => 'El Informe de Inicio ya cuenta con su versión firmada y se encuentra bloqueado.'], 422);
+        }
+
+        $validated = $request->validate([
+            'fecha' => 'required|date',
+            'cite' => 'required|string|max:80',
+            'hoja_ruta' => 'nullable|string|max:120',
+            'moscas' => 'nullable|string|max:80',
+            'html_canvas' => 'required|string',
+        ], self::MENSAJES_VALIDACION);
+
+        $sistema = $this->datosSistemaInforme($cotizacion);
+        if (empty($sistema['depositos'])) {
+            return response()->json(['message' => 'El expediente no tiene depósitos validados para citar en el informe.'], 422);
+        }
+
+        $plantilla = PlantillaDocumento::where('codigo', 'INFORME_INICIO')->first();
+        $estatico = $plantilla?->contenido_estatico ?? [];
+        $texto = fn(?string $v) => $v === null ? '' : trim($v);
+
+        $doc = CotizacionDocumento::updateOrCreate(
+            ['cotizacion_id' => $cotizacion->id, 'codigo_tipo' => 'INFORME_INICIO', 'estado_id' => $cotizacion->estado_id],
+            [
+                'plantilla_id' => $plantilla?->id,
+                'fecha' => $validated['fecha'],
+                'cite' => trim($validated['cite']),
+                'hoja_ruta' => $texto($validated['hoja_ruta'] ?? null) ?: null,
+                'moscas' => mb_strtoupper($texto($validated['moscas'] ?? null)) ?: null,
+                'snapshot_datos' => [
+                    'firmantes' => $doc?->snapshot_datos['firmantes'] ?? $this->firmantesInforme(),
+                    'datos_sistema' => $sistema,
+                    'html_canvas' => $validated['html_canvas'],
+                    // Hoja del Word (encabezado, pie y márgenes), tal como estaba la plantilla al guardar
+                    'hoja' => [
+                        'margenes' => $estatico['margenes'] ?? null,
+                        'logo_url' => $estatico['logo_url'] ?? null,
+                        'pie_logo_izquierdo_url' => $estatico['pie_logo_izquierdo_url'] ?? null,
+                        'pie_logo_derecho_url' => $estatico['pie_logo_derecho_url'] ?? null,
+                        'mostrar_pie_pagina' => $estatico['mostrar_pie_pagina'] ?? true,
+                    ],
+                ],
+                'pdf_path' => null,
+                'usuario_id' => Auth::id(),
+            ]
+        );
+
+        return response()->json(['message' => self::TIPOS_DOCUMENTO['INFORME_INICIO']['mensaje_exito'], 'documento' => $doc]);
+    }
+
+    private function informeInicioDe(Cotizacion $cotizacion): ?CotizacionDocumento
+    {
+        return CotizacionDocumento::where('cotizacion_id', $cotizacion->id)->where('codigo_tipo', 'INFORME_INICIO')->first();
+    }
+
+    /** A: Jefe de la Unidad y Encargado de Comercialización (titulares vigentes); De: quien emite el informe. */
+    private function firmantesInforme(): array
+    {
+        $cargo = fn(?User $u) => $u?->cargo ? mb_strtoupper($u->cargo->nombre) : '';
+        $remitente = Auth::user()->load('cargo');
+
+        return [
+            'destinatarios' => collect([Cargo::titular(Cargo::JEFE_UNIDAD), Cargo::titular(Cargo::ENCARGADO_COMERCIALIZACION)])
+                ->filter()->map(fn($u) => ['nombre' => $u->name, 'cargo' => $cargo($u)])->values()->all(),
+            'remitente_nombre' => $remitente->name,
+            'remitente_cargo' => $cargo($remitente),
+        ];
+    }
+
+    /**
+     * Datos del Informe de Inicio que salen del expediente: solicitud y nota de respuesta, depósitos validados
+     * (de todas las etapas), montos en letras, cuentas de los tipos de pago y horarios del Acta.
+     */
+    private function datosSistemaInforme(Cotizacion $cotizacion): array
+    {
+        $cotizacion->loadMissing(['tarifas.espacio', 'clientes.institucion', 'documentos.plantilla', 'documentos.acta.condiciones', 'verificacionHabilitacion']);
+        Carbon::setLocale('es');
+        $fechaLarga = fn($f) => $f ? Carbon::parse($f)->translatedFormat('j \d\e F \d\e Y') : '';
+        $monto = fn(float $m) => number_format($m, 2, ',', '.');
+
+        $ini = Carbon::parse($cotizacion->fecha_ini);
+        $fin = Carbon::parse($cotizacion->fecha_fin ?: $cotizacion->fecha_ini);
+        $fechasEvento = $ini->isSameDay($fin)
+            ? $fechaLarga($ini)
+            : 'del ' . $ini->translatedFormat('j') . ($ini->isSameMonth($fin) ? '' : ' de ' . $ini->translatedFormat('F')) . ' al ' . $fechaLarga($fin);
+
+        $respuesta = $cotizacion->documentos->firstWhere('codigo_tipo', 'RESPUESTA_ARRENDAMIENTO');
+        $acta = $cotizacion->documentos->firstWhere('codigo_tipo', 'ACTA_REUNION_OPERATIVA');
+        $contacto = $cotizacion->clientes->firstWhere('tipo_cliente_id', 2) ?: $cotizacion->clientes->first();
+        $arrendatario = $this->resolverSujetoJuridico($cotizacion)['cliente'] ?? null;
+
+        $pagos = Pago::with('tipoPago.cuentaBancaria')
+            ->where('cotizacion_id', $cotizacion->id)
+            ->where('estado_id', EstadoPago::id(EstadoPago::VERIFICADO))
+            ->orderBy('fecha_deposito')->orderBy('id')
+            ->get();
+        $arrendamiento = $pagos->filter(fn($p) => $p->tipoPago->cubre_precio);
+        $garantia = $pagos->reject(fn($p) => $p->tipoPago->cubre_precio);
+        $montoTotal = (float) $cotizacion->monto_total;
+        $montoPagado = (float) $arrendamiento->sum('monto_pagado');
+        $montoGarantia = (float) $garantia->sum('monto_pagado');
+        $tipoArrendamiento = TipoPago::with('cuentaBancaria')->where('activo', true)->where('cubre_precio', true)->orderBy('orden')->first();
+        $tipoGarantia = TipoPago::with('cuentaBancaria')->where('activo', true)->where('cubre_precio', false)->orderBy('orden')->first();
+
+        // Horarios del Acta por el código de cada actividad
+        $condiciones = $acta?->acta?->condiciones?->keyBy('codigo') ?? collect();
+        $hora = fn($h) => $h ? substr($h, 0, 5) : '';
+        $fechaCondicion = function ($c) {
+            if (!$c?->fecha_desde) {
+                return '';
+            }
+            $desde = Carbon::parse($c->fecha_desde)->format('d/m/Y');
+
+            return $c->fecha_hasta && !Carbon::parse($c->fecha_hasta)->isSameDay(Carbon::parse($c->fecha_desde))
+                ? $desde . ' al ' . Carbon::parse($c->fecha_hasta)->format('d/m/Y')
+                : $desde;
+        };
+        $rango = fn($c) => $c ? trim($fechaCondicion($c) . ' de Hrs. ' . $hora($c->hora_inicio) . ' a Hrs. ' . $hora($c->hora_conclusion)) : '';
+        $momento = fn($c) => $c ? trim($fechaCondicion($c) . ' Hrs. ' . $hora($c->hora_inicio)) : '';
+        $condicion = fn(string $clave) => $condiciones->get(self::CONDICIONES_INFORME[$clave]);
+
+        return [
+            'codigo_cotizacion' => $cotizacion->codigo,
+            'evento_nombre' => $cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ''),
+            'fechas_evento_texto' => $fechasEvento,
+            'espacios_texto' => $cotizacion->tarifas->map(fn($t) => $t->espacio?->nombre)->filter()->unique()->implode(', '),
+            'fecha_solicitud_texto' => $fechaLarga($cotizacion->verificacionHabilitacion?->fecha_solicitud),
+            'solicitante' => $contacto?->nombre ?? '',
+            'arrendatario_nombre' => mb_strtoupper($arrendatario?->nombre ?? ''),
+            'arrendatario_ci' => (string) ($arrendatario?->ci_nit ?? ''),
+            'contacto_nombre' => mb_strtoupper($contacto?->nombre ?? ''),
+            'contacto_celular' => (string) ($contacto?->telefono ?? ''),
+            'cite_respuesta' => $respuesta ? preg_replace('/\s+/', ' ', trim(($respuesta->plantilla?->prefijo_cite ?? '') . ' ' . $respuesta->cite . '/' . $respuesta->fecha?->format('Y'))) : '',
+            'fecha_respuesta_texto' => $fechaLarga($respuesta?->fecha),
+            'monto_total' => $monto($montoTotal),
+            'monto_total_literal' => NumeroLiteral::bolivianos($montoTotal),
+            'monto_pagado' => $monto($montoPagado),
+            'monto_pagado_literal' => NumeroLiteral::bolivianos($montoPagado),
+            'porcentaje_pagado' => $montoTotal > 0 ? (string) round($montoPagado / $montoTotal * 100) : '0',
+            'fecha_deposito_texto' => $fechaLarga($arrendamiento->max('fecha_deposito')),
+            'monto_garantia' => $monto($montoGarantia),
+            'monto_garantia_literal' => NumeroLiteral::bolivianos($montoGarantia),
+            'porcentaje_garantia' => $tipoGarantia ? rtrim(rtrim(number_format((float) $tipoGarantia->porcentaje_requerido, 2, '.', ''), '0'), '.') : '',
+            'cuenta_garantia_numero' => $tipoGarantia?->cuentaBancaria?->numero ?? '',
+            'cuenta_garantia_titular' => $tipoGarantia?->cuentaBancaria?->titular ?? '',
+            'cuenta_arrendamiento_numero' => $tipoArrendamiento?->cuentaBancaria?->numero ?? '',
+            'cuenta_arrendamiento_titular' => $tipoArrendamiento?->cuentaBancaria?->titular ?? '',
+            'fecha_acta_texto' => $fechaLarga($acta?->fecha),
+            'hora_evento_inicio' => $hora($condicion('evento')?->hora_inicio),
+            'hora_evento_fin' => $hora($condicion('evento')?->hora_conclusion),
+            'entrega_texto' => $momento($condicion('entrega')),
+            'montaje_texto' => $rango($condicion('montaje')),
+            'desmontaje_texto' => $rango($condicion('desmontaje')),
+            'devolucion_texto' => $momento($condicion('devolucion')),
+            'depositos' => $pagos->map(fn($p) => [
+                'cuenta' => $this->cuentaDeposito($p),
+                'concepto' => $this->conceptoDeposito($p, $montoTotal),
+                'fecha' => $p->fecha_deposito ? Carbon::parse($p->fecha_deposito)->format('d/m/Y') : '',
+                'comprobante' => (string) ($p->nro_comprobante ?? ''),
+                'monto' => $monto((float) $p->monto_pagado),
+            ])->values()->all(),
+        ];
+    }
+
     private function firmantesActa(Cotizacion $cotizacion): array
     {
         $cotizacion->loadMissing('clientes.institucion');

@@ -36,8 +36,8 @@ class CotizacionController extends Controller
             // Específico para UAF: cotizaciones desde Verificación UAF, limitadas a lo que el rol puede ver
             $query->bandejaInstitucional($user)->desdeEstado(Estado::VERIFICACION_UAF);
         } elseif ($scope === 'legal') {
-            // Asesoría Jurídica aún no tiene estado en el catálogo `estados`: bandeja vacía
-            $query->whereRaw('1 = 0');
+            // Asesoría Jurídica: expedientes desde Revisión legal, limitados a lo que el rol puede ver
+            $query->bandejaInstitucional($user)->desdeEstado(Estado::REVISION_LEGAL);
         } else {
             $query->visiblePara($user);
         }
@@ -383,6 +383,16 @@ class CotizacionController extends Controller
                 $cotizacion->setRelation('pagos', collect());
                 $cotizacion->setRelation('respaldos', collect());
             }
+        }
+
+        // El contrato que sube Legal en la revisión en curso no lo ven otros hasta devolver el expediente
+        if ($cotizacion->estaEn(Estado::REVISION_LEGAL)) {
+            $cotizacion->setRelation(
+                'documentos',
+                $cotizacion->documentos
+                    ->reject(fn($d) => (int) $d->estado_id === (int) $cotizacion->estado_id && (int) $d->usuario_id !== $userId)
+                    ->values()
+            );
         }
 
         // Lo que sube UAF (C31 y Factura) en la revisión en curso no lo ven otros hasta devolverlo a Comercial
