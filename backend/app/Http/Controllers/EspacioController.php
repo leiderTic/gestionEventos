@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Cotizacion;
 use App\Models\Espacio;
-use App\Models\Estado;
 use App\Models\Tarifa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -221,18 +220,15 @@ class EspacioController extends Controller
             'tarifas.espacio.bloque',
             'evento',
             'clientes',
-            'reserva',
-            'pagos'
+            'estado',
+            'documentos.acta.condiciones',
         ])
         ->whereNull('deleted_at')
         ->where('vencido', false)
         // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
         ->where(Cotizacion::condicionOcupacion('cotizaciones'))
-        ->where(function ($q) use ($fechaDesde, $fechaHasta) {
-            // Ocupación considerando montaje (-1d) y desmontaje (+1d)
-            $q->whereRaw("(fecha_ini - INTERVAL '1 day')::date <= ?", [$fechaHasta])
-              ->whereRaw("(fecha_fin + INTERVAL '1 day')::date >= ?", [$fechaDesde]);
-        });
+        // De montaje a desmontaje (Acta, si no la nota de arrendamiento)
+        ->ocupacionCruza($fechaDesde, $fechaHasta);
 
         if ($request->filled('espacio_id')) {
             $espacioId = (int) $request->espacio_id;
@@ -246,12 +242,12 @@ class EspacioController extends Controller
 
         $cotizaciones = $query->orderBy('fecha_ini')->get();
 
-        // Paleta distintiva institucional armonizada
-        $colores = ['#8b5cf6', '#0284c7', '#ea580c', '#059669', '#d97706', '#e11d48', '#0891b2', '#4f46e5', '#db2777', '#ca8a04'];
-
         $eventos = [];
         foreach ($cotizaciones as $c) {
-            $color = $colores[$c->id % count($colores)];
+            $periodo = $c->periodoOcupacion();
+            if ($periodo['montaje'] > $fechaHasta || $periodo['desmontaje'] < $fechaDesde) {
+                continue;
+            }
             $clientePrincipal = $c->clientes->whereNull('cliente_id')->first() ?? $c->clientes->first();
             $contacto = $c->clientes->whereNotNull('cliente_id')->first();
 
@@ -259,8 +255,6 @@ class EspacioController extends Controller
 
             $fechaIni = Carbon::parse($c->fecha_ini)->toDateString();
             $fechaFin = Carbon::parse($c->fecha_fin)->toDateString();
-            $fechaMontaje = Carbon::parse($c->fecha_ini)->subDay()->toDateString();
-            $fechaDesmontaje = Carbon::parse($c->fecha_fin)->addDay()->toDateString();
 
             foreach ($espaciosUnicos as $esp) {
                 // Filtro individual si se especificó espacio_id
@@ -288,10 +282,10 @@ class EspacioController extends Controller
                     'bloque_color' => $esp->bloque?->color,
                     'fecha_ini' => $fechaIni,
                     'fecha_fin' => $fechaFin,
-                    'fecha_montaje' => $fechaMontaje,
-                    'fecha_desmontaje' => $fechaDesmontaje,
-                    'color' => $color,
-                    'estado' => $c->reserva?->estado ?? ($c->alcanzo(Estado::VERIFICACION_UAF) ? 'confirmada' : 'en gestión'),
+                    'fecha_montaje' => $periodo['montaje'],
+                    'fecha_desmontaje' => $periodo['desmontaje'],
+                    'estado_codigo' => $c->estado?->codigo,
+                    'estado_nombre' => $c->estado?->nombre,
                 ];
             }
         }

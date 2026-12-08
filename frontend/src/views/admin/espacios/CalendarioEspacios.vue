@@ -1,6 +1,6 @@
 <template>
     <div class="flex flex-col gap-5">
-        <!-- Toast y Modal de Detalle -->
+        <!-- Modal de Detalle -->
         <ModalDetalleOcupacion v-model:visible="modalDetalleVisible" :evento="eventoSeleccionado" />
 
         <!-- PANEL DE MÉTRICAS EJECUTIVAS DEL PERÍODO (Datos Claros y Transparentes) -->
@@ -15,8 +15,8 @@
                         {{ metricasPeriodo.totalEspacios }}
                         <span class="text-xs font-semibold text-surface-500 font-normal">espacio{{ metricasPeriodo.totalEspacios === 1 ? '' : 's' }}</span>
                     </div>
-                    <span class="text-[0.72rem] text-surface-500 dark:text-surface-400 block truncate mt-0.5">
-                        con ocupación en {{ tituloPeriodo }}
+                    <span class="text-xs text-surface-500 dark:text-surface-400 block truncate mt-0.5">
+                        con ocupación en {{ tituloMes }}
                     </span>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20 shadow-xs">
@@ -34,7 +34,7 @@
                         {{ metricasPeriodo.diasConOcupacion }}
                         <span class="text-xs font-semibold text-surface-500 font-normal">días</span>
                     </div>
-                    <span class="text-[0.72rem] text-surface-500 dark:text-surface-400 block truncate mt-0.5">
+                    <span class="text-xs text-surface-500 dark:text-surface-400 block truncate mt-0.5">
                         con eventos o montaje en el mes
                     </span>
                 </div>
@@ -53,8 +53,8 @@
                         {{ metricasPeriodo.totalCotizaciones }}
                         <span class="text-xs font-semibold text-surface-500 font-normal">evento{{ metricasPeriodo.totalCotizaciones === 1 ? '' : 's' }}</span>
                     </div>
-                    <span class="text-[0.72rem] text-surface-500 dark:text-surface-400 block truncate mt-0.5">
-                        garantía o reserva pagada
+                    <span class="text-xs text-surface-500 dark:text-surface-400 block truncate mt-0.5">
+                        con anticipo validado por UAF
                     </span>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20 shadow-xs">
@@ -71,7 +71,7 @@
                     <div class="text-sm font-black text-surface-900 dark:text-surface-0 mt-1 block truncate leading-snug">
                         {{ metricasPeriodo.espacioMasDemandado || 'Sin reservas activas' }}
                     </div>
-                    <span class="text-[0.72rem] text-surface-500 dark:text-surface-400 block truncate mt-0.5">
+                    <span class="text-xs text-surface-500 dark:text-surface-400 block truncate mt-0.5">
                         {{ metricasPeriodo.diasEspacioMasDemandado ? `${metricasPeriodo.diasEspacioMasDemandado} días de actividad este mes` : 'período sin ocupación' }}
                     </span>
                 </div>
@@ -135,7 +135,7 @@
                 <!-- Filtro por Bloque -->
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="font-bold text-surface-600 dark:text-surface-300 text-xs flex items-center gap-1 mr-1">
-                        <i class="pi pi-filter text-[0.7rem] text-surface-400"></i>
+                        <i class="pi pi-filter text-xs text-surface-400"></i>
                         <span>Bloque:</span>
                     </span>
                     <button type="button"
@@ -148,7 +148,8 @@
                     </button>
                     <button v-for="b in bloques" :key="b.id" type="button"
                         class="px-3 py-1 rounded-full text-xs font-bold transition-all border cursor-pointer flex items-center gap-1.5"
-                        :style="filtroBloque === b.id ? { backgroundColor: b.color, borderColor: b.color, color: '#ffffff' } : { borderColor: b.color + '80', color: b.color }"
+                        :class="{ 'text-white': filtroBloque === b.id }"
+                        :style="filtroBloque === b.id ? { backgroundColor: b.color, borderColor: b.color } : { borderColor: b.color + '80', color: b.color }"
                         @click="filtroBloque = filtroBloque === b.id ? null : b.id">
                         <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: b.color }"></span>
                         <span>{{ b.descripcion }}</span>
@@ -160,8 +161,7 @@
                     <div class="flex items-center gap-2 bg-surface-50 dark:bg-surface-800/50 px-3 py-1.5 rounded-xl border border-surface-200 dark:border-surface-700">
                         <Checkbox v-model="incluirMontajeDesmontaje" binary inputId="chkMontaje" />
                         <label for="chkMontaje" class="cursor-pointer text-xs font-semibold text-surface-700 dark:text-surface-300 select-none flex items-center gap-1.5">
-                            <i class="pi pi-wrench text-[0.68rem] text-amber-500"></i>
-                            <span>Incluir Montaje y Desmontaje (&plusmn;1 día)</span>
+                            <span>Incluir montaje y desmontaje</span>
                         </label>
                     </div>
 
@@ -188,11 +188,11 @@
                     <div class="divide-y divide-surface-200 dark:divide-surface-800">
                         <div v-for="semana in semanasMes" :key="'sem-row-' + semana.numero"
                             class="relative w-full overflow-hidden"
-                            :style="{ minHeight: `${Math.max(125, 42 + semana.maxLanes * 28 + 10)}px` }">
+                            :style="{ minHeight: `${altoSemanaMes(semana)}px` }">
 
                             <!-- Grilla de Fondo: 7 Celdas de Días -->
                             <div class="grid grid-cols-7 divide-x divide-surface-200 dark:divide-surface-800 absolute inset-0 pointer-events-none">
-                                <div v-for="celda in semana.dias" :key="'bg-celda-' + celda.fechaIso"
+                                <div v-for="(celda, col) in semana.dias" :key="'bg-celda-' + celda.fechaIso"
                                     class="h-full p-2 flex flex-col justify-between transition-colors pointer-events-auto"
                                     :class="[
                                         celda.esMesActual ? 'bg-surface-0 dark:bg-surface-900' : 'bg-surface-50/60 dark:bg-surface-800/25',
@@ -200,7 +200,7 @@
                                     ]">
                                     <!-- Cabecera del Día -->
                                     <div class="flex justify-between items-center select-none">
-                                        <span v-if="celda.esHoy" class="px-1.5 py-0.5 rounded text-[0.62rem] font-black uppercase bg-primary text-primary-contrast tracking-wider">
+                                        <span v-if="celda.esHoy" class="px-1.5 py-0.5 rounded text-xs font-black uppercase bg-primary text-primary-contrast tracking-wider">
                                             Hoy
                                         </span>
                                         <span v-else></span>
@@ -209,57 +209,50 @@
                                             {{ celda.dia }}
                                         </span>
                                     </div>
+                                    <!-- Ocupaciones que no caben en la celda: abre la semana de ese día -->
+                                    <button v-if="semana.ocultos[col]" type="button"
+                                        class="self-start text-xs font-bold text-primary hover:underline cursor-pointer"
+                                        @click="verMasDia(celda)">
+                                        +{{ semana.ocultos[col] }} más
+                                    </button>
                                 </div>
                             </div>
 
                             <!-- Capa Superior: Barras Horizontales Continuas -->
-                            <div class="relative w-full h-full pointer-events-none"
-                                :style="{ minHeight: `${Math.max(125, 42 + semana.maxLanes * 28 + 10)}px` }">
-                                <div v-for="seg in semana.segmentos" :key="seg.id"
-                                    class="absolute h-[24px] pointer-events-auto cursor-pointer transition-all hover:brightness-110 hover:shadow-md flex items-center px-2 z-10 text-white font-bold text-xs select-none shadow-xs group"
+                            <div class="relative w-full h-full pointer-events-none">
+                                <div v-for="seg in semana.segmentos.filter((sg) => sg.lane < MAX_CARRILES_MES)" :key="seg.id"
+                                    class="absolute h-[24px] pointer-events-auto cursor-pointer transition-all hover:brightness-110 hover:shadow-md flex items-center px-2 z-10 text-white font-bold text-xs select-none shadow-xs overflow-hidden"
                                     :class="[
-                                        seg.continuaAntes ? 'rounded-l-none border-l-2 border-white/60' : 'rounded-l-md',
-                                        seg.continuaDespues ? 'rounded-r-none border-r-2 border-white/60' : 'rounded-r-md'
+                                        colorEvento(seg.evento),
+                                        seg.continuaAntes ? 'rounded-l-none' : 'rounded-l-md',
+                                        seg.continuaDespues ? 'rounded-r-none' : 'rounded-r-md'
                                     ]"
                                     :style="{
                                         left: `calc(${(seg.startIndex * 100) / 7}% + 3px)`,
                                         width: `calc(${(seg.spanCols * 100) / 7}% - 6px)`,
-                                        top: `${36 + seg.lane * 28}px`,
-                                        backgroundColor: seg.evento.color
+                                        top: `${36 + seg.lane * 28}px`
                                     }"
                                     @click="abrirDetalle(seg.evento)"
                                     v-tooltip.top="getTooltipSegmento(seg)">
-                                    
-                                    <!-- Flecha si continúa de la semana previa -->
-                                    <i v-if="seg.continuaAntes" class="pi pi-angle-left mr-1 text-[0.65rem] opacity-80 shrink-0"></i>
+                                    <!-- Días de montaje y desmontaje: tramo claro de la barra -->
+                                    <span v-if="seg.montajePct" class="absolute inset-y-0 left-0 bg-white/35 pointer-events-none" :style="{ width: `${seg.montajePct}%` }"></span>
+                                    <span v-if="seg.desmontajePct" class="absolute inset-y-0 right-0 bg-white/35 pointer-events-none" :style="{ width: `${seg.desmontajePct}%` }"></span>
 
-                                    <!-- Icono de Montaje si inicia en este tramo -->
-                                    <span v-if="seg.esMontajeInicio"
-                                        class="w-4 h-4 rounded bg-black/25 flex items-center justify-center text-[0.6rem] mr-1.5 shrink-0"
-                                        title="Montaje previo (-1 día)">
-                                        <i class="pi pi-wrench text-[0.55rem]"></i>
-                                    </span>
+                                    <i v-if="seg.continuaAntes" class="relative pi pi-angle-left mr-1 text-xs opacity-80 shrink-0"></i>
+                                    <i :class="presentacionEstado(seg.evento.estado_codigo).icon" class="relative text-xs mr-1.5 shrink-0"></i>
 
                                     <!-- Título del Espacio y Cotización -->
-                                    <span class="truncate flex-1 uppercase tracking-tight text-[0.72rem] leading-none">
+                                    <span class="relative truncate flex-1 uppercase tracking-tight text-xs leading-none">
                                         {{ seg.evento.espacio_nombre }}
-                                        <span v-if="seg.spanCols >= 2" class="opacity-85 font-normal lowercase tracking-normal text-[0.68rem] ml-1.5">
+                                        <span v-if="seg.spanCols >= 2" class="opacity-85 font-normal tracking-normal ml-1.5">
                                             &bull; {{ seg.evento.cotizacion_codigo }}
                                         </span>
-                                        <span v-if="seg.spanCols >= 4" class="opacity-75 font-normal capitalize text-[0.68rem] ml-1.5">
+                                        <span v-if="seg.spanCols >= 4" class="opacity-75 font-normal normal-case ml-1.5">
                                             ({{ seg.evento.cliente }})
                                         </span>
                                     </span>
 
-                                    <!-- Icono de Desmontaje si finaliza en este tramo -->
-                                    <span v-if="seg.esDesmontajeFin"
-                                        class="w-4 h-4 rounded bg-black/25 flex items-center justify-center text-[0.6rem] ml-1.5 shrink-0"
-                                        title="Desmontaje posterior (+1 día)">
-                                        <i class="pi pi-truck text-[0.55rem]"></i>
-                                    </span>
-
-                                    <!-- Flecha si continúa a la siguiente semana -->
-                                    <i v-if="seg.continuaDespues" class="pi pi-angle-right ml-1 text-[0.65rem] opacity-80 shrink-0"></i>
+                                    <i v-if="seg.continuaDespues" class="relative pi pi-angle-right ml-1 text-xs opacity-80 shrink-0"></i>
                                 </div>
                             </div>
 
@@ -302,42 +295,33 @@
                         <div class="relative w-full h-full pointer-events-none p-2"
                             :style="{ minHeight: `${Math.max(100, 20 + semanaActivaCalculada.maxLanes * 36 + 10)}px` }">
                             <div v-for="seg in semanaActivaCalculada.segmentos" :key="seg.id"
-                                class="absolute h-[30px] pointer-events-auto cursor-pointer transition-all hover:brightness-110 hover:shadow-md flex items-center px-2.5 z-10 text-white font-bold text-xs select-none shadow-xs group"
+                                class="absolute h-[30px] pointer-events-auto cursor-pointer transition-all hover:brightness-110 hover:shadow-md flex items-center px-2.5 z-10 text-white font-bold text-xs select-none shadow-xs overflow-hidden"
                                 :class="[
-                                    seg.continuaAntes ? 'rounded-l-none border-l-2 border-white/60' : 'rounded-l-lg',
-                                    seg.continuaDespues ? 'rounded-r-none border-r-2 border-white/60' : 'rounded-r-lg'
+                                    colorEvento(seg.evento),
+                                    seg.continuaAntes ? 'rounded-l-none' : 'rounded-l-lg',
+                                    seg.continuaDespues ? 'rounded-r-none' : 'rounded-r-lg'
                                 ]"
                                 :style="{
                                     left: `calc(${(seg.startIndex * 100) / 7}% + 4px)`,
                                     width: `calc(${(seg.spanCols * 100) / 7}% - 8px)`,
-                                    top: `${10 + seg.lane * 36}px`,
-                                    backgroundColor: seg.evento.color
+                                    top: `${10 + seg.lane * 36}px`
                                 }"
                                 @click="abrirDetalle(seg.evento)"
                                 v-tooltip.top="getTooltipSegmento(seg)">
-                                
-                                <i v-if="seg.continuaAntes" class="pi pi-angle-left mr-1.5 text-xs opacity-80 shrink-0"></i>
+                                <span v-if="seg.montajePct" class="absolute inset-y-0 left-0 bg-white/35 pointer-events-none" :style="{ width: `${seg.montajePct}%` }"></span>
+                                <span v-if="seg.desmontajePct" class="absolute inset-y-0 right-0 bg-white/35 pointer-events-none" :style="{ width: `${seg.desmontajePct}%` }"></span>
 
-                                <span v-if="seg.esMontajeInicio"
-                                    class="w-5 h-5 rounded bg-black/25 flex items-center justify-center text-xs mr-2 shrink-0"
-                                    title="Montaje previo (-1 día)">
-                                    <i class="pi pi-wrench text-[0.65rem]"></i>
-                                </span>
+                                <i v-if="seg.continuaAntes" class="relative pi pi-angle-left mr-1.5 text-xs opacity-80 shrink-0"></i>
+                                <i :class="presentacionEstado(seg.evento.estado_codigo).icon" class="relative text-xs mr-2 shrink-0"></i>
 
-                                <span class="truncate flex-1 uppercase tracking-tight text-xs leading-none">
+                                <span class="relative truncate flex-1 uppercase tracking-tight text-xs leading-none">
                                     {{ seg.evento.espacio_nombre }}
-                                    <span class="opacity-90 font-normal lowercase tracking-normal text-[0.7rem] ml-2">
+                                    <span class="opacity-90 font-normal normal-case tracking-normal ml-2">
                                         &bull; {{ seg.evento.cotizacion_codigo }} &bull; {{ seg.evento.cliente }}
                                     </span>
                                 </span>
 
-                                <span v-if="seg.esDesmontajeFin"
-                                    class="w-5 h-5 rounded bg-black/25 flex items-center justify-center text-xs ml-2 shrink-0"
-                                    title="Desmontaje posterior (+1 día)">
-                                    <i class="pi pi-truck text-[0.65rem]"></i>
-                                </span>
-
-                                <i v-if="seg.continuaDespues" class="pi pi-angle-right ml-1.5 text-xs opacity-80 shrink-0"></i>
+                                <i v-if="seg.continuaDespues" class="relative pi pi-angle-right ml-1.5 text-xs opacity-80 shrink-0"></i>
                             </div>
 
                             <div v-if="semanaActivaCalculada.segmentos.length === 0" class="text-center py-10 text-surface-400 text-xs italic">
@@ -351,29 +335,23 @@
                         <div v-for="celda in celdasSemana" :key="'sem-col-' + celda.fechaIso"
                             class="p-2.5 flex flex-col gap-2"
                             :class="celda.esHoy ? 'bg-primary-50/15 dark:bg-primary-950/10' : ''">
-                            <span class="text-[0.68rem] font-bold text-surface-500 uppercase tracking-wider block text-center pb-1 border-b border-surface-100 dark:border-surface-800">
-                                {{ getEventosPorDia(celda.fechaIso).length }} ocupaciones
+                            <span class="text-xs font-bold text-surface-500 uppercase tracking-wider block text-center pb-1 border-b border-surface-100 dark:border-surface-800">
+                                {{ textoOcupaciones(getEventosPorDia(celda.fechaIso).length) }}
                             </span>
 
                             <div v-for="ev in getEventosPorDia(celda.fechaIso)" :key="'sem-col-ev-' + ev.id + '-' + celda.fechaIso"
                                 class="p-2 rounded-lg text-white font-bold text-xs cursor-pointer shadow-xs transition-transform hover:scale-[1.02]"
-                                :style="{ backgroundColor: ev.color }"
+                                :class="colorEvento(ev)"
                                 @click="abrirDetalle(ev)">
-                                <div class="uppercase tracking-tight font-black text-[0.7rem] leading-tight mb-0.5 truncate">
+                                <div class="uppercase tracking-tight font-black text-xs leading-tight mb-0.5 truncate">
                                     {{ ev.espacio_nombre }}
                                 </div>
-                                <div class="text-[0.65rem] opacity-90 truncate leading-snug">
+                                <div class="text-xs opacity-90 truncate leading-snug">
                                     {{ ev.cotizacion_codigo }}
                                 </div>
-                                <div class="mt-1 flex items-center gap-1">
-                                    <span v-if="celda.fechaIso === ev.fecha_montaje" class="text-[0.58rem] bg-black/25 px-1.5 py-0.5 rounded font-bold flex items-center gap-1">
-                                        <i class="pi pi-wrench text-[0.5rem]"></i> Montaje
-                                    </span>
-                                    <span v-else-if="celda.fechaIso === ev.fecha_desmontaje" class="text-[0.58rem] bg-black/25 px-1.5 py-0.5 rounded font-bold flex items-center gap-1">
-                                        <i class="pi pi-truck text-[0.5rem]"></i> Desmontaje
-                                    </span>
-                                    <span v-else class="text-[0.58rem] bg-white/25 px-1.5 py-0.5 rounded font-bold">
-                                        Evento
+                                <div class="mt-1">
+                                    <span class="text-xs px-1.5 py-0.5 rounded font-bold" :class="faseDelDia(ev, celda.fechaIso) === 'Evento' ? 'bg-white/25' : 'bg-black/25'">
+                                        {{ faseDelDia(ev, celda.fechaIso) }}
                                     </span>
                                 </div>
                             </div>
@@ -399,7 +377,7 @@
                     <Column field="espacio_nombre" header="Espacio Institucional" sortable>
                         <template #body="{ data }">
                             <div class="flex items-center gap-2.5">
-                                <span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" :style="{ backgroundColor: data.color }"></span>
+                                <span class="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs" :class="colorEvento(data)"></span>
                                 <span class="font-bold text-surface-900 dark:text-surface-0">{{ data.espacio_nombre }}</span>
                                 <Tag v-if="data.bloque_nombre" :value="'Bloque ' + data.bloque_nombre"
                                     :style="{ backgroundColor: (data.bloque_color || '#64748b') + '15', color: data.bloque_color || '#64748b' }"
@@ -417,6 +395,11 @@
                         <template #body="{ data }">
                             <div class="text-xs font-bold text-surface-800 dark:text-surface-100">{{ data.cliente }}</div>
                             <div v-if="data.contacto" class="text-xs text-surface-500">{{ data.contacto }}</div>
+                        </template>
+                    </Column>
+                    <Column header="Etapa" sortable field="estado_nombre">
+                        <template #body="{ data }">
+                            <Tag :value="data.estado_nombre" :icon="presentacionEstado(data.estado_codigo).icon" :severity="presentacionEstado(data.estado_codigo).severity" class="text-xs" />
                         </template>
                     </Column>
                     <Column header="Cronograma Oficial" sortable field="fecha_ini">
@@ -439,29 +422,19 @@
             </div>
 
             <!-- FOOTER LEYENDA INSTITUCIONAL -->
-            <div class="p-4 sm:px-5 border-t border-surface-200 dark:border-surface-800 flex flex-wrap items-center justify-between gap-3 text-xs text-surface-500 bg-surface-50/50 dark:bg-surface-800/30">
-                <div class="flex items-center gap-4 flex-wrap">
-                    <span class="font-bold uppercase text-[0.68rem] tracking-wider text-surface-700 dark:text-surface-300">Convenciones:</span>
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-3 h-3 rounded bg-primary text-primary-contrast flex items-center justify-center text-[0.55rem] font-bold"></span>
-                        <span>Día Actual</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-4 h-4 rounded bg-surface-200 dark:bg-surface-700 text-surface-700 dark:text-surface-300 flex items-center justify-center text-[0.6rem]">
-                            <i class="pi pi-wrench text-[0.55rem]"></i>
-                        </span>
-                        <span>Montaje previo (-1 día)</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-4 h-4 rounded bg-surface-200 dark:bg-surface-700 text-surface-700 dark:text-surface-300 flex items-center justify-center text-[0.6rem]">
-                            <i class="pi pi-truck text-[0.55rem]"></i>
-                        </span>
-                        <span>Desmontaje posterior (+1 día)</span>
-                    </div>
+            <div class="p-4 sm:px-5 border-t border-surface-200 dark:border-surface-800 flex flex-wrap items-center gap-4 text-xs text-surface-500 bg-surface-50/50 dark:bg-surface-800/30">
+                <span class="font-bold uppercase tracking-wider text-surface-700 dark:text-surface-300">Convenciones:</span>
+                <div v-for="etapa in etapasEnPeriodo" :key="etapa.codigo" class="flex items-center gap-1.5">
+                    <span class="w-4 h-4 rounded text-white flex items-center justify-center" :class="colorEvento({ estado_codigo: etapa.codigo })">
+                        <i :class="presentacionEstado(etapa.codigo).icon" class="text-xs"></i>
+                    </span>
+                    <span>{{ etapa.nombre }}</span>
                 </div>
-                <div class="italic text-surface-400">
-                    * Cada color agrupa todos los espacios correspondientes a un mismo evento confirmado.
+                <div class="flex items-center gap-1.5">
+                    <span class="w-6 h-3 rounded-sm bg-surface-500 overflow-hidden flex"><span class="w-2 h-full bg-white/35"></span></span>
+                    <span>Tramo claro: montaje y desmontaje</span>
                 </div>
+                <span class="italic text-surface-400 ml-auto">Naranja: a cargo de Comercial · Azul: revisión de UAF o Legal</span>
             </div>
 
         </div>
@@ -470,12 +443,18 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
-import { useToast } from 'primevue/usetoast';
+import { useAvisar } from '@/composables/useAvisar';
+import { presentacionEstado } from '@/utils/cotizacionProcesos';
 import espacioServices from '@/services/espacio.services';
 import bloqueServices from '@/services/bloque.services';
 import ModalDetalleOcupacion from '@/components/espacios/ModalDetalleOcupacion.vue';
 
-const toast = useToast();
+const avisar = useAvisar();
+
+// Color de la barra por la etapa del expediente (regla de color de los Tag: warn = Comercial, info = UAF / Legal)
+const COLOR_BARRA = { warn: 'bg-amber-600', info: 'bg-sky-600', primary: 'bg-primary', success: 'bg-emerald-600', secondary: 'bg-surface-500' };
+// Carriles visibles por semana en la vista Mes; el resto se resume en "+N más"
+const MAX_CARRILES_MES = 4;
 
 // Estado general reactivo (Completamente dinámico desde base de datos y fecha del sistema)
 const cargando = ref(false);
@@ -534,22 +513,25 @@ const cargarEventos = async () => {
         eventos.value = data?.eventos || [];
     } catch (e) {
         console.error('Error al cargar calendario de espacios:', e);
-        toast.add({
-            severity: 'error',
-            summary: 'Error',
-            detail: 'No se pudo cargar el calendario de ocupación.',
-            life: 4000
-        });
+        avisar({ titulo: 'Error', mensaje: 'No se pudo cargar el calendario de ocupación.', severity: 'danger', icono: 'pi pi-times-circle' });
     } finally {
         cargando.value = false;
     }
 };
 
-// Título del período (ej: "Noviembre 2026")
+// Mes de la fecha de referencia (las métricas siempre son del mes)
+const tituloMes = computed(() => `${nombresMeses[fechaReferencia.value.getMonth()]} ${fechaReferencia.value.getFullYear()}`);
+
+// Título del período: "Noviembre 2026" o, en la vista Semana, "13 – 19 Diciembre 2026"
 const tituloPeriodo = computed(() => {
-    const mesNombre = nombresMeses[fechaReferencia.value.getMonth()];
-    const anio = fechaReferencia.value.getFullYear();
-    return `${mesNombre} ${anio}`;
+    if (vistaActual.value === 'semana') {
+        const [ini, fin] = [celdasSemana.value[0], celdasSemana.value[6]];
+        const [dIni, dFin] = [new Date(ini.fechaIso + 'T00:00:00'), new Date(fin.fechaIso + 'T00:00:00')];
+        const mesIni = dIni.getMonth() === dFin.getMonth() ? '' : ` ${nombresMeses[dIni.getMonth()]}`;
+        const anioIni = dIni.getFullYear() === dFin.getFullYear() ? '' : ` ${dIni.getFullYear()}`;
+        return `${ini.dia}${mesIni}${anioIni} – ${fin.dia} ${nombresMeses[dFin.getMonth()]} ${dFin.getFullYear()}`;
+    }
+    return tituloMes.value;
 });
 
 // Navegación
@@ -594,6 +576,23 @@ const eventosFiltrados = computed(() => {
         return true;
     });
 });
+
+// Primer y último día que ocupa el espacio (con o sin montaje y desmontaje, según el filtro)
+const inicioOcupacion = (ev) => (incluirMontajeDesmontaje.value ? ev.fecha_montaje : ev.fecha_ini);
+const finOcupacion = (ev) => (incluirMontajeDesmontaje.value ? ev.fecha_desmontaje : ev.fecha_fin);
+
+const colorEvento = (ev) => COLOR_BARRA[presentacionEstado(ev.estado_codigo).severity] || COLOR_BARRA.secondary;
+
+// Etapas de los expedientes del período, para la leyenda (nombre desde el catálogo vía API)
+const etapasEnPeriodo = computed(() => {
+    const etapas = new Map();
+    eventosFiltrados.value.forEach((ev) => ev.estado_codigo && etapas.set(ev.estado_codigo, { codigo: ev.estado_codigo, nombre: ev.estado_nombre }));
+    return [...etapas.values()];
+});
+
+const textoOcupaciones = (n) => `${n} ${n === 1 ? 'ocupación' : 'ocupaciones'}`;
+
+const faseDelDia = (ev, fechaIso) => (fechaIso < ev.fecha_ini ? 'Montaje' : fechaIso > ev.fecha_fin ? 'Desmontaje' : 'Evento');
 
 // Métricas Bento calculadas en tiempo real para el período activo
 const metricasPeriodo = computed(() => {
@@ -718,7 +717,6 @@ const celdasSemana = computed(() => {
         semana.push({
             dia: d.getDate(),
             nombreDia: diasSemana[i].corto,
-            nombreDiaLargo: diasSemana[i].largo,
             fechaIso: iso,
             esHoy: iso === hoyIso
         });
@@ -726,222 +724,85 @@ const celdasSemana = computed(() => {
     return semana;
 });
 
-// Agrupación de celdas en semanas con cálculo de segmentos horizontales continuos y carriles (lane packing)
+/**
+ * Barras de una semana (7 días contiguos): un tramo por ocupación, con el % de días de montaje y desmontaje que
+ * cubre, y su carril (lane packing) para que no se encimen.
+ */
+const segmentosDeSemana = (dias) => {
+    const inicioSemana = dias[0].fechaIso;
+    const finSemana = dias[6].fechaIso;
+    const segmentos = [];
+
+    eventosFiltrados.value.forEach((ev) => {
+        const desde = inicioOcupacion(ev);
+        const hasta = finOcupacion(ev);
+        if (desde > finSemana || hasta < inicioSemana) return;
+
+        const startIndex = desde < inicioSemana ? 0 : dias.findIndex((d) => d.fechaIso === desde);
+        const endIndex = hasta > finSemana ? 6 : dias.findIndex((d) => d.fechaIso === hasta);
+        const spanCols = endIndex - startIndex + 1;
+        const tramo = dias.slice(startIndex, endIndex + 1);
+
+        segmentos.push({
+            id: `${ev.id}-${inicioSemana}`,
+            evento: ev,
+            startIndex,
+            endIndex,
+            spanCols,
+            continuaAntes: desde < inicioSemana,
+            continuaDespues: hasta > finSemana,
+            montajePct: (tramo.filter((d) => d.fechaIso < ev.fecha_ini).length * 100) / spanCols,
+            desmontajePct: (tramo.filter((d) => d.fechaIso > ev.fecha_fin).length * 100) / spanCols,
+            lane: 0
+        });
+    });
+
+    // Primero los que empiezan antes; a igual inicio, los más largos
+    segmentos.sort((a, b) => a.startIndex - b.startIndex || b.spanCols - a.spanCols);
+
+    const carriles = [];
+    segmentos.forEach((seg) => {
+        let lane = 0;
+        while (carriles[lane]?.slice(seg.startIndex, seg.endIndex + 1).some(Boolean)) lane++;
+        carriles[lane] = carriles[lane] || Array(7).fill(false);
+        carriles[lane].fill(true, seg.startIndex, seg.endIndex + 1);
+        seg.lane = lane;
+    });
+
+    return { dias, segmentos, maxLanes: carriles.length };
+};
+
+// Semanas de la vista Mes, con las ocupaciones que no caben en cada día
 const semanasMes = computed(() => {
     const celdas = celdasMes.value;
-    const totalSemanas = Math.ceil(celdas.length / 7);
     const semanas = [];
-
-    for (let s = 0; s < totalSemanas; s++) {
-        const diasSemanaActual = celdas.slice(s * 7, s * 7 + 7);
-        if (diasSemanaActual.length < 7) break;
-
-        const fechaInicioSemana = diasSemanaActual[0].fechaIso;
-        const fechaFinSemana = diasSemanaActual[6].fechaIso;
-
-        const segmentosSemana = [];
-
-        eventosFiltrados.value.forEach(ev => {
-            const evStart = incluirMontajeDesmontaje.value ? ev.fecha_montaje : ev.fecha_ini;
-            const evEnd = incluirMontajeDesmontaje.value ? ev.fecha_desmontaje : ev.fecha_fin;
-
-            // Verificar si el evento interseca con el rango de esta semana
-            if (evStart <= fechaFinSemana && evEnd >= fechaInicioSemana) {
-                let startIndex = 0;
-                let continuaAntes = false;
-                if (evStart >= fechaInicioSemana) {
-                    const idx = diasSemanaActual.findIndex(d => d.fechaIso === evStart);
-                    startIndex = idx !== -1 ? idx : 0;
-                } else {
-                    continuaAntes = true;
-                }
-
-                let endIndex = 6;
-                let continuaDespues = false;
-                if (evEnd <= fechaFinSemana) {
-                    const idx = diasSemanaActual.findIndex(d => d.fechaIso === evEnd);
-                    endIndex = idx !== -1 ? idx : 6;
-                } else {
-                    continuaDespues = true;
-                }
-
-                const spanCols = Math.max(1, endIndex - startIndex + 1);
-
-                segmentosSemana.push({
-                    id: `${ev.id}-sem-${s}`,
-                    evento: ev,
-                    startIndex,
-                    endIndex,
-                    spanCols,
-                    continuaAntes,
-                    continuaDespues,
-                    esMontajeInicio: incluirMontajeDesmontaje.value && evStart === ev.fecha_montaje && !continuaAntes,
-                    esDesmontajeFin: incluirMontajeDesmontaje.value && evEnd === ev.fecha_desmontaje && !continuaDespues,
-                    lane: 0
-                });
-            }
+    for (let s = 0; s * 7 < celdas.length; s++) {
+        const semana = segmentosDeSemana(celdas.slice(s * 7, s * 7 + 7));
+        const ocultos = Array(7).fill(0);
+        semana.segmentos.filter((seg) => seg.lane >= MAX_CARRILES_MES).forEach((seg) => {
+            for (let col = seg.startIndex; col <= seg.endIndex; col++) ocultos[col]++;
         });
-
-        // Ordenar segmentos: primero inicio más temprano, luego los más largos
-        segmentosSemana.sort((a, b) => {
-            if (a.startIndex !== b.startIndex) return a.startIndex - b.startIndex;
-            return b.spanCols - a.spanCols;
-        });
-
-        // Algoritmo de empaquetado de carriles (lane packing) para evitar colisiones verticales
-        const lanesOcupados = [];
-
-        segmentosSemana.forEach(seg => {
-            let laneIndex = 0;
-            while (true) {
-                if (!lanesOcupados[laneIndex]) {
-                    lanesOcupados[laneIndex] = Array(7).fill(false);
-                }
-
-                let colision = false;
-                for (let col = seg.startIndex; col <= seg.endIndex; col++) {
-                    if (lanesOcupados[laneIndex][col]) {
-                        colision = true;
-                        break;
-                    }
-                }
-
-                if (!colision) {
-                    for (let col = seg.startIndex; col <= seg.endIndex; col++) {
-                        lanesOcupados[laneIndex][col] = true;
-                    }
-                    seg.lane = laneIndex;
-                    break;
-                }
-
-                laneIndex++;
-            }
-        });
-
-        semanas.push({
-            numero: s + 1,
-            dias: diasSemanaActual,
-            fechaInicio: fechaInicioSemana,
-            fechaFin: fechaFinSemana,
-            segmentos: segmentosSemana,
-            maxLanes: lanesOcupados.length
-        });
+        semanas.push({ ...semana, numero: s + 1, ocultos });
     }
-
     return semanas;
 });
 
-// Segmentos continuos para la semana activa en Vista Semana
-const semanaActivaCalculada = computed(() => {
-    const dias = celdasSemana.value;
-    if (dias.length < 7) return null;
+const altoSemanaMes = (semana) => Math.max(125, 42 + Math.min(semana.maxLanes, MAX_CARRILES_MES) * 28 + (semana.ocultos.some(Boolean) ? 24 : 10));
 
-    const fechaInicioSemana = dias[0].fechaIso;
-    const fechaFinSemana = dias[6].fechaIso;
-
-    const segmentos = [];
-
-    eventosFiltrados.value.forEach(ev => {
-        const evStart = incluirMontajeDesmontaje.value ? ev.fecha_montaje : ev.fecha_ini;
-        const evEnd = incluirMontajeDesmontaje.value ? ev.fecha_desmontaje : ev.fecha_fin;
-
-        if (evStart <= fechaFinSemana && evEnd >= fechaInicioSemana) {
-            let startIndex = 0;
-            let continuaAntes = false;
-            if (evStart >= fechaInicioSemana) {
-                const idx = dias.findIndex(d => d.fechaIso === evStart);
-                startIndex = idx !== -1 ? idx : 0;
-            } else {
-                continuaAntes = true;
-            }
-
-            let endIndex = 6;
-            let continuaDespues = false;
-            if (evEnd <= fechaFinSemana) {
-                const idx = dias.findIndex(d => d.fechaIso === evEnd);
-                endIndex = idx !== -1 ? idx : 6;
-            } else {
-                continuaDespues = true;
-            }
-
-            const spanCols = Math.max(1, endIndex - startIndex + 1);
-
-            segmentos.push({
-                id: `sem-act-${ev.id}`,
-                evento: ev,
-                startIndex,
-                endIndex,
-                spanCols,
-                continuaAntes,
-                continuaDespues,
-                esMontajeInicio: incluirMontajeDesmontaje.value && evStart === ev.fecha_montaje && !continuaAntes,
-                esDesmontajeFin: incluirMontajeDesmontaje.value && evEnd === ev.fecha_desmontaje && !continuaDespues,
-                lane: 0
-            });
-        }
-    });
-
-    segmentos.sort((a, b) => {
-        if (a.startIndex !== b.startIndex) return a.startIndex - b.startIndex;
-        return b.spanCols - a.spanCols;
-    });
-
-    const lanesOcupados = [];
-    segmentos.forEach(seg => {
-        let laneIndex = 0;
-        while (true) {
-            if (!lanesOcupados[laneIndex]) {
-                lanesOcupados[laneIndex] = Array(7).fill(false);
-            }
-            let colision = false;
-            for (let col = seg.startIndex; col <= seg.endIndex; col++) {
-                if (lanesOcupados[laneIndex][col]) {
-                    colision = true;
-                    break;
-                }
-            }
-            if (!colision) {
-                for (let col = seg.startIndex; col <= seg.endIndex; col++) {
-                    lanesOcupados[laneIndex][col] = true;
-                }
-                seg.lane = laneIndex;
-                break;
-            }
-            laneIndex++;
-        }
-    });
-
-    return {
-        dias,
-        segmentos,
-        maxLanes: lanesOcupados.length
-    };
-});
+// Barras de la semana activa en la vista Semana
+const semanaActivaCalculada = computed(() => segmentosDeSemana(celdasSemana.value));
 
 // Tooltip enriquecido para barras continuas
 const getTooltipSegmento = (seg) => {
     const ev = seg.evento;
-    const diasTotal = incluirMontajeDesmontaje.value 
-        ? `${formatFecha(ev.fecha_montaje)} al ${formatFecha(ev.fecha_desmontaje)} (con montaje/desmontaje)`
-        : `${formatFecha(ev.fecha_ini)} al ${formatFecha(ev.fecha_fin)}`;
-    return `${ev.espacio_nombre} (${ev.bloque_nombre || 'Sin Bloque'})\nPeríodo: ${diasTotal}\nCotización: ${ev.cotizacion_codigo} - ${ev.cliente}\nClic para ver detalles completos`;
+    const montaje = ev.fecha_montaje !== ev.fecha_ini || ev.fecha_desmontaje !== ev.fecha_fin
+        ? `\nMontaje: ${formatFecha(ev.fecha_montaje)} · Desmontaje: ${formatFecha(ev.fecha_desmontaje)}`
+        : '';
+    return `${ev.espacio_nombre} (${ev.bloque_nombre || 'Sin bloque'})\nEvento: ${formatFecha(ev.fecha_ini)} al ${formatFecha(ev.fecha_fin)}${montaje}\n${ev.cotizacion_codigo} - ${ev.cliente}\nEtapa: ${ev.estado_nombre || '-'}`;
 };
 
-// Obtener los eventos que caen en una fecha ISO específica
-const getEventosPorDia = (fechaIso) => {
-    return eventosFiltrados.value.filter(ev => {
-        const fechaInicioOcupacion = incluirMontajeDesmontaje.value ? ev.fecha_montaje : ev.fecha_ini;
-        const fechaFinOcupacion = incluirMontajeDesmontaje.value ? ev.fecha_desmontaje : ev.fecha_fin;
-        return fechaIso >= fechaInicioOcupacion && fechaIso <= fechaFinOcupacion;
-    });
-};
-
-const getTooltipEvento = (ev, fechaIso) => {
-    let tipoDia = 'Día de Evento';
-    if (fechaIso === ev.fecha_montaje) tipoDia = 'Montaje previo';
-    if (fechaIso === ev.fecha_desmontaje) tipoDia = 'Desmontaje posterior';
-    return `${ev.espacio_nombre} (${tipoDia})\n${ev.cotizacion_codigo} - ${ev.cliente}\nDel ${ev.fecha_ini} al ${ev.fecha_fin}`;
-};
+// Ocupaciones que caen en una fecha ISO específica
+const getEventosPorDia = (fechaIso) => eventosFiltrados.value.filter((ev) => fechaIso >= inicioOcupacion(ev) && fechaIso <= finOcupacion(ev));
 
 const abrirDetalle = (evento) => {
     eventoSeleccionado.value = evento;

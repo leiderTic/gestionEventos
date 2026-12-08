@@ -170,6 +170,44 @@ class Cotizacion extends Model
     }
 
     /**
+     * Días que el expediente ocupa sus espacios (Y-m-d), de montaje a desmontaje: los del Acta (primera
+     * actividad de montaje, última de desmontaje); sin Acta, los de la nota de respuesta de arrendamiento;
+     * sin ninguno, solo los días del evento. Requiere documentos.acta.condiciones cargados.
+     */
+    public function periodoOcupacion(): array
+    {
+        $condiciones = $this->documentos->firstWhere('codigo_tipo', 'ACTA_REUNION_OPERATIVA')?->acta?->condiciones ?? collect();
+        $nota = $this->documentos->firstWhere('codigo_tipo', 'RESPUESTA_ARRENDAMIENTO')?->snapshot_datos ?? [];
+        $ymd = fn($f) => $f ? \Carbon\Carbon::parse($f)->toDateString() : null;
+        $deFase = fn(string $fase) => $condiciones->whereIn('codigo', ActaCondicion::codigosDeFase($fase))->filter(fn($c) => $c->fecha_desde);
+
+        $montaje = $ymd($deFase('montaje')->min('fecha_desde')) ?? $ymd($nota['fecha_montaje'] ?? null) ?? $ymd($this->fecha_ini);
+        $desmontaje = $ymd($deFase('desmontaje')->map(fn($c) => $c->fecha_hasta ?? $c->fecha_desde)->max())
+            ?? $ymd($nota['fecha_desmontaje'] ?? null) ?? $ymd($this->fecha_fin);
+
+        return [
+            'montaje' => min($montaje, $ymd($this->fecha_ini)),
+            'desmontaje' => max($desmontaje, $ymd($this->fecha_fin)),
+        ];
+    }
+
+    /**
+     * Expedientes cuyo periodo de ocupación (periodoOcupacion) puede cruzar el rango: compara con la fecha
+     * más temprana y la más tardía entre evento, Acta y nota (filtro amplio; el exacto lo hace periodoOcupacion).
+     */
+    public function scopeOcupacionCruza($query, string $desde, string $hasta)
+    {
+        $documento = fn(string $tipo) => "FROM cotizacion_documentos d WHERE d.cotizacion_id = cotizaciones.id AND d.codigo_tipo = '{$tipo}'";
+        $acta = fn(string $fase, string $columna) => "(SELECT {$columna} FROM acta_condiciones ac JOIN actas a ON a.id = ac.acta_id JOIN cotizacion_documentos d ON d.id = a.cotizacion_documento_id"
+            . " WHERE d.cotizacion_id = cotizaciones.id AND ac.codigo IN ('" . implode("','", ActaCondicion::codigosDeFase($fase)) . "'))";
+        $nota = fn(string $clave, string $agregado) => "(SELECT {$agregado}(NULLIF(d.snapshot_datos->>'{$clave}', '')::date) " . $documento('RESPUESTA_ARRENDAMIENTO') . ')';
+
+        return $query
+            ->whereRaw('LEAST(cotizaciones.fecha_ini, ' . $acta('montaje', 'MIN(ac.fecha_desde)') . ', ' . $nota('fecha_montaje', 'MIN') . ') <= ?', [$hasta])
+            ->whereRaw('GREATEST(cotizaciones.fecha_fin, ' . $acta('desmontaje', 'MAX(COALESCE(ac.fecha_hasta, ac.fecha_desde))') . ', ' . $nota('fecha_desmontaje', 'MAX') . ') >= ?', [$desde]);
+    }
+
+    /**
      * Calcula los montos sin persistirlos.
      * Útil para vistas previas o auditoría previa al guardado.
      */

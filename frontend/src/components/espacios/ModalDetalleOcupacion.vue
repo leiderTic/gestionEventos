@@ -6,8 +6,7 @@
 
         <template #header>
             <div class="flex items-center gap-3 w-full pr-4">
-                <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm border border-surface-200 dark:border-surface-700"
-                    :style="{ backgroundColor: (evento?.color || '#3b82f6') + '20', color: evento?.color || '#3b82f6' }">
+                <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-sm border border-surface-200 dark:border-surface-700 bg-primary/10 text-primary">
                     <i class="pi pi-building text-xl"></i>
                 </div>
                 <div class="flex flex-col min-w-0 flex-1">
@@ -16,8 +15,8 @@
                             {{ evento?.espacio_nombre || 'Espacio Reservado' }}
                         </span>
                         <Tag v-if="evento?.bloque_nombre" :value="'Bloque ' + evento.bloque_nombre"
-                            :style="{ backgroundColor: (evento.bloque_color || '#64748b') + '15', color: evento.bloque_color || '#64748b', borderColor: (evento.bloque_color || '#64748b') + '40' }"
-                            class="text-xs !py-0.5 !px-2 font-bold uppercase border" />
+                            :style="evento.bloque_color ? { backgroundColor: evento.bloque_color + '15', color: evento.bloque_color, borderColor: evento.bloque_color + '40' } : {}"
+                            severity="secondary" class="text-xs !py-0.5 !px-2 font-bold uppercase border" />
                     </div>
                     <span class="text-xs font-semibold text-surface-600 dark:text-surface-400 truncate mt-0.5">
                         {{ evento?.cotizacion_codigo }} &bull; {{ evento?.tipo_evento || 'Evento' }}
@@ -34,9 +33,9 @@
                     {{ evento.cotizacion_descripcion || 'Sin descripción' }}
                 </div>
                 <div class="flex items-center justify-between mt-3 pt-3 border-t border-surface-100 dark:border-surface-700 text-xs">
-                    <span class="font-semibold text-surface-600 dark:text-surface-400">Estado de Reserva:</span>
-                    <Tag :severity="evento.estado === 'confirmada' ? 'success' : 'info'"
-                        :value="evento.estado === 'confirmada' ? 'Reserva Confirmada' : 'En Gestión'"
+                    <span class="font-semibold text-surface-600 dark:text-surface-400">Etapa del expediente:</span>
+                    <Tag :value="evento.estado_nombre || 'Sin etapa'" :icon="presentacionEstado(evento.estado_codigo).icon"
+                        :severity="presentacionEstado(evento.estado_codigo).severity"
                         class="text-xs !py-0.5 !px-2 font-bold uppercase" />
                 </div>
             </div>
@@ -45,13 +44,13 @@
             <div class="p-4 bg-surface-0 dark:bg-surface-800 rounded-xl border border-surface-200 dark:border-surface-700 shadow-xs space-y-2.5">
                 <div class="text-xs font-bold text-surface-500 uppercase tracking-wider">Cronograma de Ocupación</div>
 
-                <!-- Montaje -->
-                <div class="flex items-center justify-between p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-700/40">
+                <!-- Montaje (solo si empieza antes del evento) -->
+                <div v-if="evento.fecha_montaje !== evento.fecha_ini" class="flex items-center justify-between p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-700/40">
                     <div class="flex items-center gap-2.5">
                         <div class="w-6 h-6 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                             <i class="pi pi-wrench text-xs"></i>
                         </div>
-                        <span class="text-xs text-surface-700 dark:text-surface-300 font-bold">Día de Montaje</span>
+                        <span class="text-xs text-surface-700 dark:text-surface-300 font-bold">Montaje desde</span>
                     </div>
                     <span class="font-bold text-xs text-surface-900 dark:text-surface-0">
                         {{ formatFechaTexto(evento.fecha_montaje) }}
@@ -71,13 +70,13 @@
                     </span>
                 </div>
 
-                <!-- Desmontaje -->
-                <div class="flex items-center justify-between p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-700/40">
+                <!-- Desmontaje (solo si termina después del evento) -->
+                <div v-if="evento.fecha_desmontaje !== evento.fecha_fin" class="flex items-center justify-between p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-700/40">
                     <div class="flex items-center gap-2.5">
                         <div class="w-6 h-6 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                             <i class="pi pi-truck text-xs"></i>
                         </div>
-                        <span class="text-xs text-surface-700 dark:text-surface-300 font-bold">Día de Desmontaje</span>
+                        <span class="text-xs text-surface-700 dark:text-surface-300 font-bold">Desmontaje hasta</span>
                     </div>
                     <span class="font-bold text-xs text-surface-900 dark:text-surface-0">
                         {{ formatFechaTexto(evento.fecha_desmontaje) }}
@@ -115,6 +114,7 @@
 
 <script setup>
 import { useRouter } from 'vue-router';
+import { presentacionEstado } from '@/utils/cotizacionProcesos';
 
 const props = defineProps({
     visible: {
@@ -142,6 +142,6 @@ const formatFechaTexto = (fechaStr) => {
 
 const irACotizacion = (id) => {
     emit('update:visible', false);
-    router.push(`/admin/cotizaciones/${id}`);
+    router.push({ name: 'cotizacionDetalle', params: { id } });
 };
 </script>

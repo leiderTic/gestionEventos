@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Acta;
 use App\Models\ActaAsistente;
+use App\Models\ActaCondicion;
 use App\Models\Cliente;
 use App\Models\Cotizacion;
 use App\Models\Estado;
@@ -114,16 +115,6 @@ class DocumentoCotizacionController extends Controller
     private const REGISTRO_ASISTENTE_ACTA = [
         ActaAsistente::ORGANIZADOR => 'cliente_id',
         ActaAsistente::CFCM => 'user_id',
-    ];
-
-    private const FECHA_CONDICION_ACTA = [
-        'ENTREGA_AMBIENTES' => 'montaje',
-        'MONTAJE' => 'montaje',
-        'INGRESO_ORGANIZADORES' => 'evento',
-        'INGRESO_PUBLICO' => 'evento',
-        'DESARROLLO_EVENTO' => 'evento',
-        'DESMONTAJE' => 'desmontaje',
-        'DEVOLUCION' => 'desmontaje',
     ];
 
     /**
@@ -1329,7 +1320,7 @@ class DocumentoCotizacionController extends Controller
                 'hora_conclusion' => $hora($c->hora_conclusion),
             ])->values()
             : collect($estatico['actividades_condiciones'] ?? [])->map(function ($a) use ($fechasCondicion) {
-                [$desde, $hasta] = $fechasCondicion[self::FECHA_CONDICION_ACTA[$a['codigo'] ?? ''] ?? ''] ?? [null, null];
+                [$desde, $hasta] = $fechasCondicion[ActaCondicion::FASE[$a['codigo'] ?? ''] ?? ''] ?? [null, null];
                 return [
                     'codigo' => $a['codigo'] ?? null,
                     'actividad_nombre' => $a['nombre'] ?? '',
