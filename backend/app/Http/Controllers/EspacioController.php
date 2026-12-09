@@ -257,8 +257,6 @@ class EspacioController extends Controller
         ])
         ->whereNull('deleted_at')
         ->where('vencido', false)
-        // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
-        ->where(Cotizacion::condicionOcupacion('cotizaciones'))
         // De montaje a desmontaje (Acta, si no la nota de arrendamiento)
         ->ocupacionCruza($fechaDesde, $fechaHasta);
 
@@ -273,6 +271,16 @@ class EspacioController extends Controller
         }
 
         $cotizaciones = $query->orderBy('fecha_ini')->get();
+        // Reservadas: UAF validó al menos el anticipo mínimo (las demás aún no bloquean el espacio)
+        $reservadas = Cotizacion::whereIn('id', $cotizaciones->pluck('id'))
+            ->where(Cotizacion::condicionOcupacion('cotizaciones'))
+            ->pluck('id')
+            ->flip();
+        // El calendario lo ven todos; el expediente solo quien puede abrirlo (Cotizacion::scopeVisiblePara)
+        $abribles = Cotizacion::whereIn('id', $cotizaciones->pluck('id'))
+            ->visiblePara($request->user())
+            ->pluck('id')
+            ->flip();
 
         $eventos = [];
         foreach ($cotizaciones as $c) {
@@ -318,6 +326,8 @@ class EspacioController extends Controller
                     'fecha_desmontaje' => $periodo['desmontaje'],
                     'estado_codigo' => $c->estado?->codigo,
                     'estado_nombre' => $c->estado?->nombre,
+                    'reservada' => $reservadas->has($c->id),
+                    'puede_abrir' => $abribles->has($c->id),
                 ];
             }
         }

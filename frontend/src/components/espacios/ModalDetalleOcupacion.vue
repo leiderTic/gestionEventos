@@ -38,6 +38,11 @@
                         :severity="presentacionEstado(evento.estado_codigo).severity"
                         class="text-xs !py-0.5 !px-2 font-bold uppercase" />
                 </div>
+                <div class="flex items-center justify-between mt-2 text-xs">
+                    <span class="font-semibold text-surface-600 dark:text-surface-400">Espacio:</span>
+                    <Tag :value="evento.reservada ? 'Reservado' : 'Sin reservar'" :severity="evento.reservada ? 'danger' : 'success'"
+                        :icon="evento.reservada ? 'pi pi-lock' : 'pi pi-lock-open'" class="text-xs !py-0.5 !px-2 font-bold uppercase" />
+                </div>
             </div>
 
             <!-- Cronograma Completo (Montaje, Evento, Desmontaje) -->
@@ -105,7 +110,7 @@
         <template #footer>
             <div class="flex items-center justify-between w-full px-6 py-3.5 border-t border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-800">
                 <Button label="Cerrar" severity="secondary" text @click="$emit('update:visible', false)" class="text-xs font-bold" />
-                <Button v-if="evento?.cotizacion_id" label="Ver Expediente de Cotización" icon="pi pi-external-link" size="small"
+                <Button v-if="evento?.cotizacion_id && evento.puede_abrir" label="Ver Expediente de Cotización" icon="pi pi-external-link" size="small"
                     class="text-xs font-bold" @click="irACotizacion(evento.cotizacion_id)" />
             </div>
         </template>

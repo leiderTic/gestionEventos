@@ -16,7 +16,7 @@
                         <span class="text-xs font-semibold text-surface-500 font-normal">espacio{{ metricasPeriodo.totalEspacios === 1 ? '' : 's' }}</span>
                     </div>
                     <span class="text-xs text-surface-500 dark:text-surface-400 block truncate mt-0.5">
-                        con ocupación en {{ tituloMes }}
+                        con anticipo validado en {{ tituloMes }}
                     </span>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/20 shadow-xs">
@@ -35,7 +35,7 @@
                         <span class="text-xs font-semibold text-surface-500 font-normal">días</span>
                     </div>
                     <span class="text-xs text-surface-500 dark:text-surface-400 block truncate mt-0.5">
-                        con eventos o montaje en el mes
+                        reservados (evento o montaje) en el mes
                     </span>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/20 shadow-xs">
@@ -54,7 +54,7 @@
                         <span class="text-xs font-semibold text-surface-500 font-normal">evento{{ metricasPeriodo.totalCotizaciones === 1 ? '' : 's' }}</span>
                     </div>
                     <span class="text-xs text-surface-500 dark:text-surface-400 block truncate mt-0.5">
-                        con anticipo validado por UAF
+                        {{ metricasPeriodo.totalEnCotizacion }} más en cotización
                     </span>
                 </div>
                 <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20 shadow-xs">
@@ -424,17 +424,19 @@
             <!-- FOOTER LEYENDA INSTITUCIONAL -->
             <div class="p-4 sm:px-5 border-t border-surface-200 dark:border-surface-800 flex flex-wrap items-center gap-4 text-xs text-surface-500 bg-surface-50/50 dark:bg-surface-800/30">
                 <span class="font-bold uppercase tracking-wider text-surface-700 dark:text-surface-300">Convenciones:</span>
-                <div v-for="etapa in etapasEnPeriodo" :key="etapa.codigo" class="flex items-center gap-1.5">
-                    <span class="w-4 h-4 rounded text-white flex items-center justify-center" :class="colorEvento({ estado_codigo: etapa.codigo })">
-                        <i :class="presentacionEstado(etapa.codigo).icon" class="text-xs"></i>
-                    </span>
-                    <span>{{ etapa.nombre }}</span>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-4 h-4 rounded" :class="colorEvento({ reservada: false })"></span>
+                    <span>En cotización: anticipo sin validar (no bloquea el espacio)</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="w-4 h-4 rounded" :class="colorEvento({ reservada: true })"></span>
+                    <span>Reservado: anticipo validado por UAF</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="w-6 h-3 rounded-sm bg-surface-500 overflow-hidden flex"><span class="w-2 h-full bg-white/35"></span></span>
                     <span>Tramo claro: montaje y desmontaje</span>
                 </div>
-                <span class="italic text-surface-400 ml-auto">Naranja: a cargo de Comercial · Azul: revisión de UAF o Legal</span>
+                <span class="italic text-surface-400 ml-auto">El ícono de cada barra indica la etapa del expediente</span>
             </div>
 
         </div>
@@ -452,7 +454,9 @@ import ModalDetalleOcupacion from '@/components/espacios/ModalDetalleOcupacion.v
 const avisar = useAvisar();
 
 // Color de la barra por la etapa del expediente (regla de color de los Tag: warn = Comercial, info = UAF / Legal)
-const COLOR_BARRA = { warn: 'bg-amber-600', info: 'bg-sky-600', primary: 'bg-primary', success: 'bg-emerald-600', secondary: 'bg-surface-500' };
+// Verde: cotización sin anticipo validado (no bloquea el espacio) · Rojo: reservada (UAF validó el anticipo mínimo)
+const COLOR_RESERVADA = 'bg-red-600';
+const COLOR_EN_COTIZACION = 'bg-emerald-600';
 // Carriles visibles por semana en la vista Mes; el resto se resume en "+N más"
 const MAX_CARRILES_MES = 4;
 
@@ -581,14 +585,7 @@ const eventosFiltrados = computed(() => {
 const inicioOcupacion = (ev) => (incluirMontajeDesmontaje.value ? ev.fecha_montaje : ev.fecha_ini);
 const finOcupacion = (ev) => (incluirMontajeDesmontaje.value ? ev.fecha_desmontaje : ev.fecha_fin);
 
-const colorEvento = (ev) => COLOR_BARRA[presentacionEstado(ev.estado_codigo).severity] || COLOR_BARRA.secondary;
-
-// Etapas de los expedientes del período, para la leyenda (nombre desde el catálogo vía API)
-const etapasEnPeriodo = computed(() => {
-    const etapas = new Map();
-    eventosFiltrados.value.forEach((ev) => ev.estado_codigo && etapas.set(ev.estado_codigo, { codigo: ev.estado_codigo, nombre: ev.estado_nombre }));
-    return [...etapas.values()];
-});
+const colorEvento = (ev) => (ev.reservada ? COLOR_RESERVADA : COLOR_EN_COTIZACION);
 
 const textoOcupaciones = (n) => `${n} ${n === 1 ? 'ocupación' : 'ocupaciones'}`;
 
@@ -597,8 +594,11 @@ const faseDelDia = (ev, fechaIso) => (fechaIso < ev.fecha_ini ? 'Montaje' : fech
 // Métricas Bento calculadas en tiempo real para el período activo
 const metricasPeriodo = computed(() => {
     const evs = eventosFiltrados.value;
-    const totalEspacios = new Set(evs.map(e => e.espacio_id)).size;
-    const totalCotizaciones = new Set(evs.map(e => e.cotizacion_id)).size;
+    // Reservado = anticipo validado (rojo); en cotización (verde) aún no ocupa el espacio
+    const reservadas = evs.filter(e => e.reservada);
+    const totalEspacios = new Set(reservadas.map(e => e.espacio_id)).size;
+    const totalCotizaciones = new Set(reservadas.map(e => e.cotizacion_id)).size;
+    const totalEnCotizacion = new Set(evs.filter(e => !e.reservada).map(e => e.cotizacion_id)).size;
 
     // Conteo de días con ocupación activa en el mes
     const year = fechaReferencia.value.getFullYear();
@@ -612,8 +612,8 @@ const metricasPeriodo = computed(() => {
         const d = new Date(year, month, dia);
         const iso = aIsoFecha(d);
         const ocupacionesDia = getEventosPorDia(iso);
+        if (ocupacionesDia.some(o => o.reservada)) diasActivosCount++;
         if (ocupacionesDia.length > 0) {
-            diasActivosCount++;
             ocupacionesDia.forEach(o => {
                 espaciosFrecuencia[o.espacio_nombre] = (espaciosFrecuencia[o.espacio_nombre] || 0) + 1;
             });
@@ -632,6 +632,7 @@ const metricasPeriodo = computed(() => {
     return {
         totalEspacios,
         totalCotizaciones,
+        totalEnCotizacion,
         diasConOcupacion: diasActivosCount,
         espacioMasDemandado,
         diasEspacioMasDemandado: maxFreq
