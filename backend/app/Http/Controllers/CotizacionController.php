@@ -121,6 +121,10 @@ class CotizacionController extends Controller
 
         $request->validate($validationRules, $mensajesValidacion);
 
+        if ($rechazo = $this->rechazoEspaciosFueraDeOferta(collect($request->tarifas ?? [])->pluck('id')->filter()->all(), (int) $request->evento_id)) {
+            return $rechazo;
+        }
+
         // Validar disponibilidad de espacios en la ventana [fecha_ini - 1d, fecha_fin + 1d]
         if (!empty($request->tarifas)) {
             $tarifaIds = collect($request->tarifas)->pluck('id')->filter()->all();
@@ -409,6 +413,16 @@ class CotizacionController extends Controller
         return response()->json($cotizacion);
     }
 
+    /** 422 si algún espacio elegido no se ofrece para el tipo de evento (o su tarifa es de otro tipo). */
+    private function rechazoEspaciosFueraDeOferta(array $tarifaIds, int $eventoId)
+    {
+        $espacios = $tarifaIds ? Tarifa::espaciosFueraDeOferta($tarifaIds, $eventoId) : [];
+
+        return $espacios
+            ? response()->json(['message' => 'No disponible para este tipo de evento: ' . implode(', ', $espacios) . '.'], 422)
+            : null;
+    }
+
     public function update(Request $request, string $id)
     {
         $cotizacion = Cotizacion::visiblePara(Auth::user())->findOrFail($id);
@@ -430,6 +444,15 @@ class CotizacionController extends Controller
             'vencido' => 'sometimes|boolean',
             'motivo' => 'nullable|string|min:3'
         ]);
+
+        if ($request->has('tarifas') || $request->has('evento_id')) {
+            $tarifaIds = $request->has('tarifas')
+                ? collect($request->tarifas)->pluck('id')->filter()->all()
+                : $cotizacion->tarifas()->pluck('tarifas.id')->all();
+            if ($rechazo = $this->rechazoEspaciosFueraDeOferta($tarifaIds, (int) $request->input('evento_id', $cotizacion->evento_id))) {
+                return $rechazo;
+            }
+        }
 
         // Si se actualizan tarifas o fechas, validar que los espacios sigan disponibles
         $fIni = $request->input('fecha_ini', $cotizacion->fecha_ini);

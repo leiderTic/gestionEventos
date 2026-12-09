@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Cotizacion;
 use App\Models\Espacio;
+use App\Models\EspacioEvento;
 use App\Models\Tarifa;
+use App\Models\Temporada;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -13,7 +15,7 @@ class EspacioController extends Controller
 {
     public function index()
     {
-        $espacios = Espacio::with(['tipoEspacio', 'bloque', 'tarifas.temporada', 'tarifas.evento'])
+        $espacios = Espacio::with(['tipoEspacio', 'bloque', 'tarifas.temporada', 'tarifas.evento', 'eventosDisponibles'])
             ->orderBy('id', 'asc')
             ->get();
         return response()->json($espacios);
@@ -42,14 +44,14 @@ class EspacioController extends Controller
         ]);
 
         return response()->json(
-            $espacio->load(['tipoEspacio', 'bloque', 'tarifas.temporada', 'tarifas.evento']),
+            $espacio->load(['tipoEspacio', 'bloque', 'tarifas.temporada', 'tarifas.evento', 'eventosDisponibles']),
             201
         );
     }
 
     public function show(string $id)
     {
-        $espacio = Espacio::with(['tipoEspacio', 'bloque', 'tarifas.temporada', 'tarifas.evento'])->findOrFail($id);
+        $espacio = Espacio::with(['tipoEspacio', 'bloque', 'tarifas.temporada', 'tarifas.evento', 'eventosDisponibles'])->findOrFail($id);
         return response()->json($espacio);
     }
 
@@ -78,7 +80,7 @@ class EspacioController extends Controller
         ]);
 
         return response()->json(
-            $espacio->load(['tipoEspacio', 'bloque', 'tarifas.temporada', 'tarifas.evento'])
+            $espacio->load(['tipoEspacio', 'bloque', 'tarifas.temporada', 'tarifas.evento', 'eventosDisponibles'])
         );
     }
 
@@ -86,15 +88,45 @@ class EspacioController extends Controller
     {
         $espacio = Espacio::findOrFail($id);
 
-        $request->validate([
-            'tarifas' => 'required|array|min:1',
-            'tarifas.*.evento_id' => 'required|exists:eventos,id',
+        // eventos: tipos de evento para los que se ofrece el espacio; tarifas: precio por día de cada uno en cada temporada
+        $validated = $request->validate([
+            'eventos' => 'present|array',
+            'eventos.*.evento_id' => 'required|distinct|exists:eventos,id',
+            'eventos.*.requiere_evaluacion' => 'boolean',
+            'tarifas' => 'present|array',
+            'tarifas.*.evento_id' => 'required|in:' . collect($request->input('eventos', []))->pluck('evento_id')->implode(','),
             'tarifas.*.temporada_id' => 'required|exists:temporadas,id',
-            'tarifas.*.precio_dia' => 'required|numeric|min:0',
+            'tarifas.*.precio_dia' => 'required|numeric|gt:0',
+        ], [
+            'tarifas.*.evento_id.in' => 'Solo se registran tarifas de los tipos de evento disponibles.',
+            'tarifas.*.precio_dia.required' => 'Ingrese el precio por día.',
+            'tarifas.*.precio_dia.gt' => 'El precio por día debe ser mayor a cero.',
         ]);
 
-        return DB::transaction(function () use ($request, $espacio) {
-            foreach ($request->tarifas as $item) {
+        // Cada tipo de evento disponible lleva precio en todas las temporadas
+        $temporadas = Temporada::count();
+        $incompletos = collect($validated['eventos'])->pluck('evento_id')
+            ->reject(fn($id) => collect($validated['tarifas'])->where('evento_id', $id)->pluck('temporada_id')->unique()->count() === $temporadas);
+        if ($incompletos->isNotEmpty()) {
+            return response()->json(['message' => 'Cada tipo de evento disponible necesita su precio en todas las temporadas.'], 422);
+        }
+
+        return DB::transaction(function () use ($validated, $espacio) {
+            $disponibles = collect($validated['eventos'])->keyBy('evento_id');
+            foreach ($disponibles as $eventoId => $item) {
+                EspacioEvento::updateOrCreate(
+                    ['espacio_id' => $espacio->id, 'evento_id' => $eventoId],
+                    ['requiere_evaluacion' => (bool) ($item['requiere_evaluacion'] ?? false)]
+                );
+            }
+            $retirados = $espacio->eventosDisponibles()->pluck('evento_id')
+                ->merge($espacio->tarifas()->pluck('evento_id'))
+                ->unique()->reject(fn($id) => $disponibles->has($id));
+            foreach ($retirados as $eventoId) {
+                $espacio->retirarEvento((int) $eventoId);
+            }
+
+            foreach ($validated['tarifas'] as $item) {
                 Tarifa::updateOrCreate(
                     [
                         'espacio_id' => $espacio->id,
@@ -108,7 +140,7 @@ class EspacioController extends Controller
             }
 
             return response()->json(
-                $espacio->load(['tipoEspacio', 'bloque', 'tarifas.temporada', 'tarifas.evento'])
+                $espacio->load(['tipoEspacio', 'bloque', 'tarifas.temporada', 'tarifas.evento', 'eventosDisponibles'])
             );
         });
     }

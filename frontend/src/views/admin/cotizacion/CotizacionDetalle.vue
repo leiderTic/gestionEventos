@@ -773,8 +773,8 @@
                         </div>
                     </template>
 
-                    <!-- Solo espacios NO seleccionados (para agregar) -->
-                    <div v-for="espacio in espaciosDisponibles.filter(e => !isEspacioInEdit(e.id))"
+                    <!-- Solo espacios NO seleccionados que se ofrecen para el tipo de evento (para agregar) -->
+                    <div v-for="espacio in espaciosDisponibles.filter(e => !isEspacioInEdit(e.id) && ofreceEventoEdit(e))"
                         :key="'avail-' + espacio.id"
                         class="border rounded-xl overflow-hidden transition-all duration-300 relative flex flex-col h-full"
                         :class="{
@@ -2494,6 +2494,10 @@ const getBloqueLabel = (espacioId) => {
     const s = espaciosDisponibles.value.find(e => Number(e.id) === Number(espacioId));
     return s?.bloque?.descripcion || '';
 };
+
+// El espacio se ofrece para el tipo de evento del formulario (espacio_evento)
+const ofreceEventoEdit = (espacio) =>
+    !formEdit.tipo_evento_id || (espacio?.eventos_disponibles || []).some((d) => Number(d.evento_id) === Number(formEdit.tipo_evento_id));
 
 const getEspacioNombre = (espacioId) => {
     const s = espaciosDisponibles.value.find(e => Number(e.id) === Number(espacioId));

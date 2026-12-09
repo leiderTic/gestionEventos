@@ -572,7 +572,8 @@
                                 :class="{
                                     'border-primary-500 ring-2 ring-primary-500/20 shadow-md bg-primary-50/50 dark:bg-primary-900/10': isEspacioSelected(espacio.id),
                                     'border-red-300 dark:border-red-900/50 bg-red-50/20 dark:bg-red-950/20 opacity-90': espaciosOcupadosIds.includes(espacio.id) && !isEspacioSelected(espacio.id),
-                                    'bg-surface-0 dark:bg-surface-900 border-surface-200 dark:border-surface-700 shadow-sm hover:shadow-md': !isEspacioSelected(espacio.id) && !espaciosOcupadosIds.includes(espacio.id)
+                                    'border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-900/60 opacity-70': noOfrecidoParaEvento(espacio) && !espaciosOcupadosIds.includes(espacio.id),
+                                    'bg-surface-0 dark:bg-surface-900 border-surface-200 dark:border-surface-700 shadow-sm hover:shadow-md': !isEspacioSelected(espacio.id) && !espaciosOcupadosIds.includes(espacio.id) && !noOfrecidoParaEvento(espacio)
                                 }">
 
                                 <!-- Header Tarjeta -->
@@ -586,6 +587,8 @@
                                         </h3>
                                         <div class="flex items-center gap-1 shrink-0">
                                             <Tag v-if="espaciosOcupadosIds.includes(espacio.id)" severity="danger" value="Ocupado" class="text-[0.6rem] !px-1.5 !py-0.5" />
+                                            <Tag v-else-if="ofertaParaEvento(espacio)?.requiere_evaluacion" severity="warn" value="Sujeto a evaluación" icon="pi pi-exclamation-circle" class="text-xs !px-1.5 !py-0.5"
+                                                v-tooltip.top="'Sujeto a evaluación técnica, operativa y normativa previa (tarifario oficial).'" />
                                             <span
                                                 class="text-[0.6rem] font-bold uppercase tracking-wider px-2 py-0.5 rounded border whitespace-nowrap"
                                                 :style="{ backgroundColor: getBloqueColor(espacio.bloque_id) + '10', color: getBloqueColor(espacio.bloque_id), borderColor: getBloqueColor(espacio.bloque_id) + '40' }">
@@ -605,7 +608,7 @@
                                         <span>{{ espacio.area_m2 || '-' }}m²</span> &bull;
                                         <span>{{ espacio.aforo ? espacio.aforo + ' pax' : 'aforo libre' }}</span>
                                     </div>
-                                    <div class="font-bold text-primary mb-2">
+                                    <div v-if="!noOfrecidoParaEvento(espacio)" class="font-bold text-primary mb-2">
                                         {{ getSpacePriceLabel(espacio) }}
                                     </div>
 
@@ -621,6 +624,16 @@
                                             {{ getInfoOcupacionEspacio(espacio.id) }}
                                         </div>
                                         <Button label="No disponible" severity="danger" outlined disabled
+                                            class="w-full text-xs font-semibold opacity-60 cursor-not-allowed !py-2" />
+                                    </div>
+
+                                    <!-- NO SE OFRECE PARA EL TIPO DE EVENTO (espacio_evento) -->
+                                    <div v-else-if="noOfrecidoParaEvento(espacio)" class="flex flex-col gap-2">
+                                        <div class="text-xs text-surface-600 dark:text-surface-300 font-semibold leading-snug p-2 rounded bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                                            <i class="pi pi-ban mr-1"></i>
+                                            No se ofrece para {{ tiposEvento.find((e) => e.id === cotizacion.tipo_evento)?.descripcion || 'este tipo de evento' }} según el tarifario.
+                                        </div>
+                                        <Button label="No disponible para este evento" severity="secondary" outlined disabled
                                             class="w-full text-xs font-semibold opacity-60 cursor-not-allowed !py-2" />
                                     </div>
 
@@ -1368,6 +1381,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useToast } from 'primevue/usetoast';
+import { useAvisar } from '@/composables/useAvisar';
 import clienteServices from '@/services/cliente.services';
 import eventoServices from '@/services/evento.services';
 import cotizacionServices from '@/services/cotizacion.services';
@@ -1863,6 +1877,19 @@ watch(() => conteoTemporadas.value, (newVal) => {
 // Vigilamos cambios en el tipo de evento para refrescar tarifas de todos los espacios seleccionados
 watch(() => cotizacion.value.tipo_evento, (nuevoEventoId) => {
     if (!nuevoEventoId) return;
+    // Los espacios elegidos que no se ofrecen para el nuevo tipo de evento salen de la cotización
+    const retirados = cotizacion.value.espacios
+        .map((sp) => espacios.value.find((e) => e.id === sp.espacio_id))
+        .filter((e) => e && noOfrecidoParaEvento(e));
+    if (retirados.length) {
+        cotizacion.value.espacios = cotizacion.value.espacios.filter((sp) => !retirados.some((e) => e.id === sp.espacio_id));
+        avisar({
+            titulo: 'Espacios retirados',
+            mensaje: `No se ofrecen para ${tiposEvento.value.find((e) => e.id === nuevoEventoId)?.descripcion || 'este tipo de evento'}: ${retirados.map((e) => e.nombre).join(', ')}.`,
+            severity: 'warn',
+            icono: 'pi pi-exclamation-triangle'
+        });
+    }
     cotizacion.value.espacios.forEach(sp => {
         sp.evento_id = nuevoEventoId;
         autoSeleccionarTarifa(sp.espacio_id, nuevoEventoId);
@@ -1996,10 +2023,18 @@ const getTipoEspacioName = (tipoId) => {
 // MÉTODOS DE LÓGICA DE NEGOCIO Y UI INTERACCIÓN
 // ============================================================================
 
+/** Fila de espacio_evento del espacio para el tipo de evento elegido (null = no se ofrece). */
+const ofertaParaEvento = (espacio) =>
+    (espacio?.eventos_disponibles || []).find((d) => Number(d.evento_id) === Number(cotizacion.value.tipo_evento)) || null;
+
+const noOfrecidoParaEvento = (espacio) => !!cotizacion.value.tipo_evento && !ofertaParaEvento(espacio);
+
 /**
  * Agrega un espacio al arreglo reactivo de la cotización.
  */
 const selectEspacio = async (espacio) => {
+    if (noOfrecidoParaEvento(espacio)) return;
+
     // Si el espacio está ocupado, bloquear
     if (espaciosOcupadosIds.value.includes(espacio.id)) {
         toast.add({
@@ -2365,6 +2400,7 @@ const guardarNuevoRegistro = () => {
 
 const router = useRouter();
 const toast = useToast();
+const avisar = useAvisar();
 const isSubmitting = ref(false);
 const isReloading = ref(false);
 

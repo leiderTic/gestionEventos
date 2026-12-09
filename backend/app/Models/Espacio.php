@@ -43,4 +43,23 @@ class Espacio extends Model
         return $this->hasMany(Tarifa::class);
     }
 
+    /** Tipos de evento para los que se ofrece el espacio (sin fila, no se cotiza para ese tipo). */
+    public function eventosDisponibles()
+    {
+        return $this->hasMany(EspacioEvento::class);
+    }
+
+    /**
+     * Deja de ofrecer el espacio para un tipo de evento: quita la disponibilidad y las tarifas que ninguna cotización
+     * usa (las usadas quedan como historial de esas cotizaciones).
+     */
+    public function retirarEvento(int $eventoId): void
+    {
+        $clave = ['espacio_id' => $this->id, 'evento_id' => $eventoId];
+        EspacioEvento::where($clave)->delete();
+        Tarifa::where($clave)
+            ->whereNotExists(fn($q) => $q->from('cotizacion_tarifa')->whereColumn('cotizacion_tarifa.tarifa_id', 'tarifas.id'))
+            ->forceDelete();
+    }
+
 }

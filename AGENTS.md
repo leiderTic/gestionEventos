@@ -185,10 +185,10 @@ Al pulsar **"Confirmar Reserva / Enviar a UAF"** (cuando todos los documentos re
 * **Backend (`backend/`):**
   * Rutas API: `backend/routes/api.php`
   * Controladores: `backend/app/Http/Controllers/` (`CotizacionController.php`, `DocumentoCotizacionController.php`, `DocumentoUafController.php`, `RevisionLegalController.php`, `PlantillaDocumentoController.php`, `BitacoraComercialController.php`, `TipoInteraccionComercialController.php`, `EspacioController.php`, `PagoController.php`, `ReservaController.php`, `RespaldoController.php`)
-  * Modelos: `backend/app/Models/` (`Cotizacion.php`, `Estado.php`, `Area.php`, `CotizacionEstadoHistorial.php`, `CotizacionDocumento.php`, `DocumentoUafCotizacion.php`, `PlantillaDocumento.php`, `BitacoraComercial.php`, `TipoInteraccionComercial.php`, `Espacio.php`, `Tarifa.php`, `Pago.php`, `Acta.php`, `ActaAgendaDetalle.php`, `ActaAsistente.php`, `ActaCondicion.php`, `User.php`)
+  * Modelos: `backend/app/Models/` (`Cotizacion.php`, `Estado.php`, `Area.php`, `CotizacionEstadoHistorial.php`, `CotizacionDocumento.php`, `DocumentoUafCotizacion.php`, `PlantillaDocumento.php`, `BitacoraComercial.php`, `TipoInteraccionComercial.php`, `Espacio.php`, `Tarifa.php`, `Pago.php`, `Acta.php`, `ActaAgendaDetalle.php`, `ActaAsistente.php`, `ActaCondicion.php`, `EspacioEvento.php`, `User.php`)
   * Servicios: `backend/app/Services/DocumentoWord.php` (HTML del canvas → `.docx` con PhpWord).
   * Vistas Blade PDF (solo documentos sin `html_canvas` y ficha/cotización): `backend/resources/views/cotizaciones/pdf.blade.php`, `backend/resources/views/documentos/plantilla_base.blade.php`, `backend/resources/views/documentos/respuesta_arrendamiento.blade.php`, `backend/resources/views/documentos/respuesta_servicios_adicionales.blade.php`
-  * Seeders: `backend/database/seeders/` (`UserSeeder.php`, `RolePermissionSeeder.php`, `DataSeeder.php`, `PlantillaDocumentoSeeder.php`, `CrmReunionSeeder.php`)
+  * Seeders: `backend/database/seeders/` (`UserSeeder.php`, `RolePermissionSeeder.php`, `DataSeeder.php`, `PlantillaDocumentoSeeder.php`, `TarifarioSeeder.php`, `CrmReunionSeeder.php`)
 * **Frontend (`frontend/`):**
   * Vistas:
     * Cotizaciones: `frontend/src/views/admin/cotizacion/` (`CotizacionNuevo.vue`, `CotizacionDetalle.vue`, `Cotizacion.vue`)
@@ -284,11 +284,13 @@ Al pulsar **"Confirmar Reserva / Enviar a UAF"** (cuando todos los documentos re
 
 * **Separación de Responsabilidades en Backend (`EspacioController.php`):**
   * **CRUD de Espacio:** `POST /api/espacios` (`store`) y `PUT /api/espacios/{id}` (`update`) gestionan exclusivamente los campos propios de la tabla `espacios` (`nombre`, `descripcion`, `dias_max`, `area_m2`, `aforo`, `tipo_espacio_id`, `bloque_id`).
-  * **Asignación de Costos:** `PUT /api/espacios/{id}/tarifas` (`actualizarTarifas`) gestiona en una transacción independiente la matriz de costos (`Tarifa::updateOrCreate()`) para cada combinación `evento_id` y `temporada_id`.
+  * **Asignación de Costos:** `PUT /api/espacios/{id}/tarifas` (`actualizarTarifas`, body `{ eventos: [{evento_id, requiere_evaluacion}], tarifas: [{evento_id, temporada_id, precio_dia}] }`) gestiona en una transacción la disponibilidad y la matriz de costos: cada tipo de evento disponible lleva precio mayor a cero en todas las temporadas; al quitar uno, `Espacio::retirarEvento()` borra su disponibilidad y las tarifas que ninguna cotización usa.
+  * **Tipos de evento por espacio (`espacio_evento`, modelo `EspacioEvento`, relación `Espacio::eventosDisponibles`):** sin fila, el espacio no se ofrece para ese tipo de evento: no admite tarifas, la cotización lo muestra "No disponible para este evento" y `CotizacionController` rechaza guardarlo (`Tarifa::espaciosFueraDeOferta()`: tarifa de otro tipo de evento o espacio no ofrecido). `requiere_evaluacion` = "sujeto a evaluación técnica, operativa y normativa previa" (aviso en la tarjeta, se puede cotizar).
+  * **Tarifario oficial (`TarifarioSeeder`, gestión 2027):** superficie, tipos de evento y precios de los 13 espacios del Anexo; lo aplican la migración `2026_12_08_000004` y `DataSeeder`. Las cotizaciones guardan su precio en `cotizacion_tarifa.precio_aplicado`, así que cambiar tarifas no las altera. `Tarifa::espacio()` incluye espacios eliminados (las cotizaciones que los usaron siguen mostrando su nombre).
 * **Arquitectura Frontend Modular (`frontend/src/components/espacios/`):**
   * `EspacioList.vue`: Vista de listado limpia con buscador, filtros por `Bloque` y `Tipo`, resumen de rango de costos y acciones separadas.
   * `ModalEspacioForm.vue`: Ventana dedicada a crear o editar los datos del espacio. Al registrar un espacio nuevo, abre automáticamente la ventana de costos para completar su configuración.
-  * `ModalEspacioTarifas.vue`: Ventana dedicada exclusivamente a asignar o modificar los precios diarios en Temporada Baja y Temporada Alta por cada Tipo de Evento.
+  * `ModalEspacioTarifas.vue`: Ventana de costos: por cada Tipo de Evento, interruptor **Disponible**, marca "Sujeto a evaluación técnica" y precio diario por temporada (sin precio por defecto: nada se guarda en 0).
 
 ---
 

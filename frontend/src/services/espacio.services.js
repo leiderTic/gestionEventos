@@ -13,8 +13,9 @@ export default {
     actualizar: (id, espacio) => {
         return Api().put(`espacios/${id}`, espacio);
     },
-    actualizarTarifas: (id, tarifas) => {
-        return Api().put(`espacios/${id}/tarifas`, { tarifas });
+    // eventos: [{ evento_id, requiere_evaluacion }] (tipos en que se ofrece); tarifas: [{ evento_id, temporada_id, precio_dia }]
+    actualizarTarifas: (id, eventos, tarifas) => {
+        return Api().put(`espacios/${id}/tarifas`, { eventos, tarifas });
     },
     eliminar: (id) => {
         return Api().delete(`espacios/${id}`);
