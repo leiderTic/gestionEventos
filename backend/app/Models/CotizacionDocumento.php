@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class CotizacionDocumento extends Model
@@ -73,5 +74,29 @@ class CotizacionDocumento extends Model
     public function acta(): HasOne
     {
         return $this->hasOne(Acta::class, 'cotizacion_documento_id');
+    }
+
+    /** Datos escritos del Informe de Cierre (INFORME_CIERRE). */
+    public function informeCierre(): HasOne
+    {
+        return $this->hasOne(InformeCierre::class, 'cotizacion_documento_id');
+    }
+
+    /** Datos escritos de la Logística interna del evento (LOGISTICA_EVENTO). */
+    public function logistica(): HasOne
+    {
+        return $this->hasOne(LogisticaEvento::class, 'cotizacion_documento_id');
+    }
+
+    /** Filas de horarios de la Nota Interna a Seguridad (NOTA_SEGURIDAD). */
+    public function horariosSeguridad(): HasMany
+    {
+        return $this->hasMany(HorarioSeguridad::class, 'cotizacion_documento_id')->orderBy('orden');
+    }
+
+    /** Vehículos del Formulario de Registro de Vehículos (REGISTRO_VEHICULOS). */
+    public function vehiculos(): HasMany
+    {
+        return $this->hasMany(VehiculoAutorizado::class, 'cotizacion_documento_id')->orderBy('orden');
     }
 }

@@ -16,6 +16,8 @@ class Cargo extends Model
     public const JEFE_UNIDAD = 'JEFE_UCFCHM';
     public const ENCARGADO_COMERCIALIZACION = 'ENCARGADO_COMERCIALIZACION';
     public const JEFE_UAF = 'JEFE_UAF';
+    public const JEFE_SEGURIDAD = 'JEFE_SEGURIDAD';
+    public const DIRECTOR_GENERAL = 'DIRECTOR_GENERAL';
 
     protected $fillable = ['codigo', 'nombre', 'orden', 'activo'];
 

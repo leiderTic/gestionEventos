@@ -20,6 +20,17 @@
                         </template>
                     </td>
                 </tr>
+                <!-- Vía (Informe de Cierre): solo si la plantilla la define en sus firmantes -->
+                <tr v-if="via.length">
+                    <td :style="estilo.rotulo">Vía</td>
+                    <td :style="estilo.dosPuntos">:</td>
+                    <td :style="estilo.valorCabecera">
+                        <template v-for="(persona, idx) in via" :key="idx">
+                            <p :style="{ ...estilo.linea, marginTop: idx ? '8pt' : '0' }">{{ persona.nombre }}</p>
+                            <p :style="estilo.lineaNegrita">{{ persona.cargo }}</p>
+                        </template>
+                    </td>
+                </tr>
                 <tr>
                     <td :style="estilo.rotulo">De</td>
                     <td :style="estilo.dosPuntos">:</td>
@@ -85,10 +96,50 @@
                     <p v-for="(parrafo, idx) in bloque.data.fila.parrafos || []" :key="idx" :style="estilo.parrafoCelda">
                         <DocumentoTextoPlantilla :texto="parrafo" :datos="datosTexto" :clase-variable="claseVariable" />
                     </p>
+                    <!-- Cuadro de servicios adicionales (Informe de Cierre), dentro de la celda -->
+                    <table v-if="bloque.data.servicios?.length" :style="{ ...estilo.tabla, marginBottom: '2pt' }">
+                        <tbody>
+                            <tr>
+                                <td v-for="(columna, idx) in columnasServicios" :key="idx" :style="celdaServicio(idx, true)">{{ columna }}</td>
+                            </tr>
+                            <tr v-for="(servicio, sIdx) in bloque.data.servicios" :key="sIdx">
+                                <td :style="celdaServicio(0)"><span :class="claseVariable">{{ servicio.nombre }}</span></td>
+                                <td :style="celdaServicio(1)"><span :class="claseVariable">{{ servicio.cantidad }}</span></td>
+                                <td :style="celdaServicio(2)"><span :class="claseVariable">{{ servicio.dias }}</span></td>
+                                <td :style="celdaServicio(3)"><span :class="claseVariable">{{ servicio.tarifa }}</span></td>
+                                <td :style="celdaServicio(4)"><span :class="claseVariable">{{ servicio.total }}</span></td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" :style="{ ...celdaServicio(3, true), width: '82%', textAlign: 'right' }">{{ datos.texto_total_servicios }}</td>
+                                <td :style="{ ...celdaServicio(4, true), textAlign: 'right' }"><span :class="claseVariable">{{ datos.total_servicios }}</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </td>
             </tr>
         </tbody>
     </table>
+
+    <!-- Viñeta de conclusiones y recomendaciones (Word no lee la sangría: el punto va en el texto) -->
+    <p v-else-if="bloque.tipo === 'inf_vineta'" :style="estilo.parrafo">
+        •&nbsp;&nbsp;<DocumentoTextoPlantilla :texto="bloque.data.texto" :datos="datosTexto" :clase-variable="claseVariable" />
+    </p>
+
+    <!-- Fila de una tabla simple (garantía a devolver, evaluación del cliente): en Word se unen por data-grupo -->
+    <table v-else-if="bloque.tipo === 'inf_tabla_fila'" :style="estilo.tabla" :data-grupo="bloque.data.grupo">
+        <tbody>
+            <tr>
+                <td v-for="(celda, idx) in bloque.data.celdas" :key="idx" :style="celdaSimple(idx)">
+                    <DocumentoTextoPlantilla :texto="String(celda ?? '')" :datos="datosTexto" :clase-variable="bloque.data.cabecera ? '' : claseVariable" />
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- Títulos centrados de un anexo (empieza en hoja nueva: salto_pagina_manual antes) -->
+    <div v-else-if="bloque.tipo === 'inf_anexo_titulo'" :style="{ marginBottom: '12pt' }">
+        <p v-for="(linea, idx) in bloque.data.lineas" :key="idx" :style="estilo.centroNegrita">{{ linea }}</p>
+    </div>
 
     <!-- Pie: hoja de ruta, moscas, adjuntos y copia -->
     <div v-else-if="bloque.tipo === 'inf_pie'" :style="{ marginTop: '12pt' }">
@@ -179,4 +230,37 @@ const celdaResumen = (idx) => ({
 });
 
 const destinatarios = computed(() => (Array.isArray(props.datos.destinatarios) ? props.datos.destinatarios.filter(Boolean) : []));
+const via = computed(() => (Array.isArray(props.datos.via) ? props.datos.via.filter(Boolean) : []));
+
+// Cuadro de servicios adicionales (Informe de Cierre): todas sus celdas con borde, letra pequeña
+const columnasServicios = computed(() => (Array.isArray(props.datos.columnas_servicios) ? props.datos.columnas_servicios : []));
+const COLUMNAS_SERVICIO = [
+    { ancho: 40, alineacion: 'left' },
+    { ancho: 14, alineacion: 'center' },
+    { ancho: 10, alineacion: 'center' },
+    { ancho: 18, alineacion: 'right' },
+    { ancho: 18, alineacion: 'right' }
+];
+const celdaServicio = (idx, cabecera = false) => ({
+    ...FUENTE,
+    border: BORDE,
+    fontSize: '8pt',
+    width: `${COLUMNAS_SERVICIO[idx]?.ancho}%`,
+    textAlign: cabecera ? 'center' : COLUMNAS_SERVICIO[idx]?.alineacion,
+    verticalAlign: 'middle',
+    padding: '1pt 3pt',
+    ...(cabecera ? { fontWeight: 'bold' } : {})
+});
+
+// Tabla simple: anchos (%) y tamaño de letra los da el bloque; la cabecera va en negrita y centrada
+const celdaSimple = (idx) => ({
+    ...FUENTE,
+    ...bordes(props.bloque.data?.cabecera),
+    fontSize: props.bloque.data?.tamano || '10pt',
+    width: `${props.bloque.data?.anchos?.[idx] ?? 100 / (props.bloque.data?.celdas?.length || 1)}%`,
+    textAlign: props.bloque.data?.cabecera ? 'center' : props.bloque.data?.alineaciones?.[idx] || 'left',
+    verticalAlign: 'middle',
+    padding: '1pt 3pt',
+    ...(props.bloque.data?.cabecera ? { fontWeight: 'bold' } : {})
+});
 </script>

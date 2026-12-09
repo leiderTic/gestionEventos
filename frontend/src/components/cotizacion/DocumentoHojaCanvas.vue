@@ -132,6 +132,12 @@
                     />
                 </div>
 
+                <!-- Franja de encabezado de borde a borde con el título en blanco (p. ej. la Logística) -->
+                <div v-if="datos.banner_url" class="pointer-events-none" :style="{ position: 'absolute', top: '0', left: '0', width: '100%', height: '3.75cm', zIndex: 5 }">
+                    <img :src="datos.banner_url" alt="Encabezado" :style="{ width: '100%', height: '100%', display: 'block' }" />
+                    <div :style="{ position: 'absolute', top: '0.7cm', left: '1.5cm', width: '10cm', color: '#FFFFFF', fontWeight: 'bold', fontSize: '20pt', lineHeight: '1.15', textAlign: 'center', whiteSpace: 'pre-line' }">{{ datos.banner_titulo }}</div>
+                </div>
+
                 <!-- Logotipo(s) del Encabezado (Esquina Superior Izquierda, alineado a 2.55cm) -->
                 <!-- Fila de logos (p. ej. el Acta: Ministerio, UCPP y Campo Ferial): el principal y a su derecha los adicionales, misma altura -->
                 <div
@@ -255,6 +261,11 @@ const esFormularioVerificacion = computed(() => tipoEstructura.value === 'formul
 const esEmisionFactura = computed(() => tipoEstructura.value === 'emision_factura');
 const esActaReunion = computed(() => tipoEstructura.value === 'acta_reunion_operativa');
 const esInformeInicio = computed(() => tipoEstructura.value === 'informe_inicio');
+const esInformeCierre = computed(() => tipoEstructura.value === 'informe_cierre');
+// Montaje y desmontaje (Word)
+const esLogisticaEvento = computed(() => tipoEstructura.value === 'logistica_evento');
+const esNotaSeguridad = computed(() => tipoEstructura.value === 'nota_seguridad');
+const esRegistroVehiculos = computed(() => tipoEstructura.value === 'registro_vehiculos');
 // La plantilla se entrega en Word (plantillas_documentos.formato_salida): se descarga .docx en vez de PDF
 const esWord = computed(() => props.datos?.formato_salida === 'docx');
 // Notas de respuesta a cotización (contenido_estatico.tipo_estructura de su plantilla)
@@ -468,6 +479,137 @@ const listaBloques = computed(() => {
         return b;
     }
 
+    // CASO 0D2: INFORME DE CIERRE. Mismos bloques del Informe de Inicio (inf_*) más viñetas, tablas simples y anexos
+    if (esInformeCierre.value) {
+        const d = props.datos;
+        const lista = (v) => (Array.isArray(v) ? v : []);
+        const parrafo = (id, texto, suelto = false) => texto && b.push({ id, tipo: 'inf_parrafo', data: { texto, suelto } });
+        const titulo = (id, texto, centrado = false) => texto && b.push({ id, tipo: 'inf_titulo', data: { texto, centrado } });
+        const fila = (id, grupo, celdas, extra = {}) => b.push({ id, tipo: 'inf_tabla_fila', data: { grupo, celdas, ...extra } });
+        const anexo = (id, lineas) => {
+            b.push({ id: `${id}_salto`, tipo: 'salto_pagina_manual' });
+            b.push({ id, tipo: 'inf_anexo_titulo', data: { lineas: lineas.filter(Boolean) } });
+        };
+
+        b.push({ id: 'inf_encabezado', tipo: 'inf_encabezado' });
+        b.push({ id: 'inf_cabecera', tipo: 'inf_cabecera' });
+        parrafo('inf_saludo', d.saludo);
+        parrafo('inf_intro', d.parrafo_intro);
+        titulo('inf_tit_antecedentes', d.titulo_antecedentes);
+        lista(d.antecedentes).forEach((texto, idx) => parrafo(`inf_antecedente_${idx}`, texto));
+        titulo('inf_tit_desarrollo', d.titulo_desarrollo);
+        parrafo('inf_des_solicitud', d.desarrollo_solicitud);
+        parrafo('inf_des_respuesta', d.desarrollo_respuesta);
+        parrafo('inf_des_anticipo', d.desarrollo_anticipo);
+        // Novedades del expediente (texto del formulario, p. ej. un cambio de fecha)
+        parrafo('inf_des_novedades', d.novedades);
+        if (d.monto_saldo) parrafo('inf_des_saldo', d.desarrollo_saldo);
+        if (d.monto_garantia) parrafo('inf_des_garantia', d.desarrollo_garantia);
+        titulo('dep_desarrollo_titulo', d.titulo_tabla_depositos, true);
+        b.push({ id: 'dep_desarrollo_cabecera', tipo: 'inf_depositos_cabecera', data: { grupo: 'dep_desarrollo' } });
+        lista(d.depositos).forEach((deposito, idx) => b.push({ id: `dep_desarrollo_fila_${idx}`, tipo: 'inf_deposito_fila', data: { grupo: 'dep_desarrollo', deposito, numero: idx + 1 } }));
+        parrafo('inf_des_reunion', d.desarrollo_reunion);
+        parrafo('inf_des_informe', d.desarrollo_informe_inicio);
+        parrafo('inf_des_contrato', d.desarrollo_contrato);
+        parrafo('inf_caracteristicas', d.texto_caracteristicas);
+        // Cuadro del evento; la fila de servicios dibuja su cuadro (o su texto alternativo si no hubo servicios)
+        lista(d.filas_resumen).forEach((filaResumen, idx) => {
+            const servicios = filaResumen.tabla === 'servicios' ? lista(d.servicios) : [];
+            const filaFinal = filaResumen.tabla === 'servicios' && !servicios.length ? { ...filaResumen, parrafos: lista(filaResumen.parrafos_sin_servicios) } : filaResumen;
+            b.push({ id: `inf_resumen_${filaResumen.codigo || idx}`, tipo: 'inf_resumen_fila', data: { grupo: 'resumen', fila: filaFinal, servicios, primera: idx === 0 } });
+        });
+        // Garantía a devolver
+        parrafo('inf_garantia', d.parrafo_garantia);
+        fila('inf_garantia_cabecera', 'garantia', lista(d.columnas_garantia), { cabecera: true, anchos: [70, 30] });
+        fila('inf_garantia_fila', 'garantia', [d.arrendatario_nombre, d.monto_garantia], { anchos: [70, 30], alineaciones: ['left', 'right'] });
+        titulo('inf_tit_conclusiones', d.titulo_conclusiones);
+        parrafo('inf_conclusion_intro', d.conclusion_intro);
+        parrafo('inf_conclusion', d.conclusion);
+        lista(d.conclusiones).forEach((texto, idx) => b.push({ id: `inf_conclusion_${idx}`, tipo: 'inf_vineta', data: { texto } }));
+        titulo('inf_tit_recomendaciones', d.titulo_recomendaciones);
+        parrafo('inf_recomendacion', d.recomendacion);
+        lista(d.recomendaciones).forEach((texto, idx) => b.push({ id: `inf_recomendacion_${idx}`, tipo: 'inf_vineta', data: { texto } }));
+        lista(d.contacto).forEach((texto, idx) => parrafo(`inf_contacto_${idx}`, texto, true));
+        parrafo('inf_cierre', d.formula_cierre);
+        b.push({ id: 'inf_pie', tipo: 'inf_pie' });
+
+        // Anexo 1: solo los títulos (las fotos se pegan en Word)
+        anexo('inf_anexo1_entrega', [d.anexo1_titulo, d.anexo1_entrega]);
+        anexo('inf_anexo1_devolucion', [d.anexo1_devolucion]);
+        // Anexo 2: evaluación de calidad y satisfacción del cliente
+        anexo('inf_anexo2', [d.anexo2_titulo, d.evaluacion_titulo]);
+        lista(d.evaluacion_datos).forEach((texto, idx) => parrafo(`inf_eval_dato_${idx}`, texto));
+        const preguntas = lista(d.preguntas_evaluacion);
+        const anchos = [16, 10, ...preguntas.map(() => 74 / (preguntas.length || 1))];
+        fila('inf_eval_cabecera', 'evaluacion', [d.columna_encargado, d.columna_promedio, ...preguntas.map((p) => p.texto)], { cabecera: true, anchos, tamano: '8pt' });
+        fila('inf_eval_fila', 'evaluacion', [d.remitente_nombre, d.promedio_evaluacion, ...preguntas.map((p) => d.calificaciones?.[p.codigo] ?? '')], {
+            anchos,
+            tamano: '9pt',
+            alineaciones: ['left', ...preguntas.map(() => 'center'), 'center']
+        });
+        titulo('inf_eval_pregunta', d.pregunta_sugerencias);
+        parrafo('inf_eval_sugerencias', d.sugerencias);
+        return b;
+    }
+
+    // CASO 0E: LOGÍSTICA INTERNA DEL EVENTO. Una tabla de 4 columnas: cada fila es un bloque (pagina sola)
+    if (esLogisticaEvento.value) {
+        const d = props.datos;
+        const lista = (v) => (Array.isArray(v) ? v : []);
+        const seccion = (id, texto, primera = false) => texto && b.push({ id, tipo: 'mon_log_seccion', data: { texto, primera } });
+        b.push({ id: 'mon_log_titulo', tipo: 'mon_log_titulo' });
+        seccion('mon_log_sec_cliente', d.titulo_cliente, true);
+        b.push({ id: 'mon_log_cliente', tipo: 'mon_log_cliente', data: { lineas: lista(d.filas_cliente) } });
+        seccion('mon_log_sec_evento', d.titulo_evento);
+        lista(d.filas_evento).forEach((pares, idx) => b.push({ id: `mon_log_pares_${idx}`, tipo: 'mon_log_pares', data: { pares: lista(pares) } }));
+        seccion('mon_log_sec_instrucciones', d.titulo_instrucciones);
+        // "{elementos}": una línea por cada elemento que se entrega (texto_elemento de la plantilla)
+        lista(d.areas).forEach((area, idx) => {
+            const items = lista(area.items).flatMap((item) =>
+                item === '{elementos}'
+                    ? lista(d.elementos_detalle).map((e) => ({ texto: d.texto_elemento, datos: { cantidad: e.cantidad, elemento: e.nombre } }))
+                    : [{ texto: item, datos: {} }]
+            );
+            b.push({ id: `mon_log_area_${idx}`, tipo: 'mon_log_area', data: { titulo: area.titulo, items } });
+        });
+        b.push({ id: 'mon_log_observaciones', tipo: 'mon_log_observaciones' });
+        b.push({ id: 'mon_log_firmas', tipo: 'mon_log_firmas' });
+        return b;
+    }
+
+    // CASO 0F: NOTA INTERNA A SEGURIDAD. Horarios agrupados en el orden de los grupos de la plantilla
+    if (esNotaSeguridad.value) {
+        const d = props.datos;
+        const parrafo = (id, texto) => texto && b.push({ id, tipo: 'mon_parrafo', data: { texto } });
+        const horarios = Array.isArray(d.horarios) ? d.horarios : [];
+        b.push({ id: 'mon_seg_cabecera', tipo: 'mon_seg_cabecera' });
+        b.push({ id: 'mon_seg_referencia', tipo: 'mon_seg_referencia' });
+        parrafo('mon_seg_saludo', d.saludo);
+        parrafo('mon_seg_intro', d.parrafo_intro);
+        parrafo('mon_seg_horarios_texto', d.parrafo_horarios);
+        b.push({ id: 'mon_seg_horarios_cabecera', tipo: 'mon_seg_horarios_cabecera' });
+        (Array.isArray(d.grupos_horarios) ? d.grupos_horarios : []).forEach((grupo) => {
+            const filas = horarios.filter((h) => h.codigo_actividad === grupo.codigo);
+            if (!filas.length) return;
+            b.push({ id: `mon_seg_grupo_${grupo.codigo}`, tipo: 'mon_seg_horarios_grupo', data: { titulo: grupo.titulo } });
+            filas.forEach((fila, idx) => b.push({ id: `mon_seg_fila_${grupo.codigo}_${idx}`, tipo: 'mon_seg_horarios_fila', data: { fila: { ...fila, actividad: grupo.actividad } } }));
+        });
+        parrafo('mon_seg_limpieza', d.parrafo_limpieza);
+        parrafo('mon_seg_cierre', d.formula_cierre);
+        b.push({ id: 'mon_seg_pie', tipo: 'mon_seg_pie' });
+        return b;
+    }
+
+    // CASO 0G: FORMULARIO DE REGISTRO DE VEHÍCULOS
+    if (esRegistroVehiculos.value) {
+        const d = props.datos;
+        b.push({ id: 'mon_veh_encabezado', tipo: 'mon_veh_encabezado' });
+        (Array.isArray(d.lineas) ? d.lineas : []).forEach((texto, idx) => b.push({ id: `mon_veh_linea_${idx}`, tipo: 'mon_veh_linea', data: { texto } }));
+        b.push({ id: 'mon_veh_cabecera', tipo: 'mon_veh_cabecera' });
+        (Array.isArray(d.vehiculos) ? d.vehiculos : []).forEach((vehiculo, idx) => b.push({ id: `mon_veh_fila_${idx}`, tipo: 'mon_veh_fila', data: { vehiculo, numero: idx + 1 } }));
+        return b;
+    }
+
     // 1. CITE Y FECHA
     b.push({ id: 'cite', tipo: 'cite' });
 
@@ -599,7 +741,7 @@ function repaginar() {
     const ALTURA_MAXIMA_PAGINA_PX = alturaMaximaPagina.value;
 
     // Títulos que no deben quedar solos al pie: pasan a la hoja siguiente junto con su primer ítem
-    const TITULOS_CON_SIGUIENTE = ['req_filtro_titulo', 'titulo_seccion_bloque', 'inf_titulo', 'inf_depositos_cabecera'];
+    const TITULOS_CON_SIGUIENTE = ['req_filtro_titulo', 'titulo_seccion_bloque', 'inf_titulo', 'inf_depositos_cabecera', 'inf_anexo_titulo', 'mon_log_seccion', 'mon_seg_horarios_cabecera', 'mon_seg_horarios_grupo', 'mon_veh_cabecera'];
 
     const nuevasPaginas = [];
     let paginaActual = [];
@@ -766,10 +908,13 @@ function capturarHtmlWord() {
     return contenedor.innerHTML;
 }
 
-// Hoja de la plantilla para el Word: márgenes, logo e imágenes del pie (el backend arma encabezado y pie)
+// Hoja de la plantilla para el Word: márgenes, logo, franja, marca de agua e imágenes del pie (el backend arma encabezado y pie)
 const hojaWord = () => ({
     margenes: margenes.value,
     logo_url: props.datos?.logo_url || null,
+    banner_url: props.datos?.banner_url || null,
+    banner_titulo: props.datos?.banner_titulo || null,
+    fondo_agua_url: props.datos?.mostrar_fondo_agua !== false ? props.datos?.fondo_agua_url || null : null,
     pie_logo_izquierdo_url: props.datos?.pie_logo_izquierdo_url || null,
     pie_logo_derecho_url: props.datos?.pie_logo_derecho_url || null,
     mostrar_pie_pagina: props.datos?.mostrar_pie_pagina !== false

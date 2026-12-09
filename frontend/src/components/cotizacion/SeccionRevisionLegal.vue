@@ -89,7 +89,7 @@ import { alcanzoEstado, enEstado, presentacionEstado, ESTADO } from '@/utils/cot
 import documentoServices from '@/services/documento.services';
 
 // Etapa Revisión legal: Asesoría Jurídica revisa el Informe de Inicio firmado, sube el contrato y devuelve el
-// expediente a Comercial (Premontaje). El contrato de la revisión en curso solo lo recibe de la API quien lo subió
+// expediente a Comercial (Montaje y desmontaje). El contrato de la revisión en curso solo lo recibe de la API quien lo subió
 // (los demás lo ven al devolver el expediente).
 const props = defineProps({
     cotizacion: { type: Object, required: true }
@@ -113,7 +113,7 @@ const devolviendo = ref(false);
 const devolverAComercial = async () => {
     const ok = await confirmar({
         titulo: '¿Devolver el expediente a Comercial?',
-        mensaje: `Pasará a ${estadosStore.porCodigo[ESTADO.PREMONTAJE]?.nombre} con el contrato N° ${contrato.value?.cite}.`,
+        mensaje: `Pasará a ${estadosStore.porCodigo[ESTADO.MONTAJE_DESMONTAJE]?.nombre} con el contrato N° ${contrato.value?.cite}.`,
         detalle: 'El contrato quedará bloqueado y visible para Comercial.',
         aceptar: 'Sí, devolver a Comercial',
         severity: 'success',

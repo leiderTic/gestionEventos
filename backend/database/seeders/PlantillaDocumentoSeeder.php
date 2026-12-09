@@ -156,6 +156,290 @@ class PlantillaDocumentoSeeder extends Seeder
     ];
 
     /**
+     * Informe de Cierre (formato oficial 13, Word), último documento de Montaje y desmontaje. Mismo esquema del Informe
+     * de Inicio: textos con marcas {clave} (las del expediente y las que se escriben en el formulario) y el cuadro
+     * `filas_resumen` (`codigo` estable; la fila con `tabla` = servicios dibuja el cuadro de servicios adicionales).
+     * `defecto_*` precargan los campos de texto del formulario (con los datos del expediente). Anexo 1 (fotos) se pega
+     * en Word: solo sus títulos; Anexo 2 es la evaluación del cliente (`preguntas_evaluacion`, escala de calificación).
+     */
+    public const ESTRUCTURA_INFORME_CIERRE = [
+        'margenes' => ['superior' => 3.25, 'inferior' => 4.01, 'izquierdo' => 2.54, 'derecho' => 2.54, 'encabezado' => 0.75],
+        'titulo_superior' => 'UNIDAD DE COORDINACIÓN DE PROGRAMAS Y PROYECTOS',
+        'subtitulo_documento' => 'INFORME',
+        'referencia' => 'INFORME DE CIERRE: {evento_nombre_mayusculas}',
+        'saludo' => 'De mi consideración:',
+        'parrafo_intro' => 'Tengo el agrado de dirigirme a su autoridad, para remitir el informe de cierre del evento: **{evento_nombre_mayusculas}.**',
+        'titulo_antecedentes' => '1. ANTECEDENTES',
+        'antecedentes' => [
+            self::ESTRUCTURA_INFORME_INICIO['antecedentes'][0],
+            self::ESTRUCTURA_INFORME_INICIO['antecedentes'][1],
+            'El Contrato de Servicio de Arrendamiento UCPP-CA N° {contrato_numero}, fue suscrito entre la Unidad de Coordinación de Programas y Proyectos y {arrendatario_nombre}, cuyo objeto es otorgar en arrendamiento el {espacios_texto} para la realización del evento **{evento_nombre_mayusculas}**.',
+        ],
+        'titulo_desarrollo' => '2. DESARROLLO',
+        'desarrollo_solicitud' => 'En fecha {fecha_solicitud_texto}, mediante nota {solicitante} solicita la cotización del evento de referencia a desarrollarse el {fechas_evento_texto} en el {espacios_texto}.',
+        'desarrollo_respuesta' => 'En respuesta se remite la nota {cite_respuesta} y cotización {codigo_cotizacion}, ambas de fecha {fecha_respuesta_texto}, por un monto de **Bs{monto_total} ({monto_total_literal})** correspondiente al arrendamiento del espacio solicitado.',
+        'desarrollo_anticipo' => 'Se recibe el depósito por Bs{monto_anticipo} ({monto_anticipo_literal}) equivalente al **{porcentaje_anticipo}% del monto total cotizado**, efectuado en fecha **{fecha_anticipo_texto}**, correspondiente al anticipo por concepto de arrendamiento.',
+        'desarrollo_saldo' => '[Finalmente, el solicitante en fecha {fecha_saldo_texto} efectúa el depósito de **Bs{monto_saldo} ({monto_saldo_literal})** por el saldo del arrendamiento.]',
+        'desarrollo_garantia' => '[El depósito de **Bs{monto_garantia} ({monto_garantia_literal})** corresponde a la garantía.]',
+        'titulo_tabla_depositos' => 'Depósitos Bancarios efectuados',
+        'columnas_depositos' => ['N°', 'BANCO UNION', 'CONCEPTO', 'FECHA', 'N° DEPOSITO/ COMPROBANTE', 'MONTO Bs.'],
+        'desarrollo_reunion' => 'En fecha {fecha_acta_texto}, se realiza la Reunión operativa, cuyos temas considerados se encuentran plasmados en el Acta de Reunión en cumplimiento del Reglamento Operativo del Campo Ferial Chuquiago Marka.',
+        'desarrollo_informe_inicio' => 'En fecha {fecha_informe_inicio_texto}, se emite informe de inicio del evento de referencia, {cite_informe_inicio}, que se remite al Área de Asuntos Jurídicos con los documentos adjuntos para la elaboración del contrato del arrendamiento.',
+        'desarrollo_contrato' => 'En fecha {fecha_contrato_texto}, se suscribió el Contrato de Servicios de Arrendamiento UCPP-CA N° {contrato_numero}, entre la Unidad de Coordinación de Programas y Proyectos y {arrendatario_nombre}, arrendatario.',
+        'texto_caracteristicas' => 'Las características del evento fueron las siguientes:',
+        'filas_resumen' => [
+            ['codigo' => 'NOMBRE_EVENTO', 'etiqueta' => 'Nombre del evento', 'parrafos' => ['**{evento_nombre_mayusculas}**']],
+            ['codigo' => 'FECHA_EVENTO', 'etiqueta' => 'Fecha del evento', 'parrafos' => ['{fechas_evento_texto}']],
+            ['codigo' => 'HORARIO_EVENTO', 'etiqueta' => 'Horario del evento', 'parrafos' => ['{hora_evento_inicio} a {hora_evento_fin}']],
+            ['codigo' => 'CONTRATO', 'etiqueta' => 'Datos del Contrato de arrendamiento', 'parrafos' => ['Contrato administrativo de arrendamiento UCPP-CA N° {contrato_numero}.']],
+            ['codigo' => 'ESPACIOS', 'etiqueta' => 'Espacio(s) arrendado(s)', 'parrafos' => ['{espacios_texto}']],
+            ['codigo' => 'SERVICIOS', 'etiqueta' => 'Servicios adicionales', 'tabla' => 'servicios',
+                'parrafos' => ['Los organizadores realizaron la solicitud de Servicios Adicionales, detallados en el siguiente cuadro:'],
+                'parrafos_sin_servicios' => ['No se solicitaron servicios adicionales.']],
+            ['codigo' => 'PAGOS', 'etiqueta' => 'Detalle de pagos realizados por arrendamiento y servicios adicionales', 'parrafos' => [
+                '**Bs{monto_tarifas} ({monto_tarifas_literal})** correspondiente al arrendamiento de espacios.',
+                '[**Bs{monto_servicios} ({monto_servicios_literal})** correspondiente a los servicios adicionales.]',
+                'Se logró generar un ingreso total de **Bs{monto_pagado} ({monto_pagado_literal})**, equivalente al {porcentaje_pagado}% del monto total, en favor de la Unidad de Coordinación de Programas y Proyectos.',
+            ]],
+            ['codigo' => 'MONTAJE', 'etiqueta' => 'Detalle de Montaje', 'parrafos' => ['{detalle_montaje}']],
+            ['codigo' => 'DESMONTAJE', 'etiqueta' => 'Detalle de Desmontaje', 'parrafos' => ['{detalle_desmontaje}']],
+            ['codigo' => 'ACTA_ENTREGA', 'etiqueta' => 'Acta de entrega', 'parrafos' => ['{detalle_acta_entrega}']],
+            ['codigo' => 'ACTA_DEVOLUCION', 'etiqueta' => 'Acta de devolución de ambientes', 'parrafos' => ['{detalle_acta_devolucion}']],
+            ['codigo' => 'EVALUACION_CALIDAD', 'etiqueta' => 'Evaluación de calidad (nivel técnico)', 'parrafos' => ['Anexo 1.']],
+            ['codigo' => 'APORTE_PLAN', 'etiqueta' => 'Aporte al Plan Comercial', 'parrafos' => [
+                'Indicador Comercial:',
+                'El evento realizado corresponde a un cliente **{tipo_cliente}**.',
+                'Indicador Financiero: **Bs{monto_pagado} ({monto_pagado_literal})**.',
+            ]],
+            ['codigo' => 'EVALUACION_SATISFACCION', 'etiqueta' => 'Evaluación de satisfacción', 'parrafos' => ['Anexo 2.']],
+            ['codigo' => 'DANOS', 'etiqueta' => 'Cuantificación de daños y/o multas', 'parrafos' => ['{danos}']],
+            ['codigo' => 'VISITANTES', 'etiqueta' => 'Cantidad de visitantes:', 'parrafos' => ['{cantidad_visitantes} visitantes']],
+            ['codigo' => 'ORGANIZADORES', 'etiqueta' => 'Cantidad de expositores y/o organizadores:', 'parrafos' => ['{cantidad_organizadores} organizador(es) del evento.']],
+        ],
+        'columnas_servicios' => ['ACTIVO', 'CANTIDAD', 'DÍAS', 'TARIFA DIARIA', 'TOTAL Bs'],
+        'texto_total_servicios' => 'TOTAL',
+        'texto_cliente_nuevo' => 'nuevo',
+        'texto_cliente_recurrente' => 'recurrente',
+        'defecto_detalle_montaje' => 'El montaje se llevó a cabo en fecha {montaje_fecha_texto}, iniciando a Hrs. {montaje_hora_inicio}, la jornada se desarrolló de forma fluida, cumpliendo con todos los requerimientos técnicos y de seguridad sin presentarse contratiempos.',
+        'defecto_detalle_desmontaje' => 'El desmontaje se llevó a cabo en fecha {desmontaje_fecha_texto} a partir de Hrs. {desmontaje_hora_inicio} y concluyeron a Hrs. {desmontaje_hora_fin}, reportando un cierre sin novedades ni incidentes.',
+        'defecto_detalle_acta_entrega' => 'En fecha {fecha_acta_entrega_texto} mediante acta se hace entrega al arrendatario del espacio para la realización del evento. (Anexo respaldo fotográfico)',
+        'defecto_detalle_acta_devolucion' => 'En fecha {fecha_acta_devolucion_texto} una vez realizada la verificación física, mediante acta de devolución de espacios, se deja establecido que el ARRENDATARIO hace la devolución de los ambientes sin observaciones. (Anexo respaldo fotográfico)',
+        'defecto_danos' => 'No se evidencia daños a las instalaciones, fueron devueltas en las mismas condiciones en las que fueron entregadas.',
+        'parrafo_garantia' => 'En este sentido, se solicita a la Unidad Administrativa Financiera, considerando que no se registraron daños, emitir el cheque por concepto de devolución de garantía, bajo el siguiente detalle:',
+        'columnas_garantia' => ['NOMBRE', 'MONTO (Bs.)'],
+        'titulo_conclusiones' => '3. CONCLUSIONES',
+        'conclusion_intro' => 'Conforme a los antecedentes y acciones desarrolladas previamente, se concluye lo siguiente:',
+        'conclusion' => 'Según las condiciones señaladas habiéndose cumplido con el pago por concepto de arrendamiento del {espacios_texto} para el desarrollo del evento **{evento_nombre_mayusculas}** se concluye:',
+        'conclusiones' => [
+            'El evento de referencia fue desarrollado en fecha {fechas_evento_texto}.',
+            'El evento realizado generó un ingreso de **Bs{monto_pagado} ({monto_pagado_literal})** equivalente al {porcentaje_pagado}% del monto total de arrendamiento y de los servicios adicionales contratados, en favor de la Unidad de Coordinación de Programas y Proyectos.',
+        ],
+        'titulo_recomendaciones' => '4. RECOMENDACIONES. -',
+        'recomendacion' => 'Por todo lo expuesto y habiendo finalizado el servicio sin observaciones, se da conformidad al cierre del evento **{evento_nombre_mayusculas}**, recomendando remitir el presente informe y sus antecedentes a la Unidad Administrativa Financiera de la Unidad de Coordinación de Programas y Proyectos, para:',
+        'recomendaciones' => [
+            'El respectivo registro y conciliación de ingresos.',
+            'Devolución de la garantía por **Bs{monto_garantia} ({monto_garantia_literal})** a nombre de {arrendatario_nombre} con CI. {arrendatario_ci}.',
+        ],
+        'contacto' => ['Contacto: {contacto_nombre}', 'Celular: {contacto_celular}'],
+        'formula_cierre' => 'Es cuanto se informa para fines consiguientes.',
+        'hoja_ruta_texto' => 'HR: {hoja_ruta}',
+        'adjuntos' => 'Adj. Documentos',
+        'copia' => 'Cc.: Archivo',
+        'anexo1_titulo' => 'ANEXO 1',
+        'anexo1_entrega' => 'REGISTRO FOTOGRÁFICO ENTREGA DE AMBIENTE',
+        'anexo1_devolucion' => 'REGISTRO FOTOGRÁFICO DEVOLUCIÓN DE AMBIENTE',
+        'anexo2_titulo' => 'ANEXO II',
+        'evaluacion_titulo' => 'EVALUACIÓN DE CALIDAD Y SATISFACCIÓN (USUARIOS)',
+        'evaluacion_datos' => ['**CLIENTE:** {arrendatario_nombre}', '**EVENTO:** {evento_nombre_mayusculas}', '**FECHA:** DESDE {evento_desde} HASTA {evento_hasta}'],
+        'columna_encargado' => 'Encargado del evento',
+        'columna_promedio' => 'Promedio',
+        'preguntas_evaluacion' => [
+            ['codigo' => 'COORDINACION', 'texto' => '¿Cómo calificaría el proceso de coordinación y contratación del Campo Ferial?'],
+            ['codigo' => 'ATENCION', 'texto' => '¿Cómo calificaría la atención brindada por los funcionarios del Campo Ferial durante el evento?'],
+            ['codigo' => 'INFRAESTRUCTURA', 'texto' => 'Califique la infraestructura y servicios del Campo Ferial'],
+            ['codigo' => 'SATISFACCION', 'texto' => 'Nivel de satisfacción general como cliente / organizador'],
+            ['codigo' => 'VOLVERIA', 'texto' => '¿Volvería a organizar un evento en el Campo Ferial Chuquiago Marka?'],
+        ],
+        'escala_evaluacion' => ['minimo' => 1, 'maximo' => 5],
+        'pregunta_sugerencias' => '¿Qué le hace falta al Campo Ferial?',
+    ];
+
+    /**
+     * Documentos de Montaje y desmontaje (formatos oficiales 9, 10 y 11; se entregan en Word). Lo resaltado en amarillo
+     * en el formato se escribe en el formulario, lo verde sale del expediente y lo demás es texto fijo (editable en
+     * el diseñador y en el Word). Los textos admiten las marcas de utils/textoPlantilla.js.
+     */
+    public const ESTRUCTURA_LOGISTICA_EVENTO = [
+        // cm; la tabla del formato ocupa casi todo el ancho de la hoja
+        'margenes' => ['superior' => 4.25, 'inferior' => 2.25, 'izquierdo' => 1.55, 'derecho' => 1.55, 'encabezado' => 1.25],
+        // Franja azul de borde a borde con el título en blanco (encabezado del Word)
+        'banner_url' => '/image/plantilla/banner-logistica.png',
+        'banner_titulo' => "LOGÍSTICA INTERNA\nDEL EVENTO",
+        'titulo_documento' => 'LOGÍSTICA INTERNA DEL EVENTO N° {cite}/{anio}',
+        'titulo_cliente' => 'DATOS DE CLIENTE',
+        'filas_cliente' => [
+            '**NOMBRE DE EVENTO:** {evento_nombre_mayusculas}',
+            '**INSTITUCIÓN:** {institucion_nombre}',
+            '**RESPONSABLE DE RECEPCIÓN:** {responsable_nombre}',
+            '**CÉDULA DE IDENTIDAD:** {responsable_ci}',
+        ],
+        'titulo_evento' => 'DATOS DEL EVENTO',
+        // Cada fila: uno o dos pares rótulo / valor (un par solo ocupa todo el ancho)
+        'filas_evento' => [
+            [['etiqueta' => 'AMBIENTE(S):', 'valor' => '{espacios_mayusculas}']],
+            [['etiqueta' => 'FECHA Y HORARIO DEL EVENTO:', 'valor' => "{fecha_evento_texto}\nDe Hrs. {hora_evento_inicio} a Hrs. {hora_evento_fin}"], ['etiqueta' => 'REGISTRO Y DIFUSIÓN:', 'valor' => '{registro_difusion_texto}']],
+            [['etiqueta' => 'FECHA DE MONTAJE:', 'valor' => '{montaje_texto}'], ['etiqueta' => 'FECHA DE DESMONTAJE:', 'valor' => '{desmontaje_texto}']],
+            [['etiqueta' => 'HORARIO DE INGRESO ORGANIZADOR EL (LOS) DÍAS DEL EVENTO:', 'valor' => '{ingreso_organizadores_texto}'], ['etiqueta' => 'HORARIO DE SALIDA ORGANIZADORES EL (LOS) DÍA(S) DEL EVENTO:', 'valor' => '{salida_organizadores_texto}']],
+            [['etiqueta' => 'HORARIO DE APERTURA DE PUERTAS AL PÚBLICO:', 'valor' => '{apertura_puertas_texto}'], ['etiqueta' => 'HORARIO DE CIERRE DE PUERTAS AL PÚBLICO:', 'valor' => '{cierre_puertas_texto}']],
+            [['etiqueta' => 'PANELERÍA:', 'valor' => '{paneleria}'], ['etiqueta' => 'HORARIO DEL PARQUEO:', 'valor' => '{parqueo_texto}']],
+        ],
+        'texto_registro_si' => 'SI',
+        'texto_registro_no' => 'NO',
+        'titulo_instrucciones' => 'INSTRUCCIONES A LAS ÁREAS PARA LA PREPARACIÓN DEL EVENTO',
+        // "{elementos}" se reemplaza por una línea por cada elemento con cantidad (texto_elemento)
+        'areas' => [
+            ['titulo' => 'A) ÁREA LOGÍSTICA', 'items' => [
+                'REALIZAR LA ENTREGA DE LOS BAÑOS, CON LOS TACHOS DE BASURA CORRESPONDIENTES. BAÑO DE DAMAS Y VARONES.',
+                '{elementos}',
+                'SUPERVISAR EL MONTAJE Y DESMONTAJE.',
+                'REVISAR QUE LOS **AMBIENTES ESTÉN LIMPIOS ANTES DE LA ENTREGA.**',
+                'REGISTRAR PLACAS AUTORIZADAS DE PARQUEO',
+                'REALIZAR EL ACTA DE ENTREGA DE AMBIENTES.',
+            ]],
+            ['titulo' => 'B) ÁREA DE SERVICIOS BÁSICOS Y PORTERÍA (ELECTRICISTA, PLOMERO)', 'items' => [
+                'ANTES, DURANTE Y DESPUÉS VERIFICAR LAS CONEXIONES ELÉCTRICAS.',
+                'ANTES, DURANTE Y DESPUÉS VERIFICAR Y CONSTATAR EL ESTADO DEL SISTEMA DE ABASTECIMIENTO DE AGUA EN EL EVENTO.',
+                'VERIFICACIÓN DE LOS INGRESOS ({accesos}).',
+            ]],
+            ['titulo' => 'C) ACTIVOS FIJOS', 'items' => [
+                'EN CASO DE SOLICITAR ALGÚN ACTIVO, EL CUAL NO SE ENCUENTRE EN SERVICIOS ADICIONALES DE LA UNIDAD DE CAMPO FERIAL, SE SOLICITARÁ AL ENCARGADO DE ACTIVOS FIJOS.',
+            ]],
+            ['titulo' => 'D) SEGURIDAD', 'items' => [
+                'FAVOR COORDINAR INGRESO POR {accesos}',
+                'REALIZAR LAS RONDAS POR EL PERÍMETRO EXTERNO DEL EVENTO.',
+            ]],
+            ['titulo' => 'E) RRHH', 'items' => [
+                'COORDINAR EL ROL DE TURNOS.',
+            ]],
+        ],
+        'texto_elemento' => 'REALIZAR LA ENTREGA DE {cantidad} {elemento}',
+        'titulo_observaciones' => 'OBSERVACIONES',
+        'observaciones' => 'ESTE DOCUMENTO ES CONFIDENCIAL, DE USO INTERNO PARA LOS FUNCIONARIOS DE LA UCPP, FAVOR SE SOLICITA DISCRECIÓN CON LA INFORMACIÓN Y DATOS QUE SE ENCUENTRAN EN EL MISMO.',
+        'rotulo_orden' => 'ORDEN TOMADA POR:',
+        'rotulo_jefe' => 'JEFE DE UNIDAD:',
+    ];
+
+    public const ESTRUCTURA_NOTA_SEGURIDAD = [
+        'margenes' => ['superior' => 3.25, 'inferior' => 4.01, 'izquierdo' => 2.54, 'derecho' => 2.54, 'encabezado' => 0.75],
+        'lugar_fecha' => 'La Paz, {fecha_texto}',
+        'tratamiento' => 'Señor:',
+        'destinatario_entidad' => 'CAMPO FERIAL CHUQUIAGO MARKA',
+        'presente' => 'Presente. –',
+        'referencia' => 'REF. HORARIOS DE EVENTO: “{evento_nombre_mayusculas}”.',
+        'saludo' => 'De mi consideración:',
+        'parrafo_intro' => 'Mediante la presente me dirijo a usted con el propósito de poner en su conocimiento los horarios establecidos para los trabajos de montaje y desmontaje para la realización del evento de referencia organizado y a cargo del {organizador}, a efectuarse en el {espacios_texto} {fechas_evento_texto}.',
+        'parrafo_horarios' => 'Para tal efecto la Unidad del Campo Ferial, conjuntamente con personal del evento mencionado, coordinó los siguientes horarios:',
+        'columnas_horarios' => ['FECHA', 'ACTIVIDAD/AMBIENTE DEL EVENTO', 'LUGAR DE INGRESO Y SALIDA', 'INGRESO', 'SALIDA'],
+        // `codigo`: actividad del Acta de la que se precargan fechas y horas; `por_dia`: una fila por cada día
+        'grupos_horarios' => [
+            ['codigo' => 'ENTREGA_AMBIENTES', 'titulo' => 'ORGANIZADORES-RECEPCIÓN DE AMBIENTES', 'actividad' => 'Ingreso y salida de organizadores'],
+            ['codigo' => 'MONTAJE', 'titulo' => 'ORGANIZADORES-MONTAJE', 'actividad' => 'Ingreso y salida de organizadores'],
+            ['codigo' => 'INGRESO_ORGANIZADORES', 'titulo' => 'ORGANIZADORES – DIA DEL EVENTO', 'actividad' => 'Ingreso y salida de organizadores', 'por_dia' => true],
+            ['codigo' => 'INGRESO_PUBLICO', 'titulo' => 'VISITANTES', 'actividad' => 'Ingreso y salida de visitantes'],
+            ['codigo' => 'DESMONTAJE', 'titulo' => 'ORGANIZADORES-DESMONTAJE', 'actividad' => 'Ingreso y salida de organizadores'],
+        ],
+        'parrafo_limpieza' => 'Al respecto, cabe resaltar que el personal de limpieza deberá cumplir su trabajo con la finalidad de que el Campo Ferial pueda tener listas y limpias sus instalaciones para su entrega a los próximos clientes.',
+        'formula_cierre' => 'Con este motivo, le reitero mis más atentos saludos.',
+        'copia' => 'cc.:arch',
+    ];
+
+    public const ESTRUCTURA_REGISTRO_VEHICULOS = [
+        'margenes' => ['superior' => 3.76, 'inferior' => 4.01, 'izquierdo' => 2.54, 'derecho' => 2.54, 'encabezado' => 0.75],
+        'titulo_documento' => 'FORMULARIO REGISTRO DE VEHICULOS EVENTOS',
+        'subtitulo' => 'UNIDAD CAMPO FERIAL CHUQUIAGO MARKA',
+        'lineas' => [
+            '**Nombre de Evento:** {evento_nombre}',
+            '**Tipo de Evento:** {tipo_evento}',
+            '**Nro. De Vehículos Autorizados:** {total_vehiculos}',
+        ],
+        'columnas' => ['N°', 'Número de Placa', 'Fecha de Ingreso', 'Fecha Salida'],
+    ];
+
+    /**
+     * Plantillas de Montaje y desmontaje (Word). Como el Informe de Inicio, las crea su migración sin pisar las
+     * demás plantillas.
+     */
+    public static function sembrarMontajeDesmontaje(): void
+    {
+        $membrete = [
+            'logo_url' => '/image/plantilla/logo-ucpp-oficial.png',
+            'fondo_agua_url' => '/image/plantilla/fondo-agua.png',
+            'fondo_agua_opacidad' => 25,
+            'mostrar_fondo_agua' => true,
+            'pie_logo_izquierdo_url' => '/image/plantilla/logo-mefp.png',
+            'pie_logo_derecho_url' => '/image/plantilla/info-oficina.png',
+        ];
+
+        $plantillas = [
+            'LOGISTICA_EVENTO' => ['Logística Interna del Evento', 'N°', [
+                'tipo_estructura' => 'logistica_evento',
+                'mostrar_fondo_agua' => false,
+                'mostrar_pie_pagina' => false,
+                ...self::ESTRUCTURA_LOGISTICA_EVENTO,
+            ]],
+            'NOTA_SEGURIDAD' => ['Nota Interna a Seguridad', 'MEFP/UCPP/UCFCM/NE Nº', [
+                'tipo_estructura' => 'nota_seguridad',
+                ...$membrete,
+                ...self::ESTRUCTURA_NOTA_SEGURIDAD,
+            ]],
+            'REGISTRO_VEHICULOS' => ['Formulario de Registro de Vehículos', '', [
+                'tipo_estructura' => 'registro_vehiculos',
+                ...$membrete,
+                ...self::ESTRUCTURA_REGISTRO_VEHICULOS,
+            ]],
+        ];
+
+        foreach ($plantillas as $codigo => [$titulo, $prefijo, $estatico]) {
+            PlantillaDocumento::updateOrCreate(
+                ['codigo' => $codigo],
+                [
+                    'titulo' => $titulo,
+                    'prefijo_cite' => $prefijo,
+                    'formato_salida' => 'docx',
+                    'activo' => true,
+                    'parametros_default' => [],
+                    'contenido_estatico' => $estatico,
+                ]
+            );
+        }
+    }
+
+    /** Informe de Cierre (Word). Lo crea su migración sin pisar las demás plantillas. */
+    public static function sembrarInformeCierre(): void
+    {
+        PlantillaDocumento::updateOrCreate(
+            ['codigo' => 'INFORME_CIERRE'],
+            [
+                'titulo' => 'Informe de Cierre',
+                'prefijo_cite' => 'MEFP/UCPP/UCFCM/INF Nº',
+                'formato_salida' => 'docx',
+                'activo' => true,
+                'parametros_default' => [],
+                'contenido_estatico' => [
+                    'tipo_estructura' => 'informe_cierre',
+                    'logo_url' => '/image/plantilla/logo-ucpp-oficial.png',
+                    'fondo_agua_url' => '/image/plantilla/fondo-agua.png',
+                    'fondo_agua_opacidad' => 25,
+                    'mostrar_fondo_agua' => true,
+                    'pie_logo_izquierdo_url' => '/image/plantilla/logo-mefp.png',
+                    'pie_logo_derecho_url' => '/image/plantilla/info-oficina.png',
+                    ...self::ESTRUCTURA_INFORME_CIERRE,
+                ],
+            ]
+        );
+    }
+
+    /**
      * Informe de Inicio (Word). Separado de run() para que su migración lo cree sin pisar las demás plantillas,
      * que el usuario pudo haber editado en el diseñador.
      */
@@ -332,5 +616,7 @@ class PlantillaDocumentoSeeder extends Seeder
         );
 
         self::sembrarInformeInicio();
+        self::sembrarMontajeDesmontaje();
+        self::sembrarInformeCierre();
     }
 }

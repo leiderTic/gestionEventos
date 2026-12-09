@@ -109,6 +109,10 @@ const TITULOS_DOCUMENTO = {
     'emision-factura': 'Nota Interna de Emisión de Factura',
     'acta-reunion-operativa': 'Acta de Reunión Operativa',
     'informe-inicio': 'Informe de Inicio',
+    'logistica-evento': 'Logística Interna del Evento',
+    'nota-seguridad': 'Nota Interna a Seguridad',
+    'registro-vehiculos': 'Formulario de Registro de Vehículos',
+    'informe-cierre': 'Informe de Cierre',
 };
 const tituloDocumento = computed(() => TITULOS_DOCUMENTO[props.tipoDocumento] || 'Documento');
 

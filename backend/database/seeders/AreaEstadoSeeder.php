@@ -34,7 +34,10 @@ class AreaEstadoSeeder extends Seeder
             [5, 'LIQUIDACION', 'Liquidación', 'Validación de los pagos restantes y carga de C31 y Factura'],
             [6, 'INFORME_INICIO', 'Informe de inicio', 'Informe de inicio del evento'],
             [7, 'REVISION_LEGAL', 'Revisión legal', 'Revisión del informe de inicio y Contrato Administrativo de Arrendamiento'],
-            [8, 'PREMONTAJE', 'Premontaje', 'Preparación del montaje con el contrato firmado'],
+            // Última etapa: Logística, Nota a Seguridad, Registro de vehículos, actas de entrega y devolución e Informe de cierre
+            [8, 'MONTAJE_DESMONTAJE', 'Montaje y desmontaje', 'Logística del evento, entrega y devolución de ambientes e informe de cierre'],
+            // Estado final: al subir firmado el Informe de Cierre
+            [9, 'CONCLUIDO', 'Concluido', 'Evento cerrado con el Informe de Cierre firmado'],
         ];
 
         foreach ($estados as [$orden, $codigo, $nombre, $descripcion]) {

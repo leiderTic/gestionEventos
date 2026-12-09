@@ -17,6 +17,7 @@ use App\Http\Controllers\BancoController;
 use App\Http\Controllers\TipoRespaldoController;
 use App\Http\Controllers\TipoInteraccionComercialController;
 use App\Http\Controllers\ReservaController;
+use App\Http\Controllers\MontajeDesmontajeController;
 use App\Http\Controllers\RevisionLegalController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\DocumentoCotizacionController;
@@ -150,6 +151,24 @@ Route::middleware('auth:sanctum')->group(function () {
             ->middleware('permission:legal.revisar');
         Route::post('legal-devolver-comercial', [RevisionLegalController::class, 'devolverAComercial'])
             ->middleware('permission:legal.revisar');
+
+        // Montaje y desmontaje (última etapa): documentos en orden; el PDF firmado de los Word va por documentos/{tipo}/subir-firmado
+        Route::get('montaje-desmontaje', [MontajeDesmontajeController::class, 'pasos']);
+        Route::get('logistica-evento/formulario', [MontajeDesmontajeController::class, 'formularioLogistica']);
+        Route::post('logistica-evento', [MontajeDesmontajeController::class, 'guardarLogistica'])
+            ->middleware('permission:cotizaciones.editar');
+        Route::get('nota-seguridad/formulario', [MontajeDesmontajeController::class, 'formularioSeguridad']);
+        Route::post('nota-seguridad', [MontajeDesmontajeController::class, 'guardarSeguridad'])
+            ->middleware('permission:cotizaciones.editar');
+        Route::get('registro-vehiculos/formulario', [MontajeDesmontajeController::class, 'formularioVehiculos']);
+        Route::post('registro-vehiculos', [MontajeDesmontajeController::class, 'guardarVehiculos'])
+            ->middleware('permission:cotizaciones.editar');
+        Route::post('acta-ambientes/{tipo}', [MontajeDesmontajeController::class, 'subirActa'])
+            ->whereIn('tipo', ['entrega', 'devolucion'])
+            ->middleware('permission:cotizaciones.editar');
+        Route::get('informe-cierre/formulario', [MontajeDesmontajeController::class, 'formularioCierre']);
+        Route::post('informe-cierre', [MontajeDesmontajeController::class, 'guardarCierre'])
+            ->middleware('permission:cotizaciones.editar');
 
         // Documentos legales según naturaleza jurídica del cliente
         Route::get('documentos-legales', [DocumentoCotizacionController::class, 'documentosLegales']);

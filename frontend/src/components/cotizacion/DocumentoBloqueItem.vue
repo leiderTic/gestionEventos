@@ -17,6 +17,19 @@
             :clase-variable="claseVariable"
         />
 
+        <!-- Salto de página: el canvas abre otra hoja; en el Word es este párrafo (no se dibuja en la hoja) -->
+        <p v-else-if="bloque.tipo === 'salto_pagina_manual'" style="page-break-after: always; margin-top: 0; margin-bottom: 0"></p>
+
+        <!-- MONTAJE Y DESMONTAJE: Logística, Nota a Seguridad y Registro de Vehículos (también en Word) -->
+        <BloqueMontajeDesmontaje
+            v-else-if="bloque.tipo.startsWith('mon_')"
+            :bloque="bloque"
+            :primero-de-hoja="primeroDeHoja"
+            :datos="datos"
+            :datos-texto="datosTexto"
+            :clase-variable="claseVariable"
+        />
+
         
         <!-- BLOQUES NOTA INTERNA: REMISIÓN DE DEPÓSITO Y EMISIÓN DE FACTURA -->
         <div v-else-if="bloque.tipo === 'factura_encabezado_ni'" class="text-center mb-1.5 text-[10.5pt] leading-[1.15]">
@@ -666,6 +679,7 @@
 import { computed } from 'vue';
 import DocumentoTextoPlantilla from './DocumentoTextoPlantilla.vue';
 import BloqueInformeInicio from './BloqueInformeInicio.vue';
+import BloqueMontajeDesmontaje from './BloqueMontajeDesmontaje.vue';
 import { datosDerivadosNota } from '@/utils/textoPlantilla';
 
 const props = defineProps({

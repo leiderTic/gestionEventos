@@ -21,7 +21,8 @@ class Estado extends Model
     public const LIQUIDACION = 'LIQUIDACION';
     public const INFORME_INICIO = 'INFORME_INICIO';
     public const REVISION_LEGAL = 'REVISION_LEGAL';
-    public const PREMONTAJE = 'PREMONTAJE';
+    public const MONTAJE_DESMONTAJE = 'MONTAJE_DESMONTAJE';
+    public const CONCLUIDO = 'CONCLUIDO';
 
     /** Etapas de Comercial en las que se registran depósitos y la Nota de Emisión de Factura que los remite. */
     public const ETAPAS_COBRO = [self::COTIZACION, self::EN_ESPERA];

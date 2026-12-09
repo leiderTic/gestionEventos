@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * Revisión legal: Comercial envía el expediente con el Informe de Inicio firmado, Asesoría Jurídica sube el
  * Contrato Administrativo de Arrendamiento (un documento de la cotización en la etapa Revisión legal) y lo devuelve
- * a Comercial en Premontaje.
+ * a Comercial en Montaje y desmontaje.
  */
 class RevisionLegalController extends Controller
 {
@@ -48,7 +48,7 @@ class RevisionLegalController extends Controller
     }
 
     /**
-     * Revisión legal → Premontaje: con el contrato cargado, quien lo subió devuelve el expediente a Comercial. El
+     * Revisión legal → Montaje y desmontaje: con el contrato cargado, quien lo subió devuelve el expediente a Comercial. El
      * contrato queda bloqueado y desde entonces lo ven todos los que ven el expediente.
      */
     public function devolverAComercial($cotizacionId)
@@ -68,10 +68,10 @@ class RevisionLegalController extends Controller
         }
 
         $contrato->update(['bloqueado' => true]);
-        $cotizacion->cambiarEstado(Estado::PREMONTAJE, Auth::user(), 'Devuelto a Comercial con el Contrato Administrativo de Arrendamiento');
+        $cotizacion->cambiarEstado(Estado::MONTAJE_DESMONTAJE, Auth::user(), 'Devuelto a Comercial con el Contrato Administrativo de Arrendamiento');
 
         return response()->json([
-            'message' => 'Expediente devuelto al Área Comercial (' . Estado::porCodigo(Estado::PREMONTAJE)->nombre . ').',
+            'message' => 'Expediente devuelto al Área Comercial (' . Estado::porCodigo(Estado::MONTAJE_DESMONTAJE)->nombre . ').',
             'estado' => $cotizacion->estado,
         ]);
     }

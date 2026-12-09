@@ -306,6 +306,15 @@
                         @updated="fetchCotizacion"
                     />
 
+                    <!-- MONTAJE Y DESMONTAJE: documentos finales en orden -->
+                    <SeccionMontajeDesmontaje
+                        :cotizacion="cotizacion"
+                        @abrir-documento="(documento) => { documentoMontaje = documento; showModalMontaje = true; }"
+                        @abrir-subir-firmado="abrirModalSubirFirmado"
+                        @abrir-acta="(datos) => { actaAmbientes = datos; showModalActaAmbientes = true; }"
+                        @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
+                    />
+
                     <!-- DESGLOSE CONTABLE + DOCUMENTACIÓN LEGAL DEL CLIENTE (2 COLUMNAS BALANCEADAS) -->
                     <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
                         <div class="lg:col-span-5 rounded-xl border border-surface-200 dark:border-surface-800 bg-surface-0 dark:bg-surface-900 p-4">
@@ -1477,6 +1486,23 @@
         @guardado="fetchCotizacion"
     />
 
+    <ModalDocumentoMontaje
+        v-model:visible="showModalMontaje"
+        :cotizacion="cotizacion"
+        :documento="documentoMontaje"
+        @saved="fetchCotizacion"
+    />
+
+    <ModalActaAmbientes
+        v-if="cotizacion"
+        v-model:visible="showModalActaAmbientes"
+        :cotizacion="cotizacion"
+        :tipo="actaAmbientes.tipo"
+        :titulo="actaAmbientes.titulo"
+        :documento="actaAmbientes.documento"
+        @guardado="fetchCotizacion"
+    />
+
     <!-- MODALES MODULARES DE DOCUMENTOS E IMPRESIÓN EN PÁGINA -->
     <ModalDocumentosBase
         v-model:visible="showModalDocumentosBase"
@@ -1559,6 +1585,9 @@ import SeccionInformeInicio from '@/components/cotizacion/SeccionInformeInicio.v
 import ModalInformeInicio from '@/components/cotizacion/ModalInformeInicio.vue';
 import SeccionRevisionLegal from '@/components/cotizacion/SeccionRevisionLegal.vue';
 import ModalContratoArrendamiento from '@/components/cotizacion/ModalContratoArrendamiento.vue';
+import SeccionMontajeDesmontaje from '@/components/cotizacion/SeccionMontajeDesmontaje.vue';
+import ModalDocumentoMontaje from '@/components/cotizacion/ModalDocumentoMontaje.vue';
+import ModalActaAmbientes from '@/components/cotizacion/ModalActaAmbientes.vue';
 import ModalVerificacionHabilitacion from '@/components/cotizacion/ModalVerificacionHabilitacion.vue';
 import ModalSubirDocumentoFirmado from '@/components/cotizacion/ModalSubirDocumentoFirmado.vue';
 import ModalVisorPdf from '@/components/cotizacion/ModalVisorPdf.vue';
@@ -1724,6 +1753,11 @@ const puedeEditarActa = computed(() => {
 const docInformeInicio = computed(() => cotizacion.value?.documentos?.find((d) => d.codigo_tipo === 'INFORME_INICIO') || null);
 const showModalInforme = ref(false);
 const showModalContrato = ref(false);
+// Montaje y desmontaje: documento Word abierto y acta (entrega/devolución) a subir
+const showModalMontaje = ref(false);
+const documentoMontaje = ref('logistica-evento');
+const showModalActaAmbientes = ref(false);
+const actaAmbientes = ref({ tipo: 'entrega', titulo: '', documento: null });
 const puedeEditarInforme = computed(() => {
     if (authStore.isJefe) return false;
     if (!enEstado(cotizacion.value, ESTADO.INFORME_INICIO) || !authStore.can('cotizaciones.editar')) return false;

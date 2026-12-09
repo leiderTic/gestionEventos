@@ -121,4 +121,25 @@ export default {
             headers: { 'Content-Type': 'multipart/form-data' }
         });
     },
+
+    // Montaje y desmontaje: documentos en orden (pasos), formularios Word y actas en PDF
+    getMontajeDesmontaje(cotizacionId) {
+        return Api().get(`/cotizaciones/${cotizacionId}/montaje-desmontaje`);
+    },
+
+    // documento: 'logistica-evento' | 'nota-seguridad' | 'registro-vehiculos'
+    getFormularioMontaje(cotizacionId, documento) {
+        return Api().get(`/cotizaciones/${cotizacionId}/${documento}/formulario`);
+    },
+
+    guardarDocumentoMontaje(cotizacionId, documento, data) {
+        return Api().post(`/cotizaciones/${cotizacionId}/${documento}`, data);
+    },
+
+    // tipo: 'entrega' | 'devolucion'
+    subirActaAmbientes(cotizacionId, tipo, formData) {
+        return Api().post(`/cotizaciones/${cotizacionId}/acta-ambientes/${tipo}`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
+    },
 };

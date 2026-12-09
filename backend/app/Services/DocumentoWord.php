@@ -6,6 +6,7 @@ use App\Http\Controllers\PlantillaDocumentoController;
 use PhpOffice\PhpWord\PhpWord;
 use PhpOffice\PhpWord\Shared\Converter;
 use PhpOffice\PhpWord\Shared\Html;
+use PhpOffice\PhpWord\Style\Image;
 
 /**
  * Convierte en .docx el HTML del canvas de una plantilla con formato_salida = docx (equivalente Word de
@@ -21,9 +22,14 @@ class DocumentoWord
     private const ALTO_PIE_IZQUIERDO_CM = 2.1;
     private const ALTO_PIE_DERECHO_CM = 1.75;
     private const DISTANCIA_PIE_CM = 0.8;
+    // Franja de encabezado (p. ej. la Logística): de borde a borde, con el título en blanco a la izquierda
+    private const ANCHO_HOJA_CM = 21.59;
+    private const ALTO_BANNER_CM = 3.75;
+    private const ANCHO_MARCA_AGUA_CM = 12;
 
     /**
      * @param array $hoja margenes (cm: superior, inferior, izquierdo, derecho, encabezado), logo_url,
+     *                    banner_url y banner_titulo (franja de encabezado), fondo_agua_url (marca de agua centrada),
      *                    pie_logo_izquierdo_url, pie_logo_derecho_url, mostrar_pie_pagina
      * @return string ruta del .docx temporal (quien lo envía lo borra)
      */
@@ -45,9 +51,21 @@ class DocumentoWord
             'footerHeight' => Converter::cmToTwip(self::DISTANCIA_PIE_CM),
         ]);
 
+        $encabezado = $seccion->addHeader();
         $logo = self::imagen($hoja['logo_url'] ?? null);
         if ($logo) {
-            $seccion->addHeader()->addImage($logo, ['height' => Converter::cmToPoint(self::ALTO_LOGO_CM), 'unit' => 'pt']);
+            $encabezado->addImage($logo, ['height' => Converter::cmToPoint(self::ALTO_LOGO_CM), 'unit' => 'pt']);
+        }
+        self::agregarBanner($encabezado, $hoja);
+        // La marca de agua va en el encabezado (se repite en cada hoja), detrás del texto y centrada en la página
+        $marcaAgua = self::imagen($hoja['fondo_agua_url'] ?? null);
+        if ($marcaAgua) {
+            $encabezado->addImage($marcaAgua, [
+                ...self::flotante(Image::POSITION_HORIZONTAL_CENTER, Image::POSITION_VERTICAL_CENTER),
+                'width' => Converter::cmToPoint(self::ANCHO_MARCA_AGUA_CM),
+                'unit' => 'pt',
+                'wrappingStyle' => 'behind',
+            ]);
         }
 
         if (($hoja['mostrar_pie_pagina'] ?? true) !== false) {
@@ -77,8 +95,8 @@ class DocumentoWord
     }
 
     /**
-     * El navegador reescribe los estilos al serializar el DOM: colores en rgb(), bordes como "ancho estilo color"
-     * y la familia entre comillas. PhpWord solo lee bordes "ancho #RRGGBB estilo" y toma la familia tal cual.
+     * El navegador reescribe los estilos al serializar el DOM: colores en rgb(), bordes como "ancho estilo color",
+     * la familia entre comillas y el salto de página como "break-after: page". PhpWord solo lee bordes "ancho #RRGGBB estilo" y toma la familia tal cual.
      * Las imágenes del cuerpo se reemplazan por su ruta real si están permitidas; las demás se quitan.
      */
     public static function normalizarHtml(string $html): string
@@ -102,6 +120,8 @@ class DocumentoWord
                 return $b[1] . ': ' . $ancho . ' ' . ($color ?: '#000000') . ' ' . ($estilo ?: 'solid');
             }, $css);
             $css = preg_replace_callback('/font-family\s*:\s*([^;]+)/i', fn ($f) => 'font-family: ' . trim(explode(',', str_replace(['"', "'"], '', $f[1]))[0]), $css);
+            // El navegador escribe el salto de página como "break-after: page"; PhpWord solo lee "page-break-after: always"
+            $css = preg_replace('/(?<![-\w])break-after\s*:\s*page/i', 'page-break-after: always', $css);
 
             return 'style="' . htmlspecialchars($css, ENT_QUOTES | ENT_HTML5) . '"';
         }, $html);
@@ -135,6 +155,52 @@ class DocumentoWord
         }
 
         return $xhtml;
+    }
+
+    /** Franja de borde a borde en lo alto de la hoja, detrás del texto, con el título (una línea por renglón) en blanco. */
+    private static function agregarBanner($encabezado, array $hoja): void
+    {
+        $banner = self::imagen($hoja['banner_url'] ?? null);
+        if (!$banner) {
+            return;
+        }
+        $encabezado->addImage($banner, [
+            ...self::flotante(Image::POSITION_HORIZONTAL_LEFT, Image::POSITION_VERTICAL_TOP),
+            'width' => Converter::cmToPoint(self::ANCHO_HOJA_CM),
+            'height' => Converter::cmToPoint(self::ALTO_BANNER_CM),
+            'unit' => 'pt',
+            'wrappingStyle' => 'behind',
+        ]);
+
+        $lineas = array_filter(explode("\n", (string) ($hoja['banner_titulo'] ?? '')), fn($l) => trim($l) !== '');
+        if (!$lineas) {
+            return;
+        }
+        $caja = $encabezado->addTextBox([
+            ...self::flotante(Image::POSITION_HORIZONTAL_LEFT, Image::POSITION_VERTICAL_TOP),
+            'width' => Converter::cmToPoint(10),
+            'height' => Converter::cmToPoint(self::ALTO_BANNER_CM - 1),
+            'marginLeft' => Converter::cmToPoint(1.5),
+            'marginTop' => Converter::cmToPoint(0.7),
+            'borderSize' => 0,
+            'borderColor' => 'none',
+            'wrappingStyle' => 'infront',
+        ]);
+        foreach ($lineas as $linea) {
+            $caja->addText(trim($linea), ['bold' => true, 'size' => 20, 'color' => 'FFFFFF'], ['alignment' => 'center', 'spaceAfter' => 0]);
+        }
+    }
+
+    /** Posición absoluta respecto de la página (imágenes y cajas flotantes del encabezado). */
+    private static function flotante(string $horizontal, string $vertical): array
+    {
+        return [
+            'positioning' => Image::POSITION_ABSOLUTE,
+            'posHorizontal' => $horizontal,
+            'posHorizontalRel' => Image::POSITION_RELATIVE_TO_PAGE,
+            'posVertical' => $vertical,
+            'posVerticalRel' => Image::POSITION_RELATIVE_TO_PAGE,
+        ];
     }
 
     private static function imagen(?string $url): ?string

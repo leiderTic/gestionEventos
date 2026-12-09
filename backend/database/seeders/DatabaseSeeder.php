@@ -31,6 +31,7 @@ class DatabaseSeeder extends Seeder
             ClienteSeeder::class,
             EventoSeeder::class,
             ServicioSeeder::class,
+            ElementoLogisticaSeeder::class,
             PlantillaDocumentoSeeder::class,
         ]);
     }
