@@ -230,6 +230,17 @@
                         </div>
                     </div>
 
+                    <!-- FASES DE OCUPACIÓN: premontaje, montaje, desmontaje y postmontaje -->
+                    <div v-if="fasesExpediente.length" class="grid grid-cols-2 lg:grid-cols-4 gap-3 pb-5 -mt-2">
+                        <div v-for="f in fasesExpediente" :key="f.id"
+                            class="px-3.5 py-2.5 rounded-lg border border-dashed border-surface-300 dark:border-surface-700">
+                            <span class="text-xs font-bold text-surface-600 dark:text-surface-400 uppercase tracking-wider block">{{ f.fase?.nombre }}</span>
+                            <span class="text-sm font-semibold text-surface-900 dark:text-surface-0">
+                                {{ formatDateShort(f.fecha_inicio) }}<template v-if="f.fecha_fin !== f.fecha_inicio"> – {{ formatDateShort(f.fecha_fin) }}</template>
+                            </span>
+                        </div>
+                    </div>
+
                     <!-- DOCUMENTOS BASE Y NOTAS INSTITUCIONALES (PASO 1) -->
                     <SeccionDocumentosPaso1
                         :cotizacion="cotizacion"
@@ -708,6 +719,9 @@
                             :minDate="formEdit.fecha_ini" />
                     </div>
                 </div>
+                <!-- Premontaje, montaje, desmontaje y postmontaje -->
+                <CampoFasesOcupacion v-model="formEdit.fases" :guardadas="cotizacion?.fases || []" :errores="erroresFasesEdit"
+                    class="mt-4" @limpiar-error="limpiarErrorFaseEdit" />
             </div>
 
             <!-- SECCIÓN 2: ESPACIOS — Configura días por espacio -->
@@ -1591,6 +1605,8 @@ import ModalActaAmbientes from '@/components/cotizacion/ModalActaAmbientes.vue';
 import ModalVerificacionHabilitacion from '@/components/cotizacion/ModalVerificacionHabilitacion.vue';
 import ModalSubirDocumentoFirmado from '@/components/cotizacion/ModalSubirDocumentoFirmado.vue';
 import ModalVisorPdf from '@/components/cotizacion/ModalVisorPdf.vue';
+import CampoFasesOcupacion from '@/components/cotizacion/CampoFasesOcupacion.vue';
+import { fasesPayload, fasesCompletas, erroresDeFases } from '@/utils/fasesOcupacion';
 import { useToast } from 'primevue/usetoast';
 
 const route = useRoute();
@@ -2325,8 +2341,19 @@ const formEdit = reactive({
     fecha_fin: null,
     espacios: [],        // { espacio_id, dias, tarifa_id, precio_dia }
     servicios: [],       // { servicio_id, cantidad, dias, precio }
+    fases: [],           // premontaje, montaje, desmontaje y postmontaje (CampoFasesOcupacion)
     motivo: ''
 });
+
+// Fases registradas al cotizar, en el orden del catálogo
+const fasesExpediente = computed(() => [...(cotizacion.value?.fases || [])].sort((a, b) => (a.fase?.orden ?? 0) - (b.fase?.orden ?? 0)));
+
+// Errores de las fases que devuelve el backend (disponibilidad o guardado)
+const erroresFasesEdit = ref({});
+const limpiarErrorFaseEdit = (clave) => {
+    const { [clave]: _quitado, fases: _general, ...resto } = erroresFasesEdit.value;
+    erroresFasesEdit.value = resto;
+};
 
 // ============================================================================
 // CARGAR DATOS AUXILIARES
@@ -2588,6 +2615,9 @@ const abrirModalEdicion = async () => {
     formEdit.fecha_ini = cotizacion.value.fecha_ini ? new Date(cotizacion.value.fecha_ini) : null;
     formEdit.fecha_fin = cotizacion.value.fecha_fin ? new Date(cotizacion.value.fecha_fin) : null;
     formEdit.motivo = '';
+    // Las filas las arma CampoFasesOcupacion al abrir el modal, con las fechas guardadas
+    formEdit.fases = [];
+    erroresFasesEdit.value = {};
     formEdit.espacios = [];
     formEdit.servicios = [];
     submittedEdit.value = false;
@@ -2649,13 +2679,20 @@ const verificarDisponibilidadEdicion = async () => {
     if (!formEdit.fecha_ini) return;
     const fechaIni = formatFechaYMD(formEdit.fecha_ini);
     const fechaFin = formatFechaYMD(formEdit.fecha_fin || formEdit.fecha_ini);
+    // Con las fases completas, el backend las valida y arma con ellas la ventana de ocupación
+    const fases = fasesCompletas(formEdit.fases) ? fasesPayload(formEdit.fases) : null;
     try {
-        const res = await espacioServices.verificarDisponibilidad(fechaIni, fechaFin, cotizacion.value?.id);
+        const res = await espacioServices.verificarDisponibilidad(fechaIni, fechaFin, cotizacion.value?.id, fases);
         const data = res.data?.data || res.data;
         espaciosOcupadosEditIds.value = data.espacios_ocupados_ids || [];
         espaciosOcupacionesEdit.value = data.ocupaciones || [];
+        if (fases) erroresFasesEdit.value = {};
     } catch (err) {
-        console.error('Error al verificar disponibilidad en edición:', err);
+        if (err.response?.status === 422) {
+            erroresFasesEdit.value = erroresDeFases(err.response.data?.errors);
+        } else {
+            console.error('Error al verificar disponibilidad en edición:', err);
+        }
     }
 };
 
@@ -2664,7 +2701,8 @@ const consultarOcupacionEdicion = async () => {
     const fechaIni = formatFechaYMD(formEdit.fecha_ini);
     const fechaFin = formatFechaYMD(formEdit.fecha_fin || formEdit.fecha_ini);
     try {
-        const res = await servicioServices.consultarOcupacion(fechaIni, fechaFin, cotizacion.value?.id);
+        const fases = fasesCompletas(formEdit.fases) ? fasesPayload(formEdit.fases) : null;
+        const res = await servicioServices.consultarOcupacion(fechaIni, fechaFin, cotizacion.value?.id, fases);
         const data = res.data?.data || res.data;
         const mapa = {};
         (data.comprometidos || []).forEach(item => {
@@ -2672,7 +2710,8 @@ const consultarOcupacionEdicion = async () => {
         });
         serviciosComprometidosEdit.value = mapa;
     } catch (err) {
-        console.error('Error al consultar ocupación de servicios en edición:', err);
+        // 422: fases con observaciones, ya pintadas por la consulta de espacios
+        if (err.response?.status !== 422) console.error('Error al consultar ocupación de servicios en edición:', err);
     }
 };
 
@@ -2873,6 +2912,14 @@ watch([() => formEdit.fecha_ini, () => formEdit.fecha_fin], ([newIni, newFin]) =
     }
 }, { deep: true });
 
+// Al cambiar una fase se vuelve a validar y a consultar la disponibilidad
+watch(() => formEdit.fases, (fases) => {
+    if (showModalEdicion.value && fasesCompletas(fases)) {
+        verificarDisponibilidadEdicion();
+        consultarOcupacionEdicion();
+    }
+});
+
 const guardarVersionEditada = async () => {
     submittedEdit.value = true;
 
@@ -2896,6 +2943,7 @@ const guardarVersionEditada = async () => {
             fecha_ini: formatFechaYMD(formEdit.fecha_ini),
             fecha_fin: formatFechaYMD(formEdit.fecha_fin),
             evento_id: formEdit.tipo_evento_id,
+            fases: fasesPayload(formEdit.fases),
             motivo: formEdit.motivo,
             tarifas: formEdit.espacios.flatMap(e => {
                 const items = [];
@@ -2937,6 +2985,7 @@ const guardarVersionEditada = async () => {
 
     } catch (e) {
         savingEdit.value = false;
+        erroresFasesEdit.value = erroresDeFases(e.response?.data?.errors);
         const detail = e.response?.data?.message || 'No se pudo guardar la versión actualizada.';
         toast.add({ severity: 'error', summary: 'Error', detail, life: 5000 });
     }

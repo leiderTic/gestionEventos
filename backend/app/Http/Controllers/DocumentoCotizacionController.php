@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\DocumentosDeCotizacion;
 use App\Models\Acta;
 use App\Models\ActaAsistente;
 use App\Models\ActaCondicion;
+use App\Models\FaseOcupacion;
 use App\Models\Cliente;
 use App\Models\Cotizacion;
 use App\Models\Estado;
@@ -208,8 +209,12 @@ class DocumentoCotizacionController extends Controller
         Carbon::setLocale('es');
         $fechaIni = Carbon::parse($cotizacion->fecha_ini);
         $fechaFin = Carbon::parse($cotizacion->fecha_fin);
-        $fechaMontaje = $fechaIni->copy()->subDay();
-        $fechaDesmontaje = $fechaFin->copy()->addDay();
+        // Montaje y desmontaje de las fases de la cotización (inicio del montaje, fin del desmontaje); las
+        // cotizaciones anteriores sin fases, un día antes y uno después del evento
+        $montajeFase = $cotizacion->fechasDeFase(FaseOcupacion::MONTAJE);
+        $desmontajeFase = $cotizacion->fechasDeFase(FaseOcupacion::DESMONTAJE);
+        $fechaMontaje = $montajeFase ? Carbon::parse($montajeFase[0]) : $fechaIni->copy()->subDay();
+        $fechaDesmontaje = $desmontajeFase ? Carbon::parse($desmontajeFase[1]) : $fechaFin->copy()->addDay();
 
         $formatoFin = $codigoTipo === 'RESPUESTA_SERVICIOS_ADICIONALES' ? 'd \d\e F \d\e Y' : 'd \d\e F \d\e\l Y';
 
@@ -1306,8 +1311,10 @@ class DocumentoCotizacionController extends Controller
                 'hora_inicio' => $hora($c->hora_inicio),
                 'hora_conclusion' => $hora($c->hora_conclusion),
             ])->values()
-            : collect($estatico['actividades_condiciones'] ?? [])->map(function ($a) use ($fechasCondicion) {
-                [$desde, $hasta] = $fechasCondicion[ActaCondicion::FASE[$a['codigo'] ?? ''] ?? ''] ?? [null, null];
+            : collect($estatico['actividades_condiciones'] ?? [])->map(function ($a) use ($fechasCondicion, $cotizacion) {
+                // Primero las fases de la cotización; sin ellas, la nota de arrendamiento y los días del evento
+                [$desde, $hasta] = ActaCondicion::fechasDesdeFases($a['codigo'] ?? '', $cotizacion)
+                    ?? $fechasCondicion[ActaCondicion::FASE[$a['codigo'] ?? ''] ?? ''] ?? [null, null];
                 return [
                     'codigo' => $a['codigo'] ?? null,
                     'actividad_nombre' => $a['nombre'] ?? '',

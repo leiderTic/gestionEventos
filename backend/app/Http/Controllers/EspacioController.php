@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cotizacion;
+use App\Models\FaseOcupacion;
 use App\Models\Espacio;
 use App\Models\EspacioEvento;
 use App\Models\Tarifa;
@@ -165,33 +166,13 @@ class EspacioController extends Controller
             'cotizacion_id' => 'nullable|integer',
         ]);
 
-        $fechaIni = Carbon::parse($request->fecha_ini);
-        $fechaFin = Carbon::parse($request->fecha_fin);
-        $cotizacionId = $request->cotizacion_id;
+        // Con fases (al cotizar, antes de elegir espacios) se validan aquí mismo y dan la ventana pedida
+        $fases = $request->has('fases') ? FaseOcupacion::validar($request->only(['fecha_ini', 'fecha_fin', 'fases'])) : [];
+        [$ventanaIni, $ventanaFin] = Cotizacion::ventanaSolicitada($request->fecha_ini, $request->fecha_fin, $fases);
+        [$inicioOcupacion, $finOcupacion] = Cotizacion::sqlVentanaOcupacion('c');
 
-        // Ventana de ocupación solicitada: desde montaje (-1 día) hasta desmontaje (+1 día)
-        $ventanaIni = $fechaIni->copy()->subDay()->toDateString();
-        $ventanaFin = $fechaFin->copy()->addDay()->toDateString();
-
-        // Buscamos cotizaciones confirmadas cuyos eventos se solapen con la ventana solicitada
-        // Dos ventanas [A_ini, A_fin] y [B_ini, B_fin] se solapan si A_ini <= B_fin AND A_fin >= B_ini
-        $ocupaciones = DB::table('cotizacion_tarifa as ct')
-            ->join('tarifas as t', 'ct.tarifa_id', '=', 't.id')
-            ->join('espacios as e', 't.espacio_id', '=', 'e.id')
-            ->join('cotizaciones as c', 'ct.cotizacion_id', '=', 'c.id')
+        $ocupaciones = Cotizacion::consultaEspaciosOcupados($ventanaIni, $ventanaFin, $request->cotizacion_id ? (int) $request->cotizacion_id : null)
             ->leftJoin('eventos as ev', 'c.evento_id', '=', 'ev.id')
-            ->whereNull('c.deleted_at')
-            ->where('c.vencido', false)
-            // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
-            ->where(Cotizacion::condicionOcupacion('c'))
-            ->where(function ($q) use ($ventanaIni, $ventanaFin) {
-                // Solapamiento en PostgreSQL con fecha_ini - 1 día y fecha_fin + 1 día
-                $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
-                  ->whereRaw("(c.fecha_fin + INTERVAL '1 day')::date >= ?", [$ventanaIni]);
-            })
-            ->when($cotizacionId, function ($q) use ($cotizacionId) {
-                $q->where('c.id', '!=', $cotizacionId);
-            })
             ->select([
                 't.espacio_id',
                 'e.nombre as espacio_nombre',
@@ -201,21 +182,18 @@ class EspacioController extends Controller
                 'ev.descripcion as evento_nombre',
                 'c.fecha_ini',
                 'c.fecha_fin',
-                DB::raw("(c.fecha_ini - INTERVAL '1 day')::date as fecha_montaje"),
-                DB::raw("(c.fecha_fin + INTERVAL '1 day')::date as fecha_desmontaje"),
-                DB::raw("COALESCE(r.estado, 'confirmada') as reserva_estado"),
+                DB::raw("{$inicioOcupacion} as fecha_montaje"),
+                DB::raw("{$finOcupacion} as fecha_desmontaje"),
             ])
             ->distinct()
             ->get();
 
-        $espaciosOcupadosIds = $ocupaciones->pluck('espacio_id')->unique()->values()->all();
-
         return response()->json([
-            'fecha_solicitada_ini' => $fechaIni->toDateString(),
-            'fecha_solicitada_fin' => $fechaFin->toDateString(),
+            'fecha_solicitada_ini' => Carbon::parse($request->fecha_ini)->toDateString(),
+            'fecha_solicitada_fin' => Carbon::parse($request->fecha_fin)->toDateString(),
             'ventana_montaje' => $ventanaIni,
             'ventana_desmontaje' => $ventanaFin,
-            'espacios_ocupados_ids' => $espaciosOcupadosIds,
+            'espacios_ocupados_ids' => $ocupaciones->pluck('espacio_id')->unique()->values()->all(),
             'ocupaciones' => $ocupaciones,
         ]);
     }
@@ -253,11 +231,12 @@ class EspacioController extends Controller
             'evento',
             'clientes',
             'estado',
+            'fases.fase',
             'documentos.acta.condiciones',
         ])
         ->whereNull('deleted_at')
         ->where('vencido', false)
-        // De montaje a desmontaje (Acta, si no la nota de arrendamiento)
+        // De la primera a la última fase (sin fases: Acta, si no la nota de arrendamiento)
         ->ocupacionCruza($fechaDesde, $fechaHasta);
 
         if ($request->filled('espacio_id')) {
@@ -324,6 +303,8 @@ class EspacioController extends Controller
                     'fecha_fin' => $fechaFin,
                     'fecha_montaje' => $periodo['montaje'],
                     'fecha_desmontaje' => $periodo['desmontaje'],
+                    // Premontaje, montaje, desmontaje y postmontaje (vacío en cotizaciones sin fases)
+                    'tramos' => $periodo['tramos'],
                     'estado_codigo' => $c->estado?->codigo,
                     'estado_nombre' => $c->estado?->nombre,
                     'reservada' => $reservadas->has($c->id),

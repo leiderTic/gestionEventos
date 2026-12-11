@@ -169,16 +169,109 @@ class Cotizacion extends Model
         return $this->hasMany(CotizacionDocumento::class, 'cotizacion_id');
     }
 
+    /** Fechas de premontaje, montaje, desmontaje y postmontaje (catálogo fases_ocupacion). */
+    public function fases()
+    {
+        return $this->hasMany(CotizacionFase::class, 'cotizacion_id');
+    }
+
+    /** Fases en orden del catálogo, con su código y nombre (Y-m-d). */
+    public function fasesOrdenadas(): array
+    {
+        return $this->fases->loadMissing('fase')->sortBy(fn($f) => $f->fase?->orden)->map(fn($f) => [
+            'fase_ocupacion_id' => $f->fase_ocupacion_id,
+            'codigo' => $f->fase?->codigo,
+            'nombre' => $f->fase?->nombre,
+            'fecha_inicio' => $f->fecha_inicio?->toDateString(),
+            'fecha_fin' => $f->fecha_fin?->toDateString(),
+        ])->values()->all();
+    }
+
+    /** Inicio y fin de una fase por su código (Y-m-d), o null si la cotización no la tiene. */
+    public function fechasDeFase(string $codigo): ?array
+    {
+        $fase = collect($this->fasesOrdenadas())->firstWhere('codigo', $codigo);
+
+        return $fase ? [$fase['fecha_inicio'], $fase['fecha_fin']] : null;
+    }
+
+    /** Reemplaza las fases de la cotización (ya validadas por FaseOcupacion::validar). */
+    public function guardarFases(array $fases): void
+    {
+        $this->fases()->delete();
+        $this->fases()->createMany($fases);
+        $this->unsetRelation('fases');
+    }
+
     /**
-     * Días que el expediente ocupa sus espacios (Y-m-d), de montaje a desmontaje: los del Acta (primera
-     * actividad de montaje, última de desmontaje); sin Acta, los de la nota de respuesta de arrendamiento;
-     * sin ninguno, solo los días del evento. Requiere documentos.acta.condiciones cargados.
+     * SQL del primer y último día en que la cotización {$alias} ocupa sus espacios: de la primera a la última
+     * fase; sin fases (cotizaciones anteriores), un día antes y uno después del evento.
+     */
+    public static function sqlVentanaOcupacion(string $alias = 'c'): array
+    {
+        $fases = fn(string $agregado, string $columna) => "(SELECT {$agregado}(cf.{$columna}) FROM cotizacion_fases cf WHERE cf.cotizacion_id = {$alias}.id)";
+
+        return [
+            'COALESCE(' . $fases('MIN', 'fecha_inicio') . ", ({$alias}.fecha_ini - INTERVAL '1 day')::date)",
+            'COALESCE(' . $fases('MAX', 'fecha_fin') . ", ({$alias}.fecha_fin + INTERVAL '1 day')::date)",
+        ];
+    }
+
+    /** Ventana pedida al cotizar (Y-m-d): de la primera a la última fase; sin fases, un día antes y uno después. */
+    public static function ventanaSolicitada(string $fechaIni, string $fechaFin, array $fases = []): array
+    {
+        $ymd = fn($f) => \Carbon\Carbon::parse($f)->toDateString();
+        if ($fases) {
+            return [
+                min($ymd($fechaIni), ...array_map(fn($f) => $ymd($f['fecha_inicio']), $fases)),
+                max($ymd($fechaFin), ...array_map(fn($f) => $ymd($f['fecha_fin']), $fases)),
+            ];
+        }
+
+        return [\Carbon\Carbon::parse($fechaIni)->subDay()->toDateString(), \Carbon\Carbon::parse($fechaFin)->addDay()->toDateString()];
+    }
+
+    /**
+     * Espacios ocupados (reservados: anticipo validado) por otras cotizaciones vigentes cuya ventana de
+     * ocupación cruza [$desde, $hasta]. Consulta base: cada uso agrega sus columnas.
+     */
+    public static function consultaEspaciosOcupados(string $desde, string $hasta, ?int $excluirId = null)
+    {
+        [$inicio, $fin] = self::sqlVentanaOcupacion('c');
+
+        return \Illuminate\Support\Facades\DB::table('cotizacion_tarifa as ct')
+            ->join('tarifas as t', 'ct.tarifa_id', '=', 't.id')
+            ->join('espacios as e', 't.espacio_id', '=', 'e.id')
+            ->join('cotizaciones as c', 'ct.cotizacion_id', '=', 'c.id')
+            ->whereNull('c.deleted_at')
+            ->where('c.vencido', false)
+            ->where(self::condicionOcupacion('c'))
+            ->whereRaw("{$inicio} <= ?", [$hasta])
+            ->whereRaw("{$fin} >= ?", [$desde])
+            ->when($excluirId, fn($q) => $q->where('c.id', '!=', $excluirId));
+    }
+
+    /**
+     * Días que el expediente ocupa sus espacios (Y-m-d): de la primera a la última fase registrada al cotizar
+     * (premontaje a postmontaje, con sus tramos). Las cotizaciones anteriores sin fases usan los del Acta
+     * (primera actividad de montaje, última de desmontaje); sin Acta, los de la nota de respuesta de
+     * arrendamiento; sin ninguno, solo los días del evento. Requiere fases y documentos.acta.condiciones.
      */
     public function periodoOcupacion(): array
     {
+        $ymd = fn($f) => $f ? \Carbon\Carbon::parse($f)->toDateString() : null;
+        // Con fases registradas al cotizar, la ocupación va de la primera a la última (tramos para el calendario)
+        $tramos = $this->fasesOrdenadas();
+        if ($tramos) {
+            return [
+                'montaje' => min($ymd($this->fecha_ini), ...array_column($tramos, 'fecha_inicio')),
+                'desmontaje' => max($ymd($this->fecha_fin), ...array_column($tramos, 'fecha_fin')),
+                'tramos' => $tramos,
+            ];
+        }
+
         $condiciones = $this->documentos->firstWhere('codigo_tipo', 'ACTA_REUNION_OPERATIVA')?->acta?->condiciones ?? collect();
         $nota = $this->documentos->firstWhere('codigo_tipo', 'RESPUESTA_ARRENDAMIENTO')?->snapshot_datos ?? [];
-        $ymd = fn($f) => $f ? \Carbon\Carbon::parse($f)->toDateString() : null;
         $deFase = fn(string $fase) => $condiciones->whereIn('codigo', ActaCondicion::codigosDeFase($fase))->filter(fn($c) => $c->fecha_desde);
 
         $montaje = $ymd($deFase('montaje')->min('fecha_desde')) ?? $ymd($nota['fecha_montaje'] ?? null) ?? $ymd($this->fecha_ini);
@@ -188,12 +281,13 @@ class Cotizacion extends Model
         return [
             'montaje' => min($montaje, $ymd($this->fecha_ini)),
             'desmontaje' => max($desmontaje, $ymd($this->fecha_fin)),
+            'tramos' => [],
         ];
     }
 
     /**
      * Expedientes cuyo periodo de ocupación (periodoOcupacion) puede cruzar el rango: compara con la fecha
-     * más temprana y la más tardía entre evento, Acta y nota (filtro amplio; el exacto lo hace periodoOcupacion).
+     * más temprana y la más tardía entre evento, fases, Acta y nota (filtro amplio; el exacto lo hace periodoOcupacion).
      */
     public function scopeOcupacionCruza($query, string $desde, string $hasta)
     {
@@ -202,9 +296,11 @@ class Cotizacion extends Model
             . " WHERE d.cotizacion_id = cotizaciones.id AND ac.codigo IN ('" . implode("','", ActaCondicion::codigosDeFase($fase)) . "'))";
         $nota = fn(string $clave, string $agregado) => "(SELECT {$agregado}(NULLIF(d.snapshot_datos->>'{$clave}', '')::date) " . $documento('RESPUESTA_ARRENDAMIENTO') . ')';
 
+        $fases = fn(string $agregado, string $columna) => "(SELECT {$agregado}(cf.{$columna}) FROM cotizacion_fases cf WHERE cf.cotizacion_id = cotizaciones.id)";
+
         return $query
-            ->whereRaw('LEAST(cotizaciones.fecha_ini, ' . $acta('montaje', 'MIN(ac.fecha_desde)') . ', ' . $nota('fecha_montaje', 'MIN') . ') <= ?', [$hasta])
-            ->whereRaw('GREATEST(cotizaciones.fecha_fin, ' . $acta('desmontaje', 'MAX(COALESCE(ac.fecha_hasta, ac.fecha_desde))') . ', ' . $nota('fecha_desmontaje', 'MAX') . ') >= ?', [$desde]);
+            ->whereRaw('LEAST(cotizaciones.fecha_ini, ' . $fases('MIN', 'fecha_inicio') . ', ' . $acta('montaje', 'MIN(ac.fecha_desde)') . ', ' . $nota('fecha_montaje', 'MIN') . ') <= ?', [$hasta])
+            ->whereRaw('GREATEST(cotizaciones.fecha_fin, ' . $fases('MAX', 'fecha_fin') . ', ' . $acta('desmontaje', 'MAX(COALESCE(ac.fecha_hasta, ac.fecha_desde))') . ', ' . $nota('fecha_desmontaje', 'MAX') . ') >= ?', [$desde]);
     }
 
     /**

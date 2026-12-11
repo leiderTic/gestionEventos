@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cotizacion;
+use App\Models\FaseOcupacion;
 use App\Models\Servicio;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -108,9 +109,10 @@ class ServicioController extends Controller
         $fechaFin = Carbon::parse($request->fecha_fin);
         $cotizacionId = $request->cotizacion_id;
 
-        // Ventana de ocupación solicitada: desde montaje (-1 día) hasta desmontaje (+1 día)
-        $ventanaIni = $fechaIni->copy()->subDay()->toDateString();
-        $ventanaFin = $fechaFin->copy()->addDay()->toDateString();
+        // Ventana pedida: de la primera a la última fase; sin fases, un día antes y uno después del evento
+        $fases = $request->has('fases') ? FaseOcupacion::validar($request->only(['fecha_ini', 'fecha_fin', 'fases'])) : [];
+        [$ventanaIni, $ventanaFin] = Cotizacion::ventanaSolicitada($request->fecha_ini, $request->fecha_fin, $fases);
+        [$inicioOcupacion, $finOcupacion] = Cotizacion::sqlVentanaOcupacion('c');
 
         // Agrupamos la demanda en cotizacion_servicio para eventos confirmados en esa ventana
         $comprometidos = DB::table('cotizacion_servicio as cs')
@@ -122,11 +124,8 @@ class ServicioController extends Controller
             ->where('cs.estado', true)
             // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
             ->where(Cotizacion::condicionOcupacion('c'))
-            ->where(function ($q) use ($ventanaIni, $ventanaFin) {
-                // Solapamiento en PostgreSQL con fecha_ini - 1 día y fecha_fin + 1 día
-                $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
-                  ->whereRaw("(c.fecha_fin + INTERVAL '1 day')::date >= ?", [$ventanaIni]);
-            })
+            ->whereRaw("{$inicioOcupacion} <= ?", [$ventanaFin])
+            ->whereRaw("{$finOcupacion} >= ?", [$ventanaIni])
             ->when($cotizacionId, function ($q) use ($cotizacionId) {
                 $q->where('c.id', '!=', $cotizacionId);
             })
@@ -141,9 +140,9 @@ class ServicioController extends Controller
                 'ev.descripcion as evento_nombre',
                 'c.fecha_ini',
                 'c.fecha_fin',
-                DB::raw("(c.fecha_ini - INTERVAL '1 day')::date as fecha_montaje"),
-                DB::raw("(c.fecha_fin + INTERVAL '1 day')::date as fecha_desmontaje"),
-                DB::raw("(c.fecha_fin + INTERVAL '2 day')::date as fecha_liberacion"),
+                DB::raw("{$inicioOcupacion} as fecha_montaje"),
+                DB::raw("{$finOcupacion} as fecha_desmontaje"),
+                DB::raw("({$finOcupacion} + INTERVAL '1 day')::date as fecha_liberacion"),
                 'cs.cantidad',
             ])
             ->get();

@@ -234,9 +234,10 @@
                                     }"
                                     @click="abrirDetalle(seg.evento)"
                                     v-tooltip.top="getTooltipSegmento(seg)">
-                                    <!-- Días de montaje y desmontaje: tramo claro de la barra -->
-                                    <span v-if="seg.montajePct" class="absolute inset-y-0 left-0 bg-white/35 pointer-events-none" :style="{ width: `${seg.montajePct}%` }"></span>
-                                    <span v-if="seg.desmontajePct" class="absolute inset-y-0 right-0 bg-white/35 pointer-events-none" :style="{ width: `${seg.desmontajePct}%` }"></span>
+                                    <!-- Días fuera del evento: cada fase con su tono sobre la barra -->
+                                    <span v-for="t in seg.tonos" :key="t.col" class="absolute inset-y-0 pointer-events-none franjas-fase" :class="t.tono" :style="{ left: `${(t.col * 100) / seg.spanCols}%`, width: `${100 / seg.spanCols}%` }">
+                                    <span class="absolute inset-x-0 bottom-0 h-1.5" :class="t.banda"></span>
+                                </span>
 
                                     <i v-if="seg.continuaAntes" class="relative pi pi-angle-left mr-1 text-xs opacity-80 shrink-0"></i>
                                     <i :class="presentacionEstado(seg.evento.estado_codigo).icon" class="relative text-xs mr-1.5 shrink-0"></i>
@@ -308,8 +309,9 @@
                                 }"
                                 @click="abrirDetalle(seg.evento)"
                                 v-tooltip.top="getTooltipSegmento(seg)">
-                                <span v-if="seg.montajePct" class="absolute inset-y-0 left-0 bg-white/35 pointer-events-none" :style="{ width: `${seg.montajePct}%` }"></span>
-                                <span v-if="seg.desmontajePct" class="absolute inset-y-0 right-0 bg-white/35 pointer-events-none" :style="{ width: `${seg.desmontajePct}%` }"></span>
+                                <span v-for="t in seg.tonos" :key="t.col" class="absolute inset-y-0 pointer-events-none franjas-fase" :class="t.tono" :style="{ left: `${(t.col * 100) / seg.spanCols}%`, width: `${100 / seg.spanCols}%` }">
+                                    <span class="absolute inset-x-0 bottom-0 h-1.5" :class="t.banda"></span>
+                                </span>
 
                                 <i v-if="seg.continuaAntes" class="relative pi pi-angle-left mr-1.5 text-xs opacity-80 shrink-0"></i>
                                 <i :class="presentacionEstado(seg.evento.estado_codigo).icon" class="relative text-xs mr-2 shrink-0"></i>
@@ -432,9 +434,17 @@
                     <span class="w-4 h-4 rounded" :class="colorEvento({ reservada: true })"></span>
                     <span>Reservado: anticipo validado por UAF</span>
                 </div>
+                <!-- Fases de ocupación: muestra con el rayado y la franja de color de cada una -->
+                <div v-for="fase in fasesCatalogo" :key="fase.id" class="flex items-center gap-1.5">
+                    <span class="relative w-6 h-4 rounded-sm overflow-hidden" :class="colorEvento({ reservada: false })">
+                        <span class="absolute inset-0 franjas-fase" :class="presentacionFase(fase.codigo).tono"></span>
+                        <span class="absolute inset-x-0 bottom-0 h-1.5" :class="presentacionFase(fase.codigo).banda"></span>
+                    </span>
+                    <span>{{ fase.nombre }}</span>
+                </div>
                 <div class="flex items-center gap-1.5">
-                    <span class="w-6 h-3 rounded-sm bg-surface-500 overflow-hidden flex"><span class="w-2 h-full bg-white/35"></span></span>
-                    <span>Tramo claro: montaje y desmontaje</span>
+                    <span class="w-6 h-4 rounded-sm" :class="colorEvento({ reservada: false })"></span>
+                    <span>Días del evento</span>
                 </div>
                 <span class="italic text-surface-400 ml-auto">El ícono de cada barra indica la etapa del expediente</span>
             </div>
@@ -447,6 +457,8 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { useAvisar } from '@/composables/useAvisar';
 import { presentacionEstado } from '@/utils/cotizacionProcesos';
+import { presentacionFase, tramoDelDia } from '@/utils/fasesOcupacion';
+import cotizacionServices from '@/services/cotizacion.services';
 import espacioServices from '@/services/espacio.services';
 import bloqueServices from '@/services/bloque.services';
 import ModalDetalleOcupacion from '@/components/espacios/ModalDetalleOcupacion.vue';
@@ -490,7 +502,11 @@ const nombresMeses = [
     'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
 ];
 
+// Catálogo de fases de ocupación, para la leyenda
+const fasesCatalogo = ref([]);
+
 onMounted(async () => {
+    cotizacionServices.fasesOcupacion().then((res) => (fasesCatalogo.value = res.data || [])).catch(() => {});
     await cargarBloques();
     await cargarEventos();
 });
@@ -589,7 +605,11 @@ const colorEvento = (ev) => (ev.reservada ? COLOR_RESERVADA : COLOR_EN_COTIZACIO
 
 const textoOcupaciones = (n) => `${n} ${n === 1 ? 'ocupación' : 'ocupaciones'}`;
 
-const faseDelDia = (ev, fechaIso) => (fechaIso < ev.fecha_ini ? 'Montaje' : fechaIso > ev.fecha_fin ? 'Desmontaje' : 'Evento');
+// Etiqueta del día: el nombre de su fase (premontaje…postmontaje); sin fases, montaje o desmontaje
+const faseDelDia = (ev, fechaIso) => {
+    if (fechaIso >= ev.fecha_ini && fechaIso <= ev.fecha_fin) return 'Evento';
+    return tramoDelDia(ev.tramos, fechaIso)?.nombre || (fechaIso < ev.fecha_ini ? 'Montaje' : 'Desmontaje');
+};
 
 // Métricas Bento calculadas en tiempo real para el período activo
 const metricasPeriodo = computed(() => {
@@ -726,8 +746,8 @@ const celdasSemana = computed(() => {
 });
 
 /**
- * Barras de una semana (7 días contiguos): un tramo por ocupación, con el % de días de montaje y desmontaje que
- * cubre, y su carril (lane packing) para que no se encimen.
+ * Barras de una semana (7 días contiguos): un tramo por ocupación, con el tono de la fase de cada día fuera del
+ * evento, y su carril (lane packing) para que no se encimen.
  */
 const segmentosDeSemana = (dias) => {
     const inicioSemana = dias[0].fechaIso;
@@ -752,8 +772,11 @@ const segmentosDeSemana = (dias) => {
             spanCols,
             continuaAntes: desde < inicioSemana,
             continuaDespues: hasta > finSemana,
-            montajePct: (tramo.filter((d) => d.fechaIso < ev.fecha_ini).length * 100) / spanCols,
-            desmontajePct: (tramo.filter((d) => d.fechaIso > ev.fecha_fin).length * 100) / spanCols,
+            // Días fuera del evento: rayado, tono y franja de color de su fase (sin fase: los de presentacionFase)
+            tonos: tramo
+                .map((d, col) => ({ col, fechaIso: d.fechaIso }))
+                .filter((d) => d.fechaIso < ev.fecha_ini || d.fechaIso > ev.fecha_fin)
+                .map((d) => ({ col: d.col, ...presentacionFase(tramoDelDia(ev.tramos, d.fechaIso)?.codigo) })),
             lane: 0
         });
     });
@@ -796,9 +819,12 @@ const semanaActivaCalculada = computed(() => segmentosDeSemana(celdasSemana.valu
 // Tooltip enriquecido para barras continuas
 const getTooltipSegmento = (seg) => {
     const ev = seg.evento;
-    const montaje = ev.fecha_montaje !== ev.fecha_ini || ev.fecha_desmontaje !== ev.fecha_fin
-        ? `\nMontaje: ${formatFecha(ev.fecha_montaje)} · Desmontaje: ${formatFecha(ev.fecha_desmontaje)}`
-        : '';
+    const rango = (t) => (t.fecha_inicio === t.fecha_fin ? formatFecha(t.fecha_inicio) : `${formatFecha(t.fecha_inicio)} al ${formatFecha(t.fecha_fin)}`);
+    const montaje = ev.tramos?.length
+        ? '\n' + ev.tramos.map((t) => `${t.nombre}: ${rango(t)}`).join('\n')
+        : ev.fecha_montaje !== ev.fecha_ini || ev.fecha_desmontaje !== ev.fecha_fin
+          ? `\nMontaje: ${formatFecha(ev.fecha_montaje)} · Desmontaje: ${formatFecha(ev.fecha_desmontaje)}`
+          : '';
     return `${ev.espacio_nombre} (${ev.bloque_nombre || 'Sin bloque'})\nEvento: ${formatFecha(ev.fecha_ini)} al ${formatFecha(ev.fecha_fin)}${montaje}\n${ev.cotizacion_codigo} - ${ev.cliente}\nEtapa: ${ev.estado_nombre || '-'}`;
 };
 
@@ -824,3 +850,10 @@ const formatFecha = (f) => {
     return f;
 };
 </script>
+
+<style scoped>
+/* Días de una fase de ocupación: rayado diagonal sobre el color de la barra */
+.franjas-fase {
+    background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0 3px, transparent 3px 8px);
+}
+</style>

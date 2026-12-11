@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Cotizacion;
 use App\Models\Estado;
+use App\Models\FaseOcupacion;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -48,7 +49,7 @@ class CotizacionController extends Controller
 
     public function store(Request $request)
     {
-        foreach (['clientes', 'servicios', 'tarifas'] as $field) {
+        foreach (['clientes', 'servicios', 'tarifas', 'fases'] as $field) {
             if ($request->has($field) && is_string($request->$field)) {
                 $decoded = json_decode($request->$field, true);
                 if (is_array($decoded)) {
@@ -125,41 +126,16 @@ class CotizacionController extends Controller
             return $rechazo;
         }
 
-        // Validar disponibilidad de espacios en la ventana [fecha_ini - 1d, fecha_fin + 1d]
-        if (!empty($request->tarifas)) {
-            $tarifaIds = collect($request->tarifas)->pluck('id')->filter()->all();
-            $espacioIds = Tarifa::whereIn('id', $tarifaIds)->pluck('espacio_id')->unique()->all();
+        // Premontaje, montaje, desmontaje y postmontaje: obligatorias y en orden (FaseOcupacion::validar)
+        $fases = FaseOcupacion::validar($request->only(['fecha_ini', 'fecha_fin', 'fases']));
 
-            $ventanaIni = Carbon::parse($request->fecha_ini)->subDay()->toDateString();
-            $ventanaFin = Carbon::parse($request->fecha_fin)->addDay()->toDateString();
-
-            $colisiones = DB::table('cotizacion_tarifa as ct')
-                ->join('tarifas as t', 'ct.tarifa_id', '=', 't.id')
-                ->join('espacios as e', 't.espacio_id', '=', 'e.id')
-                ->join('cotizaciones as c', 'ct.cotizacion_id', '=', 'c.id')
-                ->whereNull('c.deleted_at')
-                ->where('c.vencido', false)
-                ->whereIn('t.espacio_id', $espacioIds)
-                // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
-                ->where(Cotizacion::condicionOcupacion('c'))
-                ->where(function ($q) use ($ventanaIni, $ventanaFin) {
-                    $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
-                      ->whereRaw("(c.fecha_fin + INTERVAL '1 day')::date >= ?", [$ventanaIni]);
-                })
-                ->select(['e.nombre as espacio_nombre', 'c.codigo as cotizacion_codigo'])
-                ->distinct()
-                ->get();
-
-            if ($colisiones->isNotEmpty()) {
-                $nombres = $colisiones->pluck('espacio_nombre')->unique()->implode(', ');
-                $cods = $colisiones->pluck('cotizacion_codigo')->unique()->implode(', ');
-                return response()->json([
-                    'message' => "El/Los espacio(s) [{$nombres}] se encuentra(n) ocupado(s) en las fechas solicitadas (considerando montaje y desmontaje) por el evento confirmado [{$cods}]."
-                ], 422);
-            }
+        // Los espacios no deben estar reservados por otra cotización en la ventana de las fases
+        $tarifaIds = collect($request->tarifas ?? [])->pluck('id')->filter()->all();
+        if ($rechazo = $this->rechazoEspaciosOcupados($tarifaIds, Cotizacion::ventanaSolicitada($request->fecha_ini, $request->fecha_fin, $fases))) {
+            return $rechazo;
         }
 
-        return DB::transaction(function () use ($request) {
+        return DB::transaction(function () use ($request, $fases) {
             $userId = Auth::id() ?? 1;
             $user = User::find($userId);
             $alias = $user && !empty($user->alias) ? $user->alias : 'XX';
@@ -255,6 +231,7 @@ class CotizacionController extends Controller
             ]);
             $cotizacion->id = $nextId;
             $cotizacion->save();
+            $cotizacion->guardarFases($fases);
 
             $cotizacion->historialEstados()->create([
                 'estado_id' => $cotizacion->estado_id,
@@ -340,7 +317,7 @@ class CotizacionController extends Controller
                 });
             }
 
-            return response()->json($cotizacion->load(['clientes', 'servicios', 'tarifas']), 201);
+            return response()->json($cotizacion->load(['clientes', 'servicios', 'tarifas', 'fases']), 201);
         });
     }
 
@@ -366,6 +343,7 @@ class CotizacionController extends Controller
             'verificacionHabilitacion.usuario',
             'historialEstados.estado',
             'historialEstados.user:id,name',
+            'fases.fase',
         ])->visiblePara(Auth::user())->find($id);
 
         if (!$cotizacion) {
@@ -413,6 +391,25 @@ class CotizacionController extends Controller
         return response()->json($cotizacion);
     }
 
+    /** 422 si algún espacio elegido está reservado por otra cotización en la ventana [desde, hasta]. */
+    private function rechazoEspaciosOcupados(array $tarifaIds, array $ventana, ?int $excluirId = null)
+    {
+        if (!$tarifaIds) {
+            return null;
+        }
+        $espacioIds = Tarifa::whereIn('id', $tarifaIds)->pluck('espacio_id')->unique()->all();
+        $colisiones = Cotizacion::consultaEspaciosOcupados($ventana[0], $ventana[1], $excluirId)
+            ->whereIn('t.espacio_id', $espacioIds)
+            ->select(['e.nombre as espacio_nombre', 'c.codigo as cotizacion_codigo'])
+            ->distinct()
+            ->get();
+
+        return $colisiones->isEmpty() ? null : response()->json([
+            'message' => 'El/Los espacio(s) [' . $colisiones->pluck('espacio_nombre')->unique()->implode(', ')
+                . '] se encuentra(n) reservado(s) entre el premontaje y el postmontaje por [' . $colisiones->pluck('cotizacion_codigo')->unique()->implode(', ') . '].',
+        ], 422);
+    }
+
     /** 422 si algún espacio elegido no se ofrece para el tipo de evento (o su tarifa es de otro tipo). */
     private function rechazoEspaciosFueraDeOferta(array $tarifaIds, int $eventoId)
     {
@@ -454,54 +451,39 @@ class CotizacionController extends Controller
             }
         }
 
-        // Si se actualizan tarifas o fechas, validar que los espacios sigan disponibles
-        $fIni = $request->input('fecha_ini', $cotizacion->fecha_ini);
-        $fFin = $request->input('fecha_fin', $cotizacion->fecha_fin);
+        // Al cambiar fechas o fases se validan de nuevo las fases (las enviadas o, si no, las guardadas)
+        $fases = null;
+        if ($request->hasAny(['fecha_ini', 'fecha_fin', 'fases'])) {
+            $fases = FaseOcupacion::validar([
+                'fecha_ini' => $request->input('fecha_ini', $cotizacion->fecha_ini),
+                'fecha_fin' => $request->input('fecha_fin', $cotizacion->fecha_fin),
+                'fases' => $request->input('fases', $cotizacion->fasesOrdenadas()),
+            ]);
+        }
 
-        if ($request->has('tarifas') || $request->has('fecha_ini') || $request->has('fecha_fin')) {
+        // Si se actualizan tarifas, fechas o fases, los espacios deben seguir disponibles
+        if ($request->has('tarifas') || $fases !== null) {
             $tarifaIds = $request->has('tarifas')
                 ? collect($request->tarifas)->pluck('id')->filter()->all()
                 : $cotizacion->tarifas()->pluck('tarifas.id')->all();
-
-            if (!empty($tarifaIds)) {
-                $espacioIds = Tarifa::whereIn('id', $tarifaIds)->pluck('espacio_id')->unique()->all();
-
-                $ventanaIni = Carbon::parse($fIni)->subDay()->toDateString();
-                $ventanaFin = Carbon::parse($fFin)->addDay()->toDateString();
-
-                $colisiones = DB::table('cotizacion_tarifa as ct')
-                    ->join('tarifas as t', 'ct.tarifa_id', '=', 't.id')
-                    ->join('espacios as e', 't.espacio_id', '=', 'e.id')
-                    ->join('cotizaciones as c', 'ct.cotizacion_id', '=', 'c.id')
-                    ->whereNull('c.deleted_at')
-                    ->where('c.vencido', false)
-                    ->where('c.id', '!=', $cotizacion->id)
-                    ->whereIn('t.espacio_id', $espacioIds)
-                    // Ocupa el espacio solo si UAF validó al menos el anticipo mínimo
-                    ->where(Cotizacion::condicionOcupacion('c'))
-                    ->where(function ($q) use ($ventanaIni, $ventanaFin) {
-                        $q->whereRaw("(c.fecha_ini - INTERVAL '1 day')::date <= ?", [$ventanaFin])
-                          ->whereRaw("(c.fecha_fin + INTERVAL '1 day')::date >= ?", [$ventanaIni]);
-                    })
-                    ->select(['e.nombre as espacio_nombre', 'c.codigo as cotizacion_codigo'])
-                    ->distinct()
-                    ->get();
-
-                if ($colisiones->isNotEmpty()) {
-                    $nombres = $colisiones->pluck('espacio_nombre')->unique()->implode(', ');
-                    $cods = $colisiones->pluck('cotizacion_codigo')->unique()->implode(', ');
-                    return response()->json([
-                        'message' => "El/Los espacio(s) [{$nombres}] se encuentra(n) ocupado(s) en las fechas solicitadas (considerando montaje y desmontaje) por el evento confirmado [{$cods}]."
-                    ], 422);
-                }
+            $ventana = Cotizacion::ventanaSolicitada(
+                $request->input('fecha_ini', $cotizacion->fecha_ini),
+                $request->input('fecha_fin', $cotizacion->fecha_fin),
+                $fases ?? $cotizacion->fasesOrdenadas()
+            );
+            if ($rechazo = $this->rechazoEspaciosOcupados($tarifaIds, $ventana, $cotizacion->id)) {
+                return $rechazo;
             }
         }
 
-        return DB::transaction(function () use ($request, $cotizacion) {
+        return DB::transaction(function () use ($request, $cotizacion, $fases) {
             // Guardamos los cambios realizados (opcionalmente)
-            $oldData = $cotizacion->toArray();
+            $oldData = $cotizacion->toArray() + ['fases' => $cotizacion->fasesOrdenadas()];
             
             $cotizacion->update($request->only(['nombre_evento', 'descripcion', 'fecha_ini', 'fecha_fin', 'vencido', 'evento_id']));
+            if ($fases !== null) {
+                $cotizacion->guardarFases($fases);
+            }
 
             if ($request->has('clientes')) {
                 $syncData = [];
@@ -550,11 +532,11 @@ class CotizacionController extends Controller
                 'motivo' => $request->motivo ?? 'Actualización de cotización',
                 'cambios' => [
                     'antes' => $oldData,
-                    'despues' => $cotizacion->fresh()->toArray()
+                    'despues' => $cotizacion->fresh()->toArray() + ['fases' => $cotizacion->fresh()->fasesOrdenadas()]
                 ]
             ]);
 
-            return response()->json($cotizacion->load(['clientes', 'servicios', 'tarifas', 'historial.user']));
+            return response()->json($cotizacion->load(['clientes', 'servicios', 'tarifas', 'fases', 'historial.user']));
         });
     }
 

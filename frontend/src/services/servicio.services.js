@@ -16,9 +16,10 @@ export default {
     eliminar: (id) => {
         return Api().delete(`servicios/${id}`);
     },
-    consultarOcupacion: (fechaIni, fechaFin, cotizacionId = null) => {
+    // fases (opcional): las de la cotización; el backend las valida y con ellas arma la ventana de ocupación
+    consultarOcupacion: (fechaIni, fechaFin, cotizacionId = null, fases = null) => {
         return Api().get('servicios/ocupacion', {
-            params: { fecha_ini: fechaIni, fecha_fin: fechaFin, cotizacion_id: cotizacionId }
+            params: { fecha_ini: fechaIni, fecha_fin: fechaFin, cotizacion_id: cotizacionId, ...(fases ? { fases } : {}) }
         });
     }
 };

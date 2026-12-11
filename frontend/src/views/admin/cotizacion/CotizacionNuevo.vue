@@ -406,6 +406,9 @@
                                         </div>
                                     </div>
 
+                                    <!-- Premontaje, montaje, desmontaje y postmontaje: antes de elegir los espacios -->
+                                    <CampoFasesOcupacion v-model="cotizacion.fases" :errores="erroresFases" @limpiar-error="limpiarErrorFase" />
+
                                     <!-- Resumen de días por temporada -->
                                     <div class="p-4 rounded-xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 shadow-sm">
                                         <div class="flex items-center justify-between pb-2 border-b border-surface-100 dark:border-surface-800 text-xs">
@@ -508,6 +511,10 @@
                                 <span class="inline-flex items-center gap-1" :class="cotizacion.fecha_inicio ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-surface-400'">
                                     <i :class="cotizacion.fecha_inicio ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
                                     Fechas
+                                </span>
+                                <span class="inline-flex items-center gap-1" :class="fasesCompletas(cotizacion.fases) && !Object.keys(erroresFases).length ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-surface-400'">
+                                    <i :class="fasesCompletas(cotizacion.fases) && !Object.keys(erroresFases).length ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
+                                    Ocupación
                                 </span>
 
                             </div>
@@ -1394,6 +1401,8 @@ import bloqueServices from '@/services/bloque.services';
 import tipoEspacioServices from '@/services/tipoespacio.services';
 import servicioServices from '@/services/servicio.services';
 import { NATURALEZA, idNaturaleza } from '@/utils/naturalezaJuridica';
+import CampoFasesOcupacion from '@/components/cotizacion/CampoFasesOcupacion.vue';
+import { fasesPayload, fasesCompletas, erroresDeFases } from '@/utils/fasesOcupacion';
 
 const { countryCodes, defaultCode, buildWhatsAppUrl } = useCountryCodes();
 
@@ -1550,10 +1559,18 @@ const cotizacion = ref({
     nombre_evento: '',
     descripcion: '',
     espacios: [],        // Arreglo con los espacios agregados y sus configuraciones
-    servicios: []
+    servicios: [],
+    fases: []            // Premontaje, montaje, desmontaje y postmontaje (inicio y fin), CampoFasesOcupacion
 });
 
-// Control de Ocupación y Disponibilidad (Montaje -1d hasta Desmontaje +1d)
+// Errores de las fases que devuelve el backend (consulta de disponibilidad o guardado)
+const erroresFases = ref({});
+const limpiarErrorFase = (clave) => {
+    const { [clave]: _quitado, fases: _general, ...resto } = erroresFases.value;
+    erroresFases.value = resto;
+};
+
+// Control de Ocupación y Disponibilidad (de premontaje a postmontaje)
 const espaciosOcupadosIds = ref([]);
 const espaciosOcupaciones = ref([]);
 const serviciosComprometidos = ref({});
@@ -1589,12 +1606,14 @@ const formatDateToYMD = (date) => {
 // VERIFICACIÓN DE DISPONIBILIDAD Y OCUPACIÓN (BLOQUEO DE RECURSOS)
 // ============================================================================
 const verificarDisponibilidadEspacios = async () => {
-    if (!cotizacion.value.fecha_inicio) return;
+    if (!cotizacion.value.fecha_inicio || !fasesCompletas(cotizacion.value.fases)) return;
     const fechaIni = formatDateToYMD(cotizacion.value.fecha_inicio);
     const fechaFin = formatDateToYMD(cotizacion.value.fecha_fin || cotizacion.value.fecha_inicio);
     cargandoDisponibilidad.value = true;
     try {
-        const res = await espacioServices.verificarDisponibilidad(fechaIni, fechaFin);
+        // El backend valida las fases (orden respecto del evento) y con ellas arma la ventana de ocupación
+        const res = await espacioServices.verificarDisponibilidad(fechaIni, fechaFin, null, fasesPayload(cotizacion.value.fases));
+        erroresFases.value = {};
         const data = res.data?.data || res.data;
         espaciosOcupadosIds.value = data.espacios_ocupados_ids || [];
         espaciosOcupaciones.value = data.ocupaciones || [];
@@ -1611,19 +1630,25 @@ const verificarDisponibilidadEspacios = async () => {
             });
         }
     } catch (err) {
-        console.error('Error al verificar disponibilidad de espacios:', err);
+        if (err.response?.status === 422) {
+            erroresFases.value = erroresDeFases(err.response.data?.errors);
+            espaciosOcupadosIds.value = [];
+            espaciosOcupaciones.value = [];
+        } else {
+            console.error('Error al verificar disponibilidad de espacios:', err);
+        }
     } finally {
         cargandoDisponibilidad.value = false;
     }
 };
 
 const consultarOcupacionServicios = async () => {
-    if (!cotizacion.value.fecha_inicio) return;
+    if (!cotizacion.value.fecha_inicio || !fasesCompletas(cotizacion.value.fases)) return;
     const fechaIni = formatDateToYMD(cotizacion.value.fecha_inicio);
     const fechaFin = formatDateToYMD(cotizacion.value.fecha_fin || cotizacion.value.fecha_inicio);
     cargandoOcupacionServicios.value = true;
     try {
-        const res = await servicioServices.consultarOcupacion(fechaIni, fechaFin);
+        const res = await servicioServices.consultarOcupacion(fechaIni, fechaFin, null, fasesPayload(cotizacion.value.fases));
         const data = res.data?.data || res.data;
         const mapa = {};
         (data.comprometidos || []).forEach(item => {
@@ -1631,7 +1656,8 @@ const consultarOcupacionServicios = async () => {
         });
         serviciosComprometidos.value = mapa;
     } catch (err) {
-        console.error('Error al consultar ocupación de servicios:', err);
+        // 422: fases con observaciones, ya pintadas por la consulta de espacios
+        if (err.response?.status !== 422) console.error('Error al consultar ocupación de servicios:', err);
     } finally {
         cargandoOcupacionServicios.value = false;
     }
@@ -1661,8 +1687,8 @@ const getDetalleCompromisoServicio = (servicioId) => {
     return texto;
 };
 
-// Reactividad ante cambio de fechas en Paso 1
-watch([() => cotizacion.value.fecha_inicio, () => cotizacion.value.fecha_fin], ([newIni, newFin]) => {
+// Reactividad ante cambio de fechas o fases en Paso 1
+watch([() => cotizacion.value.fecha_inicio, () => cotizacion.value.fecha_fin, () => cotizacion.value.fases], ([newIni]) => {
     if (newIni) {
         verificarDisponibilidadEspacios();
         consultarOcupacionServicios();
@@ -1683,7 +1709,7 @@ const selectedEntidad = computed(() => entidades.value.find(e => e.id === cotiza
 const selectedContacto = computed(() => entidades.value.find(e => e.id === cotizacion.value.contacto_id));
 
 // Valida si el Paso 1 (Datos del Evento) está listo para avanzar.
-// Se requiere: cliente, contacto, tipo de evento, fecha de inicio y nombre del evento.
+// Se requiere: cliente, contacto, tipo de evento, fecha de inicio, las fechas de las fases (sin observaciones del backend) y nombre del evento.
 // Los documentos base son opcionales en apertura (se exigirán al confirmar la reserva).
 const isStep1Valid = computed(() => {
     return Boolean(
@@ -1691,6 +1717,8 @@ const isStep1Valid = computed(() => {
         cotizacion.value.contacto_id &&
         cotizacion.value.tipo_evento &&
         cotizacion.value.fecha_inicio &&
+        fasesCompletas(cotizacion.value.fases) &&
+        !Object.keys(erroresFases.value).length &&
         cotizacion.value.nombre_evento &&
         cotizacion.value.nombre_evento.trim()
     );
@@ -1713,7 +1741,7 @@ watch(activeStep, (newStep, oldStep) => {
             toast.add({
                 severity: 'warn',
                 summary: 'Paso 1 incompleto',
-                detail: 'Debe seleccionar el cliente/entidad, categoría de evento y fechas antes de continuar.',
+                detail: 'Debe seleccionar el cliente/entidad, categoría de evento, fechas y fases de ocupación (sin observaciones) antes de continuar.',
                 life: 4500
             });
             return;
@@ -2421,6 +2449,7 @@ const buildCotizacionPayload = (entidadId, contactoId, isPreview = false) => {
         fecha_ini:     formatDateToYMD(cotizacion.value.fecha_inicio),
         fecha_fin:     formatDateToYMD(cotizacion.value.fecha_fin || cotizacion.value.fecha_inicio),
         evento_id:     cotizacion.value.tipo_evento, 
+        fases:         fasesPayload(cotizacion.value.fases),
         clientes:      [],
         tarifas:       [],
         servicios:     []
@@ -2537,6 +2566,7 @@ const guardarCotizacionCompleta = async () => {
     } catch (e) {
         isSubmitting.value = false;
         console.error("Error al guardar la cotización", e);
+        erroresFases.value = erroresDeFases(e.response?.data?.errors);
         const detail = e.response?.data?.message || 'No se pudo guardar la cotización. Verifique los datos ingresados.';
         toast.add({
             severity: 'error',

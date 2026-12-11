@@ -15,6 +15,10 @@ export default {
         }
         return Api().post('cotizaciones', datos);
     },
+    // Catálogo de fases de ocupación (premontaje, montaje, desmontaje, postmontaje)
+    fasesOcupacion: () => {
+        return Api().get('fases-ocupacion');
+    },
     actualizar: (id, datos) => {
         return Api().put(`cotizaciones/${id}`, datos);
     },

@@ -20,9 +20,10 @@ export default {
     eliminar: (id) => {
         return Api().delete(`espacios/${id}`);
     },
-    verificarDisponibilidad: (fechaIni, fechaFin, cotizacionId = null) => {
+    // fases (opcional): las de la cotización; el backend las valida y con ellas arma la ventana de ocupación
+    verificarDisponibilidad: (fechaIni, fechaFin, cotizacionId = null, fases = null) => {
         return Api().get('espacios/disponibilidad', {
-            params: { fecha_ini: fechaIni, fecha_fin: fechaFin, cotizacion_id: cotizacionId }
+            params: { fecha_ini: fechaIni, fecha_fin: fechaFin, cotizacion_id: cotizacionId, ...(fases ? { fases } : {}) }
         });
     },
     calendario: (params = {}) => {
