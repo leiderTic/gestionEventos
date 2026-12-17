@@ -30,10 +30,16 @@ class FaseOcupacion extends Model
         return $query->where('activo', true)->orderBy('orden');
     }
 
+    /** Nombre de una fase por su código (catálogo leído una vez por petición). */
+    public static function nombreDe(string $codigo): ?string
+    {
+        return once(fn() => self::pluck('nombre', 'codigo'))[$codigo] ?? null;
+    }
+
     /**
      * Valida las fases de una cotización ($datos: fecha_ini, fecha_fin del evento y fases[]: fase_ocupacion_id,
-     * fecha_inicio, fecha_fin) y las devuelve en orden del catálogo. Reglas: las obligatorias del catálogo,
-     * cada fase empieza cuando termina la anterior o después, las de "antes" terminan a más tardar el día que
+     * fecha_inicio, fecha_fin) y devuelve en orden del catálogo las que tienen fechas. Una fase puede quedar vacía
+     * (las obligatorias se exigen al generar el Acta), pero no a medias. Reglas: cada fase empieza cuando termina la anterior o después, las de "antes" terminan a más tardar el día que
      * empieza el evento y las de "después" empiezan desde el día que termina. Errores con la clave del campo
      * (fases.N.fecha_inicio) para pintarlos en el formulario; lanza ValidationException.
      */
@@ -45,31 +51,27 @@ class FaseOcupacion extends Model
         $validador = Validator::make($datos, [
             'fecha_ini' => 'required|date',
             'fecha_fin' => 'required|date|after_or_equal:fecha_ini',
-            'fases' => 'required|array',
+            'fases' => 'nullable|array',
             'fases.*.fase_ocupacion_id' => 'required|distinct|in:' . $catalogo->keys()->implode(','),
-            'fases.*.fecha_inicio' => 'required|date',
-            'fases.*.fecha_fin' => 'required|date|after_or_equal:fases.*.fecha_inicio',
+            'fases.*.fecha_inicio' => 'nullable|required_with:fases.*.fecha_fin|date',
+            'fases.*.fecha_fin' => 'nullable|required_with:fases.*.fecha_inicio|date',
         ], [
             'required' => 'Este campo es obligatorio.',
+            'required_with' => 'Registre las dos fechas de la fase o deje ambas vacías.',
             'date' => 'Ingrese una fecha válida.',
             'in' => 'Fase no válida.',
             'distinct' => 'La fase está repetida.',
-            'fases.required' => 'Registre las fechas de: ' . $catalogo->pluck('nombre')->implode(', ') . '.',
             'fecha_fin.after_or_equal' => 'Debe ser igual o posterior a la fecha de inicio.',
-            'fases.*.fecha_fin.after_or_equal' => 'Debe ser igual o posterior al inicio.',
         ]);
 
-        $validador->after(function ($v) use ($datos, $catalogo, $fecha) {
+        $conFechas = fn() => collect($datos['fases'] ?? [])->filter(fn($f) => !empty($f['fecha_inicio']) && !empty($f['fecha_fin']));
+
+        $validador->after(function ($v) use ($datos, $catalogo, $fecha, $conFechas) {
             if ($v->errors()->isNotEmpty()) {
                 return;
             }
-            $fases = collect($datos['fases'])->map(fn($f, $idx) => $f + ['idx' => $idx, 'fase' => $catalogo[$f['fase_ocupacion_id']]])
+            $fases = $conFechas()->map(fn($f, $idx) => $f + ['idx' => $idx, 'fase' => $catalogo[$f['fase_ocupacion_id']]])
                 ->sortBy(fn($f) => $f['fase']->orden)->values();
-
-            $faltan = $catalogo->where('obligatoria', true)->whereNotIn('id', $fases->pluck('fase_ocupacion_id'))->pluck('nombre');
-            if ($faltan->isNotEmpty()) {
-                $v->errors()->add('fases', 'Faltan las fechas de: ' . $faltan->implode(', ') . '.');
-            }
 
             $inicioEvento = Carbon::parse($datos['fecha_ini'])->startOfDay();
             $finEvento = Carbon::parse($datos['fecha_fin'])->startOfDay();
@@ -77,6 +79,9 @@ class FaseOcupacion extends Model
             foreach ($fases as $f) {
                 $inicio = Carbon::parse($f['fecha_inicio'])->startOfDay();
                 $fin = Carbon::parse($f['fecha_fin'])->startOfDay();
+                if ($fin->lt($inicio)) {
+                    $v->errors()->add("fases.{$f['idx']}.fecha_fin", 'Debe ser igual o posterior al inicio.');
+                }
                 if ($anterior && $inicio->lt($anterior['fin'])) {
                     $v->errors()->add("fases.{$f['idx']}.fecha_inicio", "Debe ser igual o posterior al fin de {$anterior['nombre']} ({$fecha($anterior['fin'])}).");
                 }
@@ -92,7 +97,7 @@ class FaseOcupacion extends Model
 
         $validador->validate();
 
-        return collect($datos['fases'])
+        return $conFechas()
             ->map(fn($f) => [
                 'fase_ocupacion_id' => (int) $f['fase_ocupacion_id'],
                 'fecha_inicio' => Carbon::parse($f['fecha_inicio'])->toDateString(),

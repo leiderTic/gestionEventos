@@ -126,7 +126,7 @@ class CotizacionController extends Controller
             return $rechazo;
         }
 
-        // Premontaje, montaje, desmontaje y postmontaje: obligatorias y en orden (FaseOcupacion::validar)
+        // Premontaje, montaje, desmontaje y postmontaje: opcionales al cotizar, en orden (FaseOcupacion::validar)
         $fases = FaseOcupacion::validar($request->only(['fecha_ini', 'fecha_fin', 'fases']));
 
         // Los espacios no deben estar reservados por otra cotización en la ventana de las fases
@@ -388,26 +388,75 @@ class CotizacionController extends Controller
         // Situación financiera calculada en el servidor (precio y garantía por separado)
         $cotizacion->setAttribute('resumen_financiero', $cotizacion->resumenFinanciero());
 
+        // Qué puede editarse todavía en "Gestionar Cotización" (solo en el estado Cotización)
+        if ($cotizacion->puedeModificarPaso1(Auth::user())) {
+            $cotizacion->setAttribute('datos_bloqueados', (object) $cotizacion->datosBloqueados());
+            $cotizacion->setAttribute('documentos_por_actualizar', $cotizacion->documentosPorActualizar());
+        }
+
         return response()->json($cotizacion);
+    }
+
+    /**
+     * 422 si la edición cambia un dato que ya cita un documento firmado (Cotizacion::datosBloqueados). Lo que no se
+     * envía, o llega igual a lo guardado, no es un cambio.
+     */
+    private function rechazoDatosBloqueados(Request $request, Cotizacion $cotizacion, ?array $fases)
+    {
+        $bloqueados = $cotizacion->datosBloqueados();
+        if (!$bloqueados) {
+            return null;
+        }
+
+        $ymd = fn($f) => Carbon::parse($f)->toDateString();
+        $espacios = fn($tarifas) => Tarifa::whereIn('id', collect($tarifas)->pluck('id'))->pluck('espacio_id', 'id');
+        $dias = function ($tarifas) use ($espacios) {
+            $porEspacio = [];
+            $espacioDe = $espacios($tarifas);
+            foreach ($tarifas as $t) {
+                $porEspacio[$espacioDe[$t['id']] ?? 0] = ($porEspacio[$espacioDe[$t['id']] ?? 0] ?? 0) + (float) $t['dias'];
+            }
+            ksort($porEspacio);
+            return $porEspacio;
+        };
+        $cantidades = fn($servicios) => collect($servicios)->mapWithKeys(fn($s) => [(int) $s['id'] => [(float) $s['cantidad'], (int) $s['dias']]])->sortKeys()->all();
+        $tarifasActuales = $cotizacion->tarifas->map(fn($t) => ['id' => $t->id, 'dias' => $t->pivot->dias])->all();
+        $serviciosActuales = $cotizacion->servicios->map(fn($s) => ['id' => $s->id, 'cantidad' => $s->pivot->cantidad, 'dias' => $s->pivot->dias])->all();
+        $fechasFase = function (string $codigo) use ($cotizacion, $fases) {
+            $actual = collect($cotizacion->fasesOrdenadas())->firstWhere('codigo', $codigo);
+            $nueva = collect($fases)->firstWhere('fase_ocupacion_id', $actual['fase_ocupacion_id'] ?? null);
+            return $fases !== null && [$nueva['fecha_inicio'] ?? null, $nueva['fecha_fin'] ?? null] !== [$actual['fecha_inicio'] ?? null, $actual['fecha_fin'] ?? null];
+        };
+
+        // dato => [nombre para el mensaje, ¿cambia?]
+        $cambios = [
+            'evento_id' => ['el tipo de evento', fn() => $request->has('evento_id') && (int) $request->evento_id !== (int) $cotizacion->evento_id],
+            'nombre_evento' => ['el nombre del evento', fn() => $request->has('nombre_evento')
+                && trim($request->nombre_evento) !== trim($cotizacion->nombre_evento ?: (string) $cotizacion->descripcion)],
+            'fechas' => ['las fechas del evento', fn() => $ymd($request->input('fecha_ini', $cotizacion->fecha_ini)) !== $ymd($cotizacion->fecha_ini)
+                || $ymd($request->input('fecha_fin', $cotizacion->fecha_fin)) !== $ymd($cotizacion->fecha_fin)],
+            'espacios' => ['los espacios', fn() => $request->has('tarifas') && array_keys($dias($request->tarifas)) !== array_keys($dias($tarifasActuales))],
+            'dias' => ['los días de uso', fn() => $request->has('tarifas') && $dias($request->tarifas) !== $dias($tarifasActuales)],
+            'servicios' => ['los servicios', fn() => $request->has('servicios') && $cantidades($request->servicios) !== $cantidades($serviciosActuales)],
+            FaseOcupacion::MONTAJE => ['las fechas de montaje', fn() => $fechasFase(FaseOcupacion::MONTAJE)],
+            FaseOcupacion::DESMONTAJE => ['las fechas de desmontaje', fn() => $fechasFase(FaseOcupacion::DESMONTAJE)],
+        ];
+        foreach ($bloqueados as $dato => $documento) {
+            [$nombre, $cambia] = $cambios[$dato];
+            if ($cambia()) {
+                return response()->json(['message' => "No se permite cambiar {$nombre}: ya figura en un documento firmado ({$documento})."], 422);
+            }
+        }
+
+        return null;
     }
 
     /** 422 si algún espacio elegido está reservado por otra cotización en la ventana [desde, hasta]. */
     private function rechazoEspaciosOcupados(array $tarifaIds, array $ventana, ?int $excluirId = null)
     {
-        if (!$tarifaIds) {
-            return null;
-        }
-        $espacioIds = Tarifa::whereIn('id', $tarifaIds)->pluck('espacio_id')->unique()->all();
-        $colisiones = Cotizacion::consultaEspaciosOcupados($ventana[0], $ventana[1], $excluirId)
-            ->whereIn('t.espacio_id', $espacioIds)
-            ->select(['e.nombre as espacio_nombre', 'c.codigo as cotizacion_codigo'])
-            ->distinct()
-            ->get();
+        $mensaje = Cotizacion::choqueDeEspacios($tarifaIds, $ventana, $excluirId);
 
-        return $colisiones->isEmpty() ? null : response()->json([
-            'message' => 'El/Los espacio(s) [' . $colisiones->pluck('espacio_nombre')->unique()->implode(', ')
-                . '] se encuentra(n) reservado(s) entre el premontaje y el postmontaje por [' . $colisiones->pluck('cotizacion_codigo')->unique()->implode(', ') . '].',
-        ], 422);
+        return $mensaje ? response()->json(['message' => $mensaje], 422) : null;
     }
 
     /** 422 si algún espacio elegido no se ofrece para el tipo de evento (o su tarifa es de otro tipo). */
@@ -439,7 +488,8 @@ class CotizacionController extends Controller
             'fecha_fin' => 'sometimes|required|date|after_or_equal:fecha_ini',
             'evento_id' => 'sometimes|required|exists:eventos,id',
             'vencido' => 'sometimes|boolean',
-            'motivo' => 'nullable|string|min:3'
+            'motivo' => 'nullable|string|min:3',
+            'servicios.*.dias' => 'required|integer|min:1',
         ]);
 
         if ($request->has('tarifas') || $request->has('evento_id')) {
@@ -459,6 +509,10 @@ class CotizacionController extends Controller
                 'fecha_fin' => $request->input('fecha_fin', $cotizacion->fecha_fin),
                 'fases' => $request->input('fases', $cotizacion->fasesOrdenadas()),
             ]);
+        }
+
+        if ($rechazo = $this->rechazoDatosBloqueados($request, $cotizacion, $fases)) {
+            return $rechazo;
         }
 
         // Si se actualizan tarifas, fechas o fases, los espacios deben seguir disponibles
@@ -498,6 +552,7 @@ class CotizacionController extends Controller
                 foreach ($request->servicios as $servicio) {
                     $syncData[$servicio['id']] = [
                         'cantidad' => $servicio['cantidad'],
+                        'dias' => $servicio['dias'],
                         'precio_aplicado' => $servicio['precio_aplicado'],
                         'estado' => $servicio['estado'] ?? true
                     ];

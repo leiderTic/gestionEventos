@@ -34,12 +34,12 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-surface-600 dark:text-surface-400 uppercase mb-1">Desde <span class="text-red-500">*</span></label>
-                            <DatePicker :model-value="aHora(form.hora_inicio)" timeOnly hourFormat="24" fluid :invalid="!!errores.hora_inicio" @update:model-value="(v) => (form.hora_inicio = aTexto(v))" />
+                            <CampoHora v-model="form.hora_inicio" :invalid="!!errores.hora_inicio" />
                             <small v-if="errores.hora_inicio" data-error-campo="hora_inicio" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores.hora_inicio }}</small>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-surface-600 dark:text-surface-400 uppercase mb-1">Hasta</label>
-                            <DatePicker :model-value="aHora(form.hora_fin)" timeOnly hourFormat="24" fluid showClear :invalid="!!errores.hora_fin" @update:model-value="(v) => (form.hora_fin = aTexto(v))" />
+                            <CampoHora v-model="form.hora_fin" showClear :invalid="!!errores.hora_fin" />
                             <small v-if="errores.hora_fin" data-error-campo="hora_fin" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores.hora_fin }}</small>
                         </div>
                         <div class="col-span-2 sm:col-span-4">
@@ -90,14 +90,14 @@
                                     :invalid="!!(errores[`condiciones.${idx}.fecha_desde`] || errores[`condiciones.${idx}.fecha_hasta`])"
                                     @update:model-value="(v) => deRango(cond, v)"
                                 />
-                                <small v-if="errores[`condiciones.${idx}.fecha_desde`] || errores[`condiciones.${idx}.fecha_hasta`]" :data-error-campo="`condiciones.${idx}.fecha_hasta`" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores[`condiciones.${idx}.fecha_desde`] || errores[`condiciones.${idx}.fecha_hasta`] }}</small>
+                                <small v-if="errores[`condiciones.${idx}.fecha_desde`] || errores[`condiciones.${idx}.fecha_hasta`]" :data-error-campo="`condiciones.${idx}.${errores[`condiciones.${idx}.fecha_desde`] ? 'fecha_desde' : 'fecha_hasta'}`" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores[`condiciones.${idx}.fecha_desde`] || errores[`condiciones.${idx}.fecha_hasta`] }}</small>
                             </div>
                             <div>
-                                <DatePicker :model-value="aHora(cond.hora_inicio)" timeOnly hourFormat="24" fluid showClear placeholder="Inicio" :invalid="!!errores[`condiciones.${idx}.hora_inicio`]" @update:model-value="(v) => (cond.hora_inicio = aTexto(v))" />
+                                <CampoHora v-model="cond.hora_inicio" showClear placeholder="Inicio" :invalid="!!errores[`condiciones.${idx}.hora_inicio`]" />
                                 <small v-if="errores[`condiciones.${idx}.hora_inicio`]" :data-error-campo="`condiciones.${idx}.hora_inicio`" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores[`condiciones.${idx}.hora_inicio`] }}</small>
                             </div>
                             <div>
-                                <DatePicker :model-value="aHora(cond.hora_conclusion)" timeOnly hourFormat="24" fluid showClear placeholder="Conclusión" :invalid="!!errores[`condiciones.${idx}.hora_conclusion`]" @update:model-value="(v) => (cond.hora_conclusion = aTexto(v))" />
+                                <CampoHora v-model="cond.hora_conclusion" showClear placeholder="Conclusión" :invalid="!!errores[`condiciones.${idx}.hora_conclusion`]" />
                                 <small v-if="errores[`condiciones.${idx}.hora_conclusion`]" :data-error-campo="`condiciones.${idx}.hora_conclusion`" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores[`condiciones.${idx}.hora_conclusion`] }}</small>
                             </div>
                         </div>
@@ -189,6 +189,7 @@ import { ref, reactive, computed, watch } from 'vue';
 import { useAvisar } from '@/composables/useAvisar';
 import { useErroresValidacion } from '@/composables/useErroresValidacion';
 import documentoServices from '@/services/documento.services';
+import CampoHora from './CampoHora.vue';
 import DocumentoHojaCanvas from './DocumentoHojaCanvas.vue';
 
 // Acta de Reunión Operativa: consume su plantilla (temas, actividades y textos fijos) y la registra como
@@ -250,15 +251,6 @@ const deRango = (cond, valor) => {
 };
 const fechaTexto = (ymd) => (ymd ? ymd.split('-').reverse().join('/') : '');
 
-// Horas: el formulario guarda 'HH:MM' (lo que valida el backend); el selector trabaja con Date
-const aHora = (texto) => {
-    if (!texto) return null;
-    const [h, m] = texto.split(':').map(Number);
-    const d = new Date();
-    d.setHours(h, m, 0, 0);
-    return d;
-};
-const aTexto = (d) => (d instanceof Date && !isNaN(d) ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '');
 const fechaYMD = (d) => (d instanceof Date && !isNaN(d) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '');
 
 // Lo que se envía al guardar (mismas claves que valida el backend)

@@ -236,7 +236,7 @@ class EspacioController extends Controller
         ])
         ->whereNull('deleted_at')
         ->where('vencido', false)
-        // De la primera a la última fase (sin fases: Acta, si no la nota de arrendamiento)
+        // De la primera a la última fase (el lado sin fases: Acta, nota de arrendamiento o un día de margen)
         ->ocupacionCruza($fechaDesde, $fechaHasta);
 
         if ($request->filled('espacio_id')) {
@@ -303,7 +303,7 @@ class EspacioController extends Controller
                     'fecha_fin' => $fechaFin,
                     'fecha_montaje' => $periodo['montaje'],
                     'fecha_desmontaje' => $periodo['desmontaje'],
-                    // Premontaje, montaje, desmontaje y postmontaje (vacío en cotizaciones sin fases)
+                    // Fases con fechas y, en el lado que no tenga, montaje/desmontaje del Acta o la nota, o el día de margen
                     'tramos' => $periodo['tramos'],
                     'estado_codigo' => $c->estado?->codigo,
                     'estado_nombre' => $c->estado?->nombre,

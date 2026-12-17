@@ -139,13 +139,13 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-0.5">Ingreso</label>
-                                <DatePicker :model-value="aHora(item.fila.hora_ingreso)" timeOnly hourFormat="24" fluid :disabled="bloqueado" :invalid="!!errores[`horarios.${item.idx}.hora_ingreso`]" @update:model-value="(v) => (item.fila.hora_ingreso = horaTexto(v))" />
+                                <CampoHora v-model="item.fila.hora_ingreso" :disabled="bloqueado" :invalid="!!errores[`horarios.${item.idx}.hora_ingreso`]" />
                                 <small v-if="errores[`horarios.${item.idx}.hora_ingreso`]" :data-error-campo="`horarios.${item.idx}.hora_ingreso`" class="block text-xs font-semibold text-red-600 dark:text-red-400">{{ errores[`horarios.${item.idx}.hora_ingreso`] }}</small>
                             </div>
                             <div>
                                 <label class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-0.5">Salida</label>
                                 <div class="flex items-center gap-1">
-                                    <DatePicker :model-value="aHora(item.fila.hora_salida)" timeOnly hourFormat="24" fluid :disabled="bloqueado" :invalid="!!errores[`horarios.${item.idx}.hora_salida`]" @update:model-value="(v) => (item.fila.hora_salida = horaTexto(v))" />
+                                    <CampoHora v-model="item.fila.hora_salida" :disabled="bloqueado" :invalid="!!errores[`horarios.${item.idx}.hora_salida`]" />
                                     <Button v-if="!bloqueado" icon="pi pi-trash" text rounded severity="danger" size="small" title="Quitar fila" @click="form.horarios.splice(item.idx, 1)" />
                                 </div>
                                 <small v-if="errores[`horarios.${item.idx}.hora_salida`]" :data-error-campo="`horarios.${item.idx}.hora_salida`" class="block text-xs font-semibold text-red-600 dark:text-red-400">{{ errores[`horarios.${item.idx}.hora_salida`] }}</small>
@@ -272,6 +272,7 @@ import { ref, reactive, computed, watch } from 'vue';
 import { useAvisar } from '@/composables/useAvisar';
 import { useErroresValidacion } from '@/composables/useErroresValidacion';
 import documentoServices from '@/services/documento.services';
+import CampoHora from './CampoHora.vue';
 import DocumentoHojaCanvas from './DocumentoHojaCanvas.vue';
 
 // Documentos Word de Montaje y desmontaje: a la izquierda lo que se escribe (amarillo en el formato oficial) y lo
@@ -331,13 +332,6 @@ const horaTexto = (d) => (d instanceof Date && !isNaN(d) ? `${dosDigitos(d.getHo
 const fechaHoraTexto = (d) => (d instanceof Date && !isNaN(d) ? `${fechaYMD(d)} ${horaTexto(d)}` : null);
 const aFecha = (ymd) => (ymd ? new Date(`${String(ymd).slice(0, 10)}T12:00:00`) : null);
 const aFechaHora = (texto) => (texto ? new Date(String(texto).replace(' ', 'T')) : null);
-const aHora = (hm) => {
-    if (!hm) return null;
-    const [h, m] = hm.split(':').map(Number);
-    const d = new Date();
-    d.setHours(h, m, 0, 0);
-    return d;
-};
 const dmy = (ymd) => (ymd ? String(ymd).slice(0, 10).split('-').reverse().join('/') : '');
 const dm = (ymd) => dmy(ymd).slice(0, 5);
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];

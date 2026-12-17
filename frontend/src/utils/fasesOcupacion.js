@@ -29,9 +29,9 @@ export function fasesPayload(filas) {
     return (filas || []).map((f) => ({ fase_ocupacion_id: f.fase_ocupacion_id, fecha_inicio: aYmd(f.fecha_inicio), fecha_fin: aYmd(f.fecha_fin) }));
 }
 
-/** ¿Están escritas todas las fechas? (para pedir la disponibilidad; las reglas las aplica el backend). */
-export function fasesCompletas(filas) {
-    return Array.isArray(filas) && filas.length > 0 && filas.every((f) => f.fecha_inicio && f.fecha_fin);
+/** ¿Ninguna fase está a medias? Cada una con sus dos fechas o vacía (para pedir la disponibilidad; las reglas las aplica el backend). */
+export function fasesSinMedias(filas) {
+    return (filas || []).every((f) => !f.fecha_inicio === !f.fecha_fin);
 }
 
 // Cómo se ve cada fase sobre la barra del calendario: la barra sigue verde o roja (reserva) y los días de la fase
@@ -42,8 +42,8 @@ const PRESENTACION_FASE = {
     DESMONTAJE: { tono: 'bg-white/25', banda: 'bg-violet-400' },
     POSTMONTAJE: { tono: 'bg-white/45', banda: 'bg-slate-300' }
 };
-// Días fuera del evento sin fase (cotizaciones anteriores o días entre dos fases)
-const PRESENTACION_SIN_FASE = { tono: 'bg-white/35', banda: 'bg-surface-300' };
+// Días fuera del evento sin fase (día de margen "Sin fecha definida" o días entre dos fases)
+const PRESENTACION_SIN_FASE = { tono: 'bg-white/35', banda: 'bg-surface-700' };
 export const presentacionFase = (codigo) => PRESENTACION_FASE[codigo] || PRESENTACION_SIN_FASE;
 
 /** Fase en que cae un día (YYYY-MM-DD) según los tramos del calendario, o null. */

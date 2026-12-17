@@ -109,7 +109,7 @@ class ServicioController extends Controller
         $fechaFin = Carbon::parse($request->fecha_fin);
         $cotizacionId = $request->cotizacion_id;
 
-        // Ventana pedida: de la primera a la última fase; sin fases, un día antes y uno después del evento
+        // Ventana pedida: de la primera a la última fase; el lado sin fases, un día de margen
         $fases = $request->has('fases') ? FaseOcupacion::validar($request->only(['fecha_ini', 'fecha_fin', 'fases'])) : [];
         [$ventanaIni, $ventanaFin] = Cotizacion::ventanaSolicitada($request->fecha_ini, $request->fecha_fin, $fases);
         [$inicioOcupacion, $finOcupacion] = Cotizacion::sqlVentanaOcupacion('c');

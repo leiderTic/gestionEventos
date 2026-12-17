@@ -21,20 +21,21 @@ class ActaCondicion extends Model
 
     /**
      * Fecha que precarga cada actividad desde las fases de la cotización: la entrega de ambientes el día que
-     * empieza el premontaje, montaje y desmontaje de inicio a fin, la devolución el día que termina el postmontaje.
+     * empieza el premontaje (sin premontaje, el montaje), montaje y desmontaje de inicio a fin, la devolución el
+     * día que termina el postmontaje (sin postmontaje, el desmontaje). [fases en orden de preferencia, parte].
      */
     public const FASE_COTIZACION = [
-        'ENTREGA_AMBIENTES' => [FaseOcupacion::PREMONTAJE, 'inicio'],
-        'MONTAJE' => [FaseOcupacion::MONTAJE, 'rango'],
-        'DESMONTAJE' => [FaseOcupacion::DESMONTAJE, 'rango'],
-        'DEVOLUCION' => [FaseOcupacion::POSTMONTAJE, 'fin'],
+        'ENTREGA_AMBIENTES' => [[FaseOcupacion::PREMONTAJE, FaseOcupacion::MONTAJE], 'inicio'],
+        'MONTAJE' => [[FaseOcupacion::MONTAJE], 'rango'],
+        'DESMONTAJE' => [[FaseOcupacion::DESMONTAJE], 'rango'],
+        'DEVOLUCION' => [[FaseOcupacion::POSTMONTAJE, FaseOcupacion::DESMONTAJE], 'fin'],
     ];
 
     /** [desde, hasta] de una actividad según las fases de la cotización, o null si no aplica o no hay fase. */
     public static function fechasDesdeFases(string $codigo, Cotizacion $cotizacion): ?array
     {
-        [$fase, $parte] = self::FASE_COTIZACION[$codigo] ?? [null, null];
-        $fechas = $fase ? $cotizacion->fechasDeFase($fase) : null;
+        [$fases, $parte] = self::FASE_COTIZACION[$codigo] ?? [[], null];
+        $fechas = collect($fases)->map(fn($f) => $cotizacion->fechasDeFase($f))->filter()->first();
         if (!$fechas) {
             return null;
         }
@@ -45,6 +46,14 @@ class ActaCondicion extends Model
             'fin' => [$fin, null],
             default => [$inicio, $fin !== $inicio ? $fin : null],
         };
+    }
+
+    /** Fase de la cotización cuyas fechas completas registra una actividad (montaje, desmontaje), o null. */
+    public static function faseQueRegistra(string $codigo): ?string
+    {
+        [$fases, $parte] = self::FASE_COTIZACION[$codigo] ?? [[], null];
+
+        return $parte === 'rango' ? $fases[0] : null;
     }
 
     /** Códigos de las actividades de una fase. */

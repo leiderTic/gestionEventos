@@ -677,8 +677,13 @@
                     <div class="flex items-start gap-2 text-amber-800 dark:text-amber-300">
                         <i class="pi pi-exclamation-triangle mt-0.5 text-sm flex-shrink-0"></i>
                         <div class="text-xs font-medium">
-                            <strong>Solo editable en estado "En gestión".</strong> Los cambios se aplican al guardar.
-                            Una vez confirmada, deberás crear una nueva versión.
+                            <template v-if="documentosFirmados.length">
+                                <strong>Los datos con candado ya no se editan</strong> porque figuran en documentos firmados: {{ documentosFirmados.join('; ') }}.
+                            </template>
+                            <template v-else><strong>Editable hasta firmar los documentos.</strong> Al firmar cada uno se bloquean los datos que cita.</template>
+                            <div v-if="cotizacion?.documentos_por_actualizar?.length" class="mt-1">
+                                <strong>Generados sin firmar:</strong> {{ cotizacion.documentos_por_actualizar.join('; ') }}. Si cambia algún dato, vuelva a abrirlos y guardarlos antes de firmarlos.
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -696,31 +701,31 @@
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="flex flex-col gap-2">
-                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Tipo de Evento</label>
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Tipo de Evento <i v-if="bloqueados.evento_id" v-tooltip.top="textoBloqueo('evento_id')" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
                         <Dropdown v-model="formEdit.tipo_evento_id" :options="tiposEvento" optionLabel="descripcion"
                             optionValue="id" placeholder="Seleccionar tipo de evento" class="w-full"
-                            :disabled="editandoTipoEvento" />
+                            :disabled="!!bloqueados.evento_id" />
                     </div>
                     <div class="flex flex-col gap-2">
-                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Nombre del Evento *</label>
-                        <InputText v-model="formEdit.nombre_evento" placeholder="Ej. Feria Internacional del Libro 2026" class="w-full" maxlength="150" />
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Nombre del Evento * <i v-if="bloqueados.nombre_evento" v-tooltip.top="textoBloqueo('nombre_evento')" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
+                        <InputText v-model="formEdit.nombre_evento" :disabled="!!bloqueados.nombre_evento" placeholder="Ej. Feria Internacional del Libro 2026" class="w-full" maxlength="150" />
                     </div>
                     <div class="flex flex-col gap-2 md:col-span-2">
                         <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Descripción / Observaciones Técnicas</label>
                         <InputText v-model="formEdit.descripcion" placeholder="Notas de montaje, requerimientos..." class="w-full" maxlength="1000" />
                     </div>
                     <div class="flex flex-col gap-2">
-                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Fecha Inicio</label>
-                        <DatePicker v-model="formEdit.fecha_ini" showIcon fluid placeholder="dd/mm/aaaa" />
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Fecha Inicio <i v-if="bloqueados.fechas" v-tooltip.top="textoBloqueo('fechas')" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
+                        <DatePicker v-model="formEdit.fecha_ini" :disabled="!!bloqueados.fechas" showIcon fluid placeholder="dd/mm/aaaa" />
                     </div>
                     <div class="flex flex-col gap-2">
-                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Fecha Fin</label>
-                        <DatePicker v-model="formEdit.fecha_fin" showIcon fluid placeholder="dd/mm/aaaa"
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Fecha Fin <i v-if="bloqueados.fechas" v-tooltip.top="textoBloqueo('fechas')" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
+                        <DatePicker v-model="formEdit.fecha_fin" :disabled="!!bloqueados.fechas" showIcon fluid placeholder="dd/mm/aaaa"
                             :minDate="formEdit.fecha_ini" />
                     </div>
                 </div>
                 <!-- Premontaje, montaje, desmontaje y postmontaje -->
-                <CampoFasesOcupacion v-model="formEdit.fases" :guardadas="cotizacion?.fases || []" :errores="erroresFasesEdit"
+                <CampoFasesOcupacion v-model="formEdit.fases" :guardadas="cotizacion?.fases || []" :errores="erroresFasesEdit" :bloqueadas="bloqueados"
                     class="mt-4" @limpiar-error="limpiarErrorFaseEdit" />
             </div>
 
@@ -730,6 +735,7 @@
                     <i class="pi pi-building text-primary text-base"></i>
                     <span class="font-bold text-base text-primary">Espacios — Configura días por
                         espacio</span>
+                    <i v-if="bloqueados.espacios" v-tooltip.top="textoBloqueo('espacios')" class="pi pi-lock text-xs text-surface-400 ml-1" />
                 </div>
 
                 <!-- GRID ÚNICO: espacios seleccionados + disponibles -->
@@ -753,13 +759,13 @@
                                             :style="{ backgroundColor: getBloqueColorRaw(esp.espacio_id) + '10', color: getBloqueColorRaw(esp.espacio_id), borderColor: getBloqueColorRaw(esp.espacio_id) + '40' }">
                                             {{ getBloqueLabel(esp.espacio_id) }}
                                         </span>
-                                        <Button icon="pi pi-times" rounded text
+                                        <Button v-if="!bloqueados.espacios" icon="pi pi-times" rounded text
                                             class="w-7 h-7 !p-0 text-red-500 hover:bg-red-100"
                                             @click="eliminarEspacioEdicion(idx)" />
                                     </div>
                                 </div>
                                 <div class="text-xs text-primary font-bold mb-1">
-                                    Bs {{ formatCurrency(getPrecioTarifa(esp.tarifa_id)) }}/día
+                                    Bs {{ formatCurrency(esp.precio_dia) }}/día
                                 </div>
                             </div>
                             <!-- Body: control días -->
@@ -769,7 +775,7 @@
                                         <label
                                             class="text-[0.6rem] font-bold text-muted-color uppercase mb-1 block">Días
                                             Uso</label>
-                                        <InputNumber v-model="esp.dias" showButtons :min="1"
+                                        <InputNumber v-model="esp.dias" :disabled="!!bloqueados.dias" showButtons :min="1"
                                             inputClass="w-full p-2 text-center font-bold text-sm"
                                             class="w-full !border-surface-200" decrementButtonIcon="pi pi-minus"
                                             incrementButtonIcon="pi pi-plus" />
@@ -789,7 +795,7 @@
                                     <span class="text-xs font-bold text-surface-600 dark:text-surface-400">Total
                                         Espacio</span>
                                     <span class="font-black text-sm text-primary">
-                                        Bs {{ formatCurrency((getPrecioTarifa(esp.tarifa_id) || 0) * (esp.dias || 0)) }}
+                                        Bs {{ formatCurrency((esp.precio_dia || 0) * (esp.dias || 0)) }}
                                     </span>
                                 </div>
                             </div>
@@ -797,7 +803,7 @@
                     </template>
 
                     <!-- Solo espacios NO seleccionados que se ofrecen para el tipo de evento (para agregar) -->
-                    <div v-for="espacio in espaciosDisponibles.filter(e => !isEspacioInEdit(e.id) && ofreceEventoEdit(e))"
+                    <div v-for="espacio in (bloqueados.espacios ? [] : espaciosDisponibles.filter(e => !isEspacioInEdit(e.id) && ofreceEventoEdit(e)))"
                         :key="'avail-' + espacio.id"
                         class="border rounded-xl overflow-hidden transition-all duration-300 relative flex flex-col h-full"
                         :class="{
@@ -856,6 +862,7 @@
                 <div class="flex items-center gap-2 mb-4 pl-3 border-l-4 border-primary py-1">
                     <i class="pi pi-briefcase text-primary text-base"></i>
                     <span class="font-bold text-base text-primary">Servicios Adicionales</span>
+                    <i v-if="bloqueados.servicios" v-tooltip.top="textoBloqueo('servicios')" class="pi pi-lock text-xs text-surface-400 ml-1" />
                 </div>
 
                 <!-- Cabecera tabular -->
@@ -876,7 +883,7 @@
 
                     <!-- Checkbox -->
                     <div class="col-span-1 flex justify-center">
-                        <Checkbox :modelValue="isServicioInEdit(sv.id)" binary
+                        <Checkbox :modelValue="isServicioInEdit(sv.id)" binary :disabled="!!bloqueados.servicios"
                             @update:modelValue="toggleServicioEdicion(sv)" />
                     </div>
 
@@ -913,7 +920,7 @@
                     <div class="col-span-3 flex justify-center">
                         <template v-if="isServicioInEdit(sv.id)">
                             <div class="w-full max-w-[100px]">
-                                <InputNumber v-model="getServicioEditData(sv.id).cantidad" showButtons :min="1"
+                                <InputNumber v-model="getServicioEditData(sv.id).cantidad" :disabled="!!bloqueados.servicios" showButtons :min="1"
                                     :max="serviciosComprometidosEdit[sv.id]?.stock ? serviciosComprometidosEdit[sv.id].disponible : undefined"
                                     buttonLayout="stacked" class="w-full"
                                     inputClass="text-center font-bold text-sm w-full" decrementButtonIcon="pi pi-minus"
@@ -929,7 +936,7 @@
                     <div class="col-span-2 flex justify-center">
                         <template v-if="isServicioInEdit(sv.id) && !sv.porEv">
                             <div class="w-full max-w-[100px]">
-                                <InputNumber v-model="getServicioEditData(sv.id).dias" showButtons :min="1"
+                                <InputNumber v-model="getServicioEditData(sv.id).dias" :disabled="!!bloqueados.servicios" showButtons :min="1"
                                     buttonLayout="stacked" class="w-full"
                                     inputClass="text-center font-bold text-sm w-full" decrementButtonIcon="pi pi-minus"
                                     incrementButtonIcon="pi pi-plus" />
@@ -1606,7 +1613,7 @@ import ModalVerificacionHabilitacion from '@/components/cotizacion/ModalVerifica
 import ModalSubirDocumentoFirmado from '@/components/cotizacion/ModalSubirDocumentoFirmado.vue';
 import ModalVisorPdf from '@/components/cotizacion/ModalVisorPdf.vue';
 import CampoFasesOcupacion from '@/components/cotizacion/CampoFasesOcupacion.vue';
-import { fasesPayload, fasesCompletas, erroresDeFases } from '@/utils/fasesOcupacion';
+import { fasesPayload, fasesSinMedias, erroresDeFases } from '@/utils/fasesOcupacion';
 import { useToast } from 'primevue/usetoast';
 
 const route = useRoute();
@@ -1841,7 +1848,10 @@ const serviciosComprometidosEdit = ref({});
 const showModalEdicion = ref(false);
 const savingEdit = ref(false);
 const submittedEdit = ref(false);
-const editandoTipoEvento = ref(false); // true si ya se editó antes
+// Datos que ya cita un documento firmado => su título (la regla es del backend: Cotizacion::datosBloqueados)
+const bloqueados = computed(() => cotizacion.value?.datos_bloqueados || {});
+const documentosFirmados = computed(() => [...new Set(Object.values(bloqueados.value))]);
+const textoBloqueo = (dato) => `Figura en un documento firmado: ${bloqueados.value[dato]}`;
 
 // Estado para Vista Previa PDF
 const showPdfPreview = ref(false);
@@ -2339,7 +2349,7 @@ const formEdit = reactive({
     descripcion: '',
     fecha_ini: null,
     fecha_fin: null,
-    espacios: [],        // { espacio_id, dias, tarifa_id, precio_dia }
+    espacios: [],        // { espacio_id, dias, tarifa_id, precio_dia: el aplicado al cotizar (o la tarifa vigente si se agrega ahora) }
     servicios: [],       // { servicio_id, cantidad, dias, precio }
     fases: [],           // premontaje, montaje, desmontaje y postmontaje (CampoFasesOcupacion)
     motivo: ''
@@ -2586,8 +2596,7 @@ const getTarifaEventoLabel = (espacioId) => {
     const t = tarifas.find(tr => Number(tr.id) === Number(e.tarifa_id));
     if (!t) return '—';
     const eventoDesc = t.evento?.descripcion || 'Tarifa';
-    const precio = Number(t.precio_dia || 0);
-    return `${eventoDesc} • Bs ${precio.toLocaleString()}/d`;
+    return `${eventoDesc} • Bs ${Number(e.precio_dia || 0).toLocaleString()}/d`;
 };
 
 // ============================================================================
@@ -2679,8 +2688,8 @@ const verificarDisponibilidadEdicion = async () => {
     if (!formEdit.fecha_ini) return;
     const fechaIni = formatFechaYMD(formEdit.fecha_ini);
     const fechaFin = formatFechaYMD(formEdit.fecha_fin || formEdit.fecha_ini);
-    // Con las fases completas, el backend las valida y arma con ellas la ventana de ocupación
-    const fases = fasesCompletas(formEdit.fases) ? fasesPayload(formEdit.fases) : null;
+    // Sin fases a medias, el backend las valida y arma con ellas la ventana de ocupación
+    const fases = fasesSinMedias(formEdit.fases) ? fasesPayload(formEdit.fases) : null;
     try {
         const res = await espacioServices.verificarDisponibilidad(fechaIni, fechaFin, cotizacion.value?.id, fases);
         const data = res.data?.data || res.data;
@@ -2701,7 +2710,7 @@ const consultarOcupacionEdicion = async () => {
     const fechaIni = formatFechaYMD(formEdit.fecha_ini);
     const fechaFin = formatFechaYMD(formEdit.fecha_fin || formEdit.fecha_ini);
     try {
-        const fases = fasesCompletas(formEdit.fases) ? fasesPayload(formEdit.fases) : null;
+        const fases = fasesSinMedias(formEdit.fases) ? fasesPayload(formEdit.fases) : null;
         const res = await servicioServices.consultarOcupacion(fechaIni, fechaFin, cotizacion.value?.id, fases);
         const data = res.data?.data || res.data;
         const mapa = {};
@@ -2765,15 +2774,6 @@ const getTarifasOptionsEdit = (espacioId) => {
         label: `${t.evento?.descripcion || 'Evento'} • Bs ${Number(t.precio_dia).toLocaleString()}/d`,
         precio_dia: Number(t.precio_dia || 0)
     }));
-};
-
-const getPrecioTarifa = (tarifaId) => {
-    if (!tarifaId) return 0;
-    for (const key in tarifasPorEspacioEdit.value) {
-        const found = tarifasPorEspacioEdit.value[key].find(t => Number(t.id) === Number(tarifaId));
-        if (found) return Number(found.precio_dia || 0);
-    }
-    return 0;
 };
 
 const isEspacioInEdit = (espacioId) => {
@@ -2878,7 +2878,7 @@ const calcularTotalServiciosEdit = computed(() => {
 const calcularTotalEdit = computed(() => {
     // Total espacios
     const totalEspacios = formEdit.espacios.reduce((sum, e) => {
-        return sum + (getPrecioTarifa(e.tarifa_id) || 0) * (e.dias || 0);
+        return sum + (e.precio_dia || 0) * (e.dias || 0);
     }, 0);
     return totalEspacios + calcularTotalServiciosEdit.value;
 });
@@ -2888,19 +2888,20 @@ const cerrarModalEdicion = () => {
     showModalEdicion.value = false;
 };
 
-// Reactividad de fechas: Actualizar días automáticamente y re-verificar disponibilidad
+// Reactividad de fechas: Actualizar días automáticamente y re-verificar disponibilidad. Solo si las cambia el
+// usuario: al abrir el modal (aún oculto) se conservan los días guardados
 watch([() => formEdit.fecha_ini, () => formEdit.fecha_fin], ([newIni, newFin]) => {
-    if (newIni && newFin) {
+    if (showModalEdicion.value && newIni && newFin) {
         const diffTime = Math.abs(newFin - newIni);
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1; // +1 para ser inclusivo
 
         if (diffDays > 0) {
             // Actualizar días en espacios
-            formEdit.espacios.forEach(esp => {
+            if (!bloqueados.value.dias) formEdit.espacios.forEach(esp => {
                 esp.dias = diffDays;
             });
             // Actualizar días en servicios (los que no son por evento)
-            formEdit.servicios.forEach(s => {
+            if (!bloqueados.value.servicios) formEdit.servicios.forEach(s => {
                 const sv = serviciosDisponibles.value.find(serv => Number(serv.id) === Number(s.servicio_id));
                 if (sv && !sv.porEv) {
                     s.dias = diffDays;
@@ -2914,7 +2915,7 @@ watch([() => formEdit.fecha_ini, () => formEdit.fecha_fin], ([newIni, newFin]) =
 
 // Al cambiar una fase se vuelve a validar y a consultar la disponibilidad
 watch(() => formEdit.fases, (fases) => {
-    if (showModalEdicion.value && fasesCompletas(fases)) {
+    if (showModalEdicion.value && fasesSinMedias(fases)) {
         verificarDisponibilidadEdicion();
         consultarOcupacionEdicion();
     }
@@ -2949,7 +2950,7 @@ const guardarVersionEditada = async () => {
                 const items = [];
                 const tarifaId = e.tarifa_id;
                 const dias = e.dias || 1;
-                const precioDia = getPrecioTarifa(tarifaId);
+                const precioDia = e.precio_dia;
                 if (tarifaId && dias > 0 && precioDia > 0) {
                     items.push({
                         id: tarifaId,
@@ -2966,6 +2967,10 @@ const guardarVersionEditada = async () => {
                 precio_aplicado: s.precio || 0
             }))
         };
+
+        // Días y servicios bloqueados no se envían: conservan su precio aplicado
+        if (bloqueados.value.dias) delete payload.tarifas;
+        if (bloqueados.value.servicios) delete payload.servicios;
 
         await cotizacionServices.actualizar(cotizacion.value.id, payload);
 

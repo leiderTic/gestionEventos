@@ -410,7 +410,7 @@
                                 {{ formatFecha(data.fecha_ini) }} &rarr; {{ formatFecha(data.fecha_fin) }}
                             </div>
                             <div class="text-xs text-surface-500 mt-0.5">
-                                Montaje: {{ formatFecha(data.fecha_montaje) }} &bull; Desmontaje: {{ formatFecha(data.fecha_desmontaje) }}
+                                Ocupa el espacio: {{ formatFecha(data.fecha_montaje) }} &rarr; {{ formatFecha(data.fecha_desmontaje) }}
                             </div>
                         </template>
                     </Column>
@@ -441,6 +441,13 @@
                         <span class="absolute inset-x-0 bottom-0 h-1.5" :class="presentacionFase(fase.codigo).banda"></span>
                     </span>
                     <span>{{ fase.nombre }}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <span class="relative w-6 h-4 rounded-sm overflow-hidden" :class="colorEvento({ reservada: false })">
+                        <span class="absolute inset-0 franjas-fase" :class="presentacionFase(null).tono"></span>
+                        <span class="absolute inset-x-0 bottom-0 h-1.5" :class="presentacionFase(null).banda"></span>
+                    </span>
+                    <span>Sin fecha definida (día de margen o entre fases)</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <span class="w-6 h-4 rounded-sm" :class="colorEvento({ reservada: false })"></span>
@@ -605,7 +612,7 @@ const colorEvento = (ev) => (ev.reservada ? COLOR_RESERVADA : COLOR_EN_COTIZACIO
 
 const textoOcupaciones = (n) => `${n} ${n === 1 ? 'ocupación' : 'ocupaciones'}`;
 
-// Etiqueta del día: el nombre de su fase (premontaje…postmontaje); sin fases, montaje o desmontaje
+// Etiqueta del día: el nombre de su fase; entre dos fases, montaje o desmontaje
 const faseDelDia = (ev, fechaIso) => {
     if (fechaIso >= ev.fecha_ini && fechaIso <= ev.fecha_fin) return 'Evento';
     return tramoDelDia(ev.tramos, fechaIso)?.nombre || (fechaIso < ev.fecha_ini ? 'Montaje' : 'Desmontaje');
@@ -820,12 +827,8 @@ const semanaActivaCalculada = computed(() => segmentosDeSemana(celdasSemana.valu
 const getTooltipSegmento = (seg) => {
     const ev = seg.evento;
     const rango = (t) => (t.fecha_inicio === t.fecha_fin ? formatFecha(t.fecha_inicio) : `${formatFecha(t.fecha_inicio)} al ${formatFecha(t.fecha_fin)}`);
-    const montaje = ev.tramos?.length
-        ? '\n' + ev.tramos.map((t) => `${t.nombre}: ${rango(t)}`).join('\n')
-        : ev.fecha_montaje !== ev.fecha_ini || ev.fecha_desmontaje !== ev.fecha_fin
-          ? `\nMontaje: ${formatFecha(ev.fecha_montaje)} · Desmontaje: ${formatFecha(ev.fecha_desmontaje)}`
-          : '';
-    return `${ev.espacio_nombre} (${ev.bloque_nombre || 'Sin bloque'})\nEvento: ${formatFecha(ev.fecha_ini)} al ${formatFecha(ev.fecha_fin)}${montaje}\n${ev.cotizacion_codigo} - ${ev.cliente}\nEtapa: ${ev.estado_nombre || '-'}`;
+    const tramos = (ev.tramos || []).map((t) => `\n${t.nombre}: ${rango(t)}`).join('');
+    return `${ev.espacio_nombre} (${ev.bloque_nombre || 'Sin bloque'})\nEvento: ${formatFecha(ev.fecha_ini)} al ${formatFecha(ev.fecha_fin)}${tramos}\n${ev.cotizacion_codigo} - ${ev.cliente}\nEtapa: ${ev.estado_nombre || '-'}`;
 };
 
 // Ocupaciones que caen en una fecha ISO específica

@@ -512,8 +512,8 @@
                                     <i :class="cotizacion.fecha_inicio ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
                                     Fechas
                                 </span>
-                                <span class="inline-flex items-center gap-1" :class="fasesCompletas(cotizacion.fases) && !Object.keys(erroresFases).length ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-surface-400'">
-                                    <i :class="fasesCompletas(cotizacion.fases) && !Object.keys(erroresFases).length ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
+                                <span class="inline-flex items-center gap-1" :class="fasesSinMedias(cotizacion.fases) && !Object.keys(erroresFases).length ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-surface-400'">
+                                    <i :class="fasesSinMedias(cotizacion.fases) && !Object.keys(erroresFases).length ? 'pi pi-check' : 'pi pi-circle'" class="text-xs" />
                                     Ocupación
                                 </span>
 
@@ -1402,7 +1402,7 @@ import tipoEspacioServices from '@/services/tipoespacio.services';
 import servicioServices from '@/services/servicio.services';
 import { NATURALEZA, idNaturaleza } from '@/utils/naturalezaJuridica';
 import CampoFasesOcupacion from '@/components/cotizacion/CampoFasesOcupacion.vue';
-import { fasesPayload, fasesCompletas, erroresDeFases } from '@/utils/fasesOcupacion';
+import { fasesPayload, fasesSinMedias, erroresDeFases } from '@/utils/fasesOcupacion';
 
 const { countryCodes, defaultCode, buildWhatsAppUrl } = useCountryCodes();
 
@@ -1606,7 +1606,7 @@ const formatDateToYMD = (date) => {
 // VERIFICACIÓN DE DISPONIBILIDAD Y OCUPACIÓN (BLOQUEO DE RECURSOS)
 // ============================================================================
 const verificarDisponibilidadEspacios = async () => {
-    if (!cotizacion.value.fecha_inicio || !fasesCompletas(cotizacion.value.fases)) return;
+    if (!cotizacion.value.fecha_inicio || !fasesSinMedias(cotizacion.value.fases)) return;
     const fechaIni = formatDateToYMD(cotizacion.value.fecha_inicio);
     const fechaFin = formatDateToYMD(cotizacion.value.fecha_fin || cotizacion.value.fecha_inicio);
     cargandoDisponibilidad.value = true;
@@ -1643,7 +1643,7 @@ const verificarDisponibilidadEspacios = async () => {
 };
 
 const consultarOcupacionServicios = async () => {
-    if (!cotizacion.value.fecha_inicio || !fasesCompletas(cotizacion.value.fases)) return;
+    if (!cotizacion.value.fecha_inicio || !fasesSinMedias(cotizacion.value.fases)) return;
     const fechaIni = formatDateToYMD(cotizacion.value.fecha_inicio);
     const fechaFin = formatDateToYMD(cotizacion.value.fecha_fin || cotizacion.value.fecha_inicio);
     cargandoOcupacionServicios.value = true;
@@ -1709,7 +1709,7 @@ const selectedEntidad = computed(() => entidades.value.find(e => e.id === cotiza
 const selectedContacto = computed(() => entidades.value.find(e => e.id === cotizacion.value.contacto_id));
 
 // Valida si el Paso 1 (Datos del Evento) está listo para avanzar.
-// Se requiere: cliente, contacto, tipo de evento, fecha de inicio, las fechas de las fases (sin observaciones del backend) y nombre del evento.
+// Se requiere: cliente, contacto, tipo de evento, fecha de inicio y nombre del evento; las fases pueden quedar vacías, pero no a medias ni con observaciones del backend. Nombre del evento.
 // Los documentos base son opcionales en apertura (se exigirán al confirmar la reserva).
 const isStep1Valid = computed(() => {
     return Boolean(
@@ -1717,7 +1717,7 @@ const isStep1Valid = computed(() => {
         cotizacion.value.contacto_id &&
         cotizacion.value.tipo_evento &&
         cotizacion.value.fecha_inicio &&
-        fasesCompletas(cotizacion.value.fases) &&
+        fasesSinMedias(cotizacion.value.fases) &&
         !Object.keys(erroresFases.value).length &&
         cotizacion.value.nombre_evento &&
         cotizacion.value.nombre_evento.trim()
@@ -1741,7 +1741,7 @@ watch(activeStep, (newStep, oldStep) => {
             toast.add({
                 severity: 'warn',
                 summary: 'Paso 1 incompleto',
-                detail: 'Debe seleccionar el cliente/entidad, categoría de evento, fechas y fases de ocupación (sin observaciones) antes de continuar.',
+                detail: 'Debe seleccionar el cliente/entidad, categoría de evento, fechas y nombre del evento. Las fases de ocupación pueden quedar vacías, pero no con una sola fecha ni con observaciones.',
                 life: 4500
             });
             return;

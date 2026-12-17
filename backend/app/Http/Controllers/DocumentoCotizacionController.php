@@ -25,6 +25,7 @@ use App\Support\NumeroLiteral;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -209,8 +210,8 @@ class DocumentoCotizacionController extends Controller
         Carbon::setLocale('es');
         $fechaIni = Carbon::parse($cotizacion->fecha_ini);
         $fechaFin = Carbon::parse($cotizacion->fecha_fin);
-        // Montaje y desmontaje de las fases de la cotización (inicio del montaje, fin del desmontaje); las
-        // cotizaciones anteriores sin fases, un día antes y uno después del evento
+        // Montaje y desmontaje de las fases de la cotización (inicio del montaje, fin del desmontaje);
+        // sin ellas, un día antes y uno después del evento
         $montajeFase = $cotizacion->fechasDeFase(FaseOcupacion::MONTAJE);
         $desmontajeFase = $cotizacion->fechasDeFase(FaseOcupacion::DESMONTAJE);
         $fechaMontaje = $montajeFase ? Carbon::parse($montajeFase[0]) : $fechaIni->copy()->subDay();
@@ -260,6 +261,13 @@ class DocumentoCotizacionController extends Controller
             ->first();
 
         $snapshot = $docExistente ? ($docExistente->snapshot_datos ?? []) : [];
+        // Nota sin firmar y fases editadas después de guardarla: valen las fechas nuevas de la cotización, no las de la nota
+        if ($docExistente && empty($docExistente->pdf_firmado_path) && $cotizacion->fases->max('updated_at')?->gt($docExistente->updated_at)) {
+            $snapshot = array_diff_key($snapshot, array_flip([
+                ...($montajeFase ? ['fecha_montaje', 'fecha_montaje_texto'] : []),
+                ...($desmontajeFase ? ['fecha_desmontaje', 'fecha_desmontaje_texto'] : []),
+            ]));
+        }
         $sujeto = $this->resolverSujetoJuridico($cotizacion);
         // Remitente: el usuario que emite la nota (moscas). Los canales oficiales son los del contacto oficial.
         $remitente = Auth::user();
@@ -293,7 +301,7 @@ class DocumentoCotizacionController extends Controller
                 'fecha_montaje_texto' => !empty($snapshot['fecha_montaje_texto']) ? $snapshot['fecha_montaje_texto'] : $fechaMontajeTexto,
                 'fecha_desmontaje_texto' => !empty($snapshot['fecha_desmontaje_texto']) ? $snapshot['fecha_desmontaje_texto'] : $fechaDesmontajeTexto,
                 'espacios_texto' => $espacios,
-                'evento_nombre' => !empty($snapshot['evento_nombre']) ? $snapshot['evento_nombre'] : ($cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : 'EVENTO'))),
+                'evento_nombre' => $cotizacion->nombre_evento ?: ($cotizacion->descripcion ?: ($cotizacion->evento ? $cotizacion->evento->descripcion : 'EVENTO')),
                 'prefijo_cite' => $prefijoCite,
                 ...PlantillaDocumento::condicionesPago($params),
             ],
@@ -1424,9 +1432,11 @@ class DocumentoCotizacionController extends Controller
             'asistentes_cfcm.required' => 'Registre al menos un asistente del personal.',
         ]);
 
+        $fases = $this->fasesDesdeActa($cotizacion, $validated['condiciones']);
         $plantilla = PlantillaDocumento::where('codigo', 'ACTA_REUNION_OPERATIVA')->first();
 
-        return DB::transaction(function () use ($cotizacion, $validated, $plantilla, $firmantes) {
+        return DB::transaction(function () use ($cotizacion, $validated, $plantilla, $firmantes, $fases) {
+            $cotizacion->guardarFases($fases);
             $doc = CotizacionDocumento::updateOrCreate(
                 ['cotizacion_id' => $cotizacion->id, 'codigo_tipo' => 'ACTA_REUNION_OPERATIVA'],
                 [
@@ -1487,6 +1497,63 @@ class DocumentoCotizacionController extends Controller
                 'documento' => $doc,
             ]);
         });
+    }
+
+    /**
+     * Fases de la cotización con las fechas de montaje y desmontaje del Acta (son las que bloquean el espacio y
+     * pinta el calendario). Exige las obligatorias del catálogo, aplica FaseOcupacion::validar y, si cambian los
+     * días ocupados, comprueba que el espacio siga libre. Errores en la fecha de cada actividad (condiciones.N).
+     */
+    private function fasesDesdeActa(Cotizacion $cotizacion, array $condiciones): array
+    {
+        $catalogo = FaseOcupacion::activas()->get();
+        $errores = [];
+        $fases = collect($cotizacion->fasesOrdenadas())->keyBy('fase_ocupacion_id');
+        $filaPorLado = []; // respecto_evento => índice de la actividad, para los errores de una fase que no está en el Acta
+        $filaPorFase = [];
+
+        foreach ($condiciones as $idx => $cond) {
+            $codigo = ActaCondicion::faseQueRegistra($cond['codigo'] ?? '');
+            $fase = $codigo ? $catalogo->firstWhere('codigo', $codigo) : null;
+            if (!$fase) {
+                continue;
+            }
+            $filaPorFase[$fase->id] = $filaPorLado[$fase->respecto_evento] = $idx;
+            if (!empty($cond['fecha_desde'])) {
+                $fases[$fase->id] = [
+                    'fase_ocupacion_id' => $fase->id,
+                    'fecha_inicio' => $cond['fecha_desde'],
+                    'fecha_fin' => $cond['fecha_hasta'] ?? $cond['fecha_desde'],
+                ];
+            } elseif ($fase->obligatoria) {
+                $errores["condiciones.{$idx}.fecha_desde"] = "Registre la fecha de {$fase->nombre} para generar el Acta.";
+            }
+        }
+        if ($errores) {
+            throw ValidationException::withMessages($errores);
+        }
+
+        $fases = $fases->values()->all();
+        try {
+            $nuevas = FaseOcupacion::validar(['fecha_ini' => $cotizacion->fecha_ini, 'fecha_fin' => $cotizacion->fecha_fin, 'fases' => $fases]);
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $clave => $mensajes) {
+                $fase = $catalogo->firstWhere('id', $fases[(int) (explode('.', $clave)[1] ?? 0)]['fase_ocupacion_id']);
+                $propia = isset($filaPorFase[$fase->id]);
+                $idx = $propia ? $filaPorFase[$fase->id] : ($filaPorLado[$fase->respecto_evento] ?? 0);
+                $campo = $propia && str_ends_with($clave, 'fecha_fin') && !empty($condiciones[$idx]['fecha_hasta']) ? 'fecha_hasta' : 'fecha_desde';
+                $errores["condiciones.{$idx}.{$campo}"] ??= ($propia ? '' : "{$fase->nombre} de la cotización: ") . $mensajes[0];
+            }
+            throw ValidationException::withMessages($errores);
+        }
+
+        $ventana = fn(array $f) => Cotizacion::ventanaSolicitada($cotizacion->fecha_ini, $cotizacion->fecha_fin, $f);
+        if ($ventana($nuevas) !== $ventana($cotizacion->fasesOrdenadas())
+            && $choque = Cotizacion::choqueDeEspacios($cotizacion->tarifas()->pluck('tarifas.id')->all(), $ventana($nuevas), $cotizacion->id)) {
+            throw ValidationException::withMessages(['fases' => $choque]);
+        }
+
+        return $nuevas;
     }
 
     /**

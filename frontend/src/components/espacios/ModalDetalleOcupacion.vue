@@ -50,7 +50,7 @@
                 <div class="text-xs font-bold text-surface-500 uppercase tracking-wider">Cronograma de Ocupación</div>
 
                 <!-- Fases antes del evento (premontaje, montaje) -->
-                <div v-for="t in fasesAntes" :key="t.codigo" class="flex items-center justify-between p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-700/40">
+                <div v-for="t in fasesAntes" :key="t.fecha_inicio + t.nombre" class="flex items-center justify-between p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-700/40">
                     <div class="flex items-center gap-2.5">
                         <div class="w-6 h-6 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                             <i class="pi pi-wrench text-xs"></i>
@@ -59,19 +59,6 @@
                     </div>
                     <span class="font-bold text-xs text-surface-900 dark:text-surface-0">
                         {{ formatFechaTexto(t.fecha_inicio) }}<template v-if="t.fecha_fin !== t.fecha_inicio"> &rarr; {{ formatFechaTexto(t.fecha_fin) }}</template>
-                    </span>
-                </div>
-
-                <!-- Sin fases (cotizaciones anteriores): montaje, solo si empieza antes del evento -->
-                <div v-if="!tieneFases && evento.fecha_montaje !== evento.fecha_ini" class="flex items-center justify-between p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-700/40">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-6 h-6 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                            <i class="pi pi-wrench text-xs"></i>
-                        </div>
-                        <span class="text-xs text-surface-700 dark:text-surface-300 font-bold">Montaje desde</span>
-                    </div>
-                    <span class="font-bold text-xs text-surface-900 dark:text-surface-0">
-                        {{ formatFechaTexto(evento.fecha_montaje) }}
                     </span>
                 </div>
 
@@ -89,7 +76,7 @@
                 </div>
 
                 <!-- Fases después del evento (desmontaje, postmontaje) -->
-                <div v-for="t in fasesDespues" :key="t.codigo" class="flex items-center justify-between p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-700/40">
+                <div v-for="t in fasesDespues" :key="t.fecha_inicio + t.nombre" class="flex items-center justify-between p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-700/40">
                     <div class="flex items-center gap-2.5">
                         <div class="w-6 h-6 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                             <i class="pi pi-wrench text-xs"></i>
@@ -101,18 +88,6 @@
                     </span>
                 </div>
 
-                <!-- Sin fases (cotizaciones anteriores): desmontaje, solo si termina después del evento -->
-                <div v-if="!tieneFases && evento.fecha_desmontaje !== evento.fecha_fin" class="flex items-center justify-between p-2.5 rounded-lg bg-surface-100/70 dark:bg-surface-700/40">
-                    <div class="flex items-center gap-2.5">
-                        <div class="w-6 h-6 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-                            <i class="pi pi-truck text-xs"></i>
-                        </div>
-                        <span class="text-xs text-surface-700 dark:text-surface-300 font-bold">Desmontaje hasta</span>
-                    </div>
-                    <span class="font-bold text-xs text-surface-900 dark:text-surface-0">
-                        {{ formatFechaTexto(evento.fecha_desmontaje) }}
-                    </span>
-                </div>
             </div>
 
             <!-- Cliente y Contacto -->
@@ -161,9 +136,8 @@ const props = defineProps({
 
 const emit = defineEmits(['update:visible']);
 
-// Fases registradas al cotizar: las que terminan hasta el inicio del evento van antes, el resto después
+// Fases con fechas (o el día de margen): las que terminan hasta el inicio del evento van antes, el resto después
 const tramos = computed(() => props.evento?.tramos || []);
-const tieneFases = computed(() => tramos.value.length > 0);
 const fasesAntes = computed(() => tramos.value.filter((t) => t.fecha_fin <= props.evento.fecha_ini));
 const fasesDespues = computed(() => tramos.value.filter((t) => t.fecha_fin > props.evento.fecha_ini));
 const router = useRouter();
