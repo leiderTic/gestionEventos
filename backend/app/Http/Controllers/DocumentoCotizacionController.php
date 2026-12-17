@@ -1396,6 +1396,13 @@ class DocumentoCotizacionController extends Controller
             ], 422);
         }
 
+        // Para generar el Acta la cotización ya debe tener montaje y desmontaje (Fechas de Ocupación)
+        if (!$docExistente && $pendientes = $cotizacion->fasesPendientes()) {
+            return response()->json([
+                'message' => 'Antes de generar el Acta registre las fechas de ' . implode(' y ', $pendientes) . ' en Fechas de Ocupación.',
+            ], 422);
+        }
+
         $firmantes = $this->firmantesActa($cotizacion);
         $precargados = collect($firmantes)->map(fn($g) => $g['precargado'])->all();
         $idsElegibles = fn(string $tipo) => collect($firmantes[$tipo]['opciones'])->pluck('id')->all();

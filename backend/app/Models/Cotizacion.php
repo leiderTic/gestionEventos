@@ -10,15 +10,6 @@ class Cotizacion extends Model
     use SoftDeletes;
     protected $table = "cotizaciones";
 
-    // Datos de la cotización que cita cada documento: al firmarlo dejan de poder editarse (datosBloqueados)
-    private const DATOS_POR_DOCUMENTO = [
-        'VERIFICACION_HABILITACION' => ['evento_id', 'nombre_evento', 'fechas', 'espacios'],
-        'RESPUESTA_ARRENDAMIENTO' => ['evento_id', 'nombre_evento', 'fechas', 'espacios', FaseOcupacion::MONTAJE, FaseOcupacion::DESMONTAJE],
-        'RESPUESTA_SERVICIOS_ADICIONALES' => ['evento_id', 'nombre_evento', 'fechas', 'servicios'],
-        // Cita los montos: días y cantidades cambian el total
-        'EMISION_FACTURA' => ['evento_id', 'nombre_evento', 'fechas', 'espacios', 'dias', 'servicios'],
-    ];
-
     protected $fillable = [
         "codigo",
         "correlativo",
@@ -206,30 +197,34 @@ class Cotizacion extends Model
     }
 
     /**
-     * Datos que ya no se pueden editar => título del documento firmado que los cita. Montaje y Desmontaje solo si
-     * tienen fechas: vacíos se pueden registrar todavía.
+     * Primer archivo subido o documento generado con los datos base de la cotización (su nombre), o null. Desde él
+     * los datos base ya no se editan; solo las fases de ocupación (puedeEditarFases).
      */
-    public function datosBloqueados(): array
+    public function documentoQueCierraDatos(): ?string
     {
-        $bloqueados = [];
-        $firmados = $this->documentos()->whereIn('codigo_tipo', array_keys(self::DATOS_POR_DOCUMENTO))
-            ->whereNotNull('pdf_firmado_path')->with('plantilla')->orderBy('id')->get();
-        foreach ($firmados as $doc) {
-            foreach (self::DATOS_POR_DOCUMENTO[$doc->codigo_tipo] as $dato) {
-                $bloqueados[$dato] ??= $doc->plantilla?->titulo ?? $doc->codigo_tipo;
-            }
-        }
+        $doc = $this->documentos()->with('plantilla')->orderBy('id')->first();
 
-        return array_filter($bloqueados, fn($_, $dato) => !in_array($dato, [FaseOcupacion::MONTAJE, FaseOcupacion::DESMONTAJE], true)
-            || $this->fechasDeFase($dato), ARRAY_FILTER_USE_BOTH);
+        return match (true) {
+            !empty($this->solicitud_arrendamiento_path) => 'Solicitud de Arrendamiento',
+            !empty($this->verificacion_habilitacion_path) => 'Verificación de Habilitación',
+            $doc !== null => $doc->plantilla?->titulo ?? $doc->codigo_tipo,
+            default => null,
+        };
     }
 
-    /** Títulos de los documentos generados y aún sin firmar que citan datos de la cotización (hay que regenerarlos si cambian). */
-    public function documentosPorActualizar(): array
+    /** Nombres de las fases obligatorias del catálogo aún sin fechas: deben registrarse antes de generar el Acta. */
+    public function fasesPendientes(): array
     {
-        return $this->documentos()->whereIn('codigo_tipo', array_keys(self::DATOS_POR_DOCUMENTO))
-            ->whereNull('pdf_firmado_path')->with('plantilla')->orderBy('id')->get()
-            ->map(fn($d) => $d->plantilla?->titulo ?? $d->codigo_tipo)->all();
+        return FaseOcupacion::activas()->where('obligatoria', true)
+            ->whereNotIn('id', $this->fases->pluck('fase_ocupacion_id'))->pluck('nombre')->all();
+    }
+
+    /** Las fases las edita solo el técnico a cargo, desde la cotización hasta generar el Acta (que luego las registra). */
+    public function puedeEditarFases(?User $user): bool
+    {
+        return $this->esPropietario($user)
+            && in_array($this->estado?->codigo, [Estado::COTIZACION, Estado::VERIFICACION_UAF, Estado::REUNION_OPERATIVA], true)
+            && !$this->documentos()->where('codigo_tipo', 'ACTA_REUNION_OPERATIVA')->exists();
     }
 
     /** Reemplaza las fases de la cotización (ya validadas por FaseOcupacion::validar). */

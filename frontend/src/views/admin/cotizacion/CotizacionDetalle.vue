@@ -114,7 +114,7 @@
                                     :loading="printing"
                                 />
                                 <Button
-                                    v-if="puedeEditar"
+                                    v-if="puedeGestionar"
                                     label="Gestionar Cotización"
                                     icon="pi pi-pencil"
                                     size="small"
@@ -159,6 +159,16 @@
 
                             <!-- Acciones para Paso >= 2 (Reserva confirmada en adelante) -->
                             <template v-else>
+                                <Button
+                                    v-if="puedeGestionar"
+                                    label="Fechas de Ocupación"
+                                    icon="pi pi-calendar"
+                                    size="small"
+                                    severity="secondary"
+                                    outlined
+                                    class="font-semibold"
+                                    @click="abrirModalEdicion"
+                                />
                                 <Button
                                     label="Reimprimir"
                                     icon="pi pi-print"
@@ -273,7 +283,7 @@
                         :cotizacion="cotizacion"
                         :docActa="docActaReunion"
                         :canEditar="puedeEditarActa"
-                        @abrir-acta="showModalActa = true"
+                        @abrir-acta="abrirActa"
                         @abrir-subir-firmado="abrirModalSubirFirmado"
                         @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
                     />
@@ -677,13 +687,11 @@
                     <div class="flex items-start gap-2 text-amber-800 dark:text-amber-300">
                         <i class="pi pi-exclamation-triangle mt-0.5 text-sm flex-shrink-0"></i>
                         <div class="text-xs font-medium">
-                            <template v-if="documentosFirmados.length">
-                                <strong>Los datos con candado ya no se editan</strong> porque figuran en documentos firmados: {{ documentosFirmados.join('; ') }}.
+                            <template v-if="motivoCierre">
+                                <strong>Los datos de la cotización ya no se editan</strong> porque {{ motivoCierre }}.
+                                Solo puede cambiar las fechas de ocupación, hasta generar el Acta.
                             </template>
-                            <template v-else><strong>Editable hasta firmar los documentos.</strong> Al firmar cada uno se bloquean los datos que cita.</template>
-                            <div v-if="cotizacion?.documentos_por_actualizar?.length" class="mt-1">
-                                <strong>Generados sin firmar:</strong> {{ cotizacion.documentos_por_actualizar.join('; ') }}. Si cambia algún dato, vuelva a abrirlos y guardarlos antes de firmarlos.
-                            </div>
+                            <template v-else><strong>Editable hasta subir o generar el primer documento.</strong> Después solo se editan las fechas de ocupación.</template>
                         </div>
                     </div>
                 </div>
@@ -701,31 +709,31 @@
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="flex flex-col gap-2">
-                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Tipo de Evento <i v-if="bloqueados.evento_id" v-tooltip.top="textoBloqueo('evento_id')" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Tipo de Evento <i v-if="motivoCierre" v-tooltip.top="textoCierre" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
                         <Dropdown v-model="formEdit.tipo_evento_id" :options="tiposEvento" optionLabel="descripcion"
                             optionValue="id" placeholder="Seleccionar tipo de evento" class="w-full"
-                            :disabled="!!bloqueados.evento_id" />
+                            :disabled="!!motivoCierre" />
                     </div>
                     <div class="flex flex-col gap-2">
-                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Nombre del Evento * <i v-if="bloqueados.nombre_evento" v-tooltip.top="textoBloqueo('nombre_evento')" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
-                        <InputText v-model="formEdit.nombre_evento" :disabled="!!bloqueados.nombre_evento" placeholder="Ej. Feria Internacional del Libro 2026" class="w-full" maxlength="150" />
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Nombre del Evento * <i v-if="motivoCierre" v-tooltip.top="textoCierre" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
+                        <InputText v-model="formEdit.nombre_evento" :disabled="!!motivoCierre" placeholder="Ej. Feria Internacional del Libro 2026" class="w-full" maxlength="150" />
                     </div>
                     <div class="flex flex-col gap-2 md:col-span-2">
-                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Descripción / Observaciones Técnicas</label>
-                        <InputText v-model="formEdit.descripcion" placeholder="Notas de montaje, requerimientos..." class="w-full" maxlength="1000" />
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Descripción / Observaciones Técnicas <i v-if="motivoCierre" v-tooltip.top="textoCierre" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
+                        <InputText v-model="formEdit.descripcion" :disabled="!!motivoCierre" placeholder="Notas de montaje, requerimientos..." class="w-full" maxlength="1000" />
                     </div>
                     <div class="flex flex-col gap-2">
-                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Fecha Inicio <i v-if="bloqueados.fechas" v-tooltip.top="textoBloqueo('fechas')" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
-                        <DatePicker v-model="formEdit.fecha_ini" :disabled="!!bloqueados.fechas" showIcon fluid placeholder="dd/mm/aaaa" />
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Fecha Inicio <i v-if="motivoCierre" v-tooltip.top="textoCierre" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
+                        <DatePicker v-model="formEdit.fecha_ini" :disabled="!!motivoCierre" showIcon fluid placeholder="dd/mm/aaaa" />
                     </div>
                     <div class="flex flex-col gap-2">
-                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Fecha Fin <i v-if="bloqueados.fechas" v-tooltip.top="textoBloqueo('fechas')" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
-                        <DatePicker v-model="formEdit.fecha_fin" :disabled="!!bloqueados.fechas" showIcon fluid placeholder="dd/mm/aaaa"
+                        <label class="font-semibold text-sm text-surface-900 dark:text-surface-0">Fecha Fin <i v-if="motivoCierre" v-tooltip.top="textoCierre" class="pi pi-lock text-xs text-surface-400 ml-1" /></label>
+                        <DatePicker v-model="formEdit.fecha_fin" :disabled="!!motivoCierre" showIcon fluid placeholder="dd/mm/aaaa"
                             :minDate="formEdit.fecha_ini" />
                     </div>
                 </div>
                 <!-- Premontaje, montaje, desmontaje y postmontaje -->
-                <CampoFasesOcupacion v-model="formEdit.fases" :guardadas="cotizacion?.fases || []" :errores="erroresFasesEdit" :bloqueadas="bloqueados"
+                <CampoFasesOcupacion v-model="formEdit.fases" :guardadas="cotizacion?.fases || []" :errores="erroresFasesEdit"
                     class="mt-4" @limpiar-error="limpiarErrorFaseEdit" />
             </div>
 
@@ -735,7 +743,7 @@
                     <i class="pi pi-building text-primary text-base"></i>
                     <span class="font-bold text-base text-primary">Espacios — Configura días por
                         espacio</span>
-                    <i v-if="bloqueados.espacios" v-tooltip.top="textoBloqueo('espacios')" class="pi pi-lock text-xs text-surface-400 ml-1" />
+                    <i v-if="motivoCierre" v-tooltip.top="textoCierre" class="pi pi-lock text-xs text-surface-400 ml-1" />
                 </div>
 
                 <!-- GRID ÚNICO: espacios seleccionados + disponibles -->
@@ -759,7 +767,7 @@
                                             :style="{ backgroundColor: getBloqueColorRaw(esp.espacio_id) + '10', color: getBloqueColorRaw(esp.espacio_id), borderColor: getBloqueColorRaw(esp.espacio_id) + '40' }">
                                             {{ getBloqueLabel(esp.espacio_id) }}
                                         </span>
-                                        <Button v-if="!bloqueados.espacios" icon="pi pi-times" rounded text
+                                        <Button v-if="!motivoCierre" icon="pi pi-times" rounded text
                                             class="w-7 h-7 !p-0 text-red-500 hover:bg-red-100"
                                             @click="eliminarEspacioEdicion(idx)" />
                                     </div>
@@ -775,7 +783,7 @@
                                         <label
                                             class="text-[0.6rem] font-bold text-muted-color uppercase mb-1 block">Días
                                             Uso</label>
-                                        <InputNumber v-model="esp.dias" :disabled="!!bloqueados.dias" showButtons :min="1"
+                                        <InputNumber v-model="esp.dias" :disabled="!!motivoCierre" showButtons :min="1"
                                             inputClass="w-full p-2 text-center font-bold text-sm"
                                             class="w-full !border-surface-200" decrementButtonIcon="pi pi-minus"
                                             incrementButtonIcon="pi pi-plus" />
@@ -803,7 +811,7 @@
                     </template>
 
                     <!-- Solo espacios NO seleccionados que se ofrecen para el tipo de evento (para agregar) -->
-                    <div v-for="espacio in (bloqueados.espacios ? [] : espaciosDisponibles.filter(e => !isEspacioInEdit(e.id) && ofreceEventoEdit(e)))"
+                    <div v-for="espacio in (motivoCierre ? [] : espaciosDisponibles.filter(e => !isEspacioInEdit(e.id) && ofreceEventoEdit(e)))"
                         :key="'avail-' + espacio.id"
                         class="border rounded-xl overflow-hidden transition-all duration-300 relative flex flex-col h-full"
                         :class="{
@@ -862,7 +870,7 @@
                 <div class="flex items-center gap-2 mb-4 pl-3 border-l-4 border-primary py-1">
                     <i class="pi pi-briefcase text-primary text-base"></i>
                     <span class="font-bold text-base text-primary">Servicios Adicionales</span>
-                    <i v-if="bloqueados.servicios" v-tooltip.top="textoBloqueo('servicios')" class="pi pi-lock text-xs text-surface-400 ml-1" />
+                    <i v-if="motivoCierre" v-tooltip.top="textoCierre" class="pi pi-lock text-xs text-surface-400 ml-1" />
                 </div>
 
                 <!-- Cabecera tabular -->
@@ -883,7 +891,7 @@
 
                     <!-- Checkbox -->
                     <div class="col-span-1 flex justify-center">
-                        <Checkbox :modelValue="isServicioInEdit(sv.id)" binary :disabled="!!bloqueados.servicios"
+                        <Checkbox :modelValue="isServicioInEdit(sv.id)" binary :disabled="!!motivoCierre"
                             @update:modelValue="toggleServicioEdicion(sv)" />
                     </div>
 
@@ -920,7 +928,7 @@
                     <div class="col-span-3 flex justify-center">
                         <template v-if="isServicioInEdit(sv.id)">
                             <div class="w-full max-w-[100px]">
-                                <InputNumber v-model="getServicioEditData(sv.id).cantidad" :disabled="!!bloqueados.servicios" showButtons :min="1"
+                                <InputNumber v-model="getServicioEditData(sv.id).cantidad" :disabled="!!motivoCierre" showButtons :min="1"
                                     :max="serviciosComprometidosEdit[sv.id]?.stock ? serviciosComprometidosEdit[sv.id].disponible : undefined"
                                     buttonLayout="stacked" class="w-full"
                                     inputClass="text-center font-bold text-sm w-full" decrementButtonIcon="pi pi-minus"
@@ -936,7 +944,7 @@
                     <div class="col-span-2 flex justify-center">
                         <template v-if="isServicioInEdit(sv.id) && !sv.porEv">
                             <div class="w-full max-w-[100px]">
-                                <InputNumber v-model="getServicioEditData(sv.id).dias" :disabled="!!bloqueados.servicios" showButtons :min="1"
+                                <InputNumber v-model="getServicioEditData(sv.id).dias" :disabled="!!motivoCierre" showButtons :min="1"
                                     buttonLayout="stacked" class="w-full"
                                     inputClass="text-center font-bold text-sm w-full" decrementButtonIcon="pi pi-minus"
                                     incrementButtonIcon="pi pi-plus" />
@@ -1612,12 +1620,14 @@ import ModalActaAmbientes from '@/components/cotizacion/ModalActaAmbientes.vue';
 import ModalVerificacionHabilitacion from '@/components/cotizacion/ModalVerificacionHabilitacion.vue';
 import ModalSubirDocumentoFirmado from '@/components/cotizacion/ModalSubirDocumentoFirmado.vue';
 import ModalVisorPdf from '@/components/cotizacion/ModalVisorPdf.vue';
+import { useConfirmar } from '@/composables/useConfirmar';
 import CampoFasesOcupacion from '@/components/cotizacion/CampoFasesOcupacion.vue';
 import { fasesPayload, fasesSinMedias, erroresDeFases } from '@/utils/fasesOcupacion';
 import { useToast } from 'primevue/usetoast';
 
 const route = useRoute();
 const toast = useToast();
+const confirmar = useConfirmar();
 const authStore = useAuthStore();
 const estadosStore = useEstadosStore();
 const loading = ref(true);
@@ -1633,6 +1643,9 @@ const puedeEditar = computed(() => {
     if (authStore.isJefe) return false;
     return authStore.can('cotizaciones.editar') && enEstado(cotizacion.value, ESTADO.COTIZACION) && esPropietarioCotizacion.value;
 });
+
+// Gestionar la cotización: el técnico a cargo, hasta generar el Acta (regla del backend: Cotizacion::puedeEditarFases)
+const puedeGestionar = computed(() => !authStore.isJefe && authStore.can('cotizaciones.editar') && !!cotizacion.value?.puede_editar_fases);
 
 // Un documento legal sin propietario registrado pertenece al propietario del expediente.
 const esPropietarioDocLegal = (doc) => {
@@ -1765,6 +1778,22 @@ const finalizarPaso1 = async () => {
 // El Acta se registra en su estado (Acta) y solo por quien la registró (o el propietario del expediente si aún no existe).
 const docActaReunion = computed(() => cotizacion.value?.documentos?.find((d) => d.codigo_tipo === 'ACTA_REUNION_OPERATIVA') || null);
 const showModalActa = ref(false);
+// El Acta se genera con montaje y desmontaje ya registrados en la cotización (regla del backend: fases_pendientes)
+const abrirActa = async () => {
+    const pendientes = cotizacion.value?.fases_pendientes || [];
+    if (docActaReunion.value || !pendientes.length) {
+        showModalActa.value = true;
+        return;
+    }
+    const registrar = await confirmar({
+        titulo: 'Faltan fechas para generar el Acta',
+        mensaje: `Registre al menos las fechas de ${pendientes.join(' y ')}.`,
+        detalle: 'Se llenan en Fechas de Ocupación. Al guardarlas podrá generar el Acta.',
+        aceptar: 'Registrar fechas',
+        icono: 'pi pi-calendar'
+    });
+    if (registrar) abrirModalEdicion();
+};
 const puedeEditarActa = computed(() => {
     if (authStore.isJefe) return false;
     if (!enEstado(cotizacion.value, ESTADO.REUNION_OPERATIVA) || !authStore.can('cotizaciones.editar')) return false;
@@ -1848,10 +1877,13 @@ const serviciosComprometidosEdit = ref({});
 const showModalEdicion = ref(false);
 const savingEdit = ref(false);
 const submittedEdit = ref(false);
-// Datos que ya cita un documento firmado => su título (la regla es del backend: Cotizacion::datosBloqueados)
-const bloqueados = computed(() => cotizacion.value?.datos_bloqueados || {});
-const documentosFirmados = computed(() => [...new Set(Object.values(bloqueados.value))]);
-const textoBloqueo = (dato) => `Figura en un documento firmado: ${bloqueados.value[dato]}`;
+// Por qué ya solo se editan las fases: primer documento del expediente o etapa siguiente (regla del backend: Cotizacion::documentoQueCierraDatos)
+const motivoCierre = computed(() => {
+    const documento = cotizacion.value?.documento_cierra_datos;
+    if (documento) return `el expediente tiene un documento: ${documento}`;
+    return cotizacion.value && !enEstado(cotizacion.value, ESTADO.COTIZACION) ? 'el expediente ya fue enviado al siguiente paso' : null;
+});
+const textoCierre = computed(() => `Ya no se edita: ${motivoCierre.value}.`);
 
 // Estado para Vista Previa PDF
 const showPdfPreview = ref(false);
@@ -2605,17 +2637,6 @@ const getTarifaEventoLabel = (espacioId) => {
 const abrirModalEdicion = async () => {
     if (!cotizacion.value) return;
 
-    // Solo se edita mientras el expediente está en el estado Cotización
-    if (!enEstado(cotizacion.value, ESTADO.COTIZACION)) {
-        toast.add({
-            severity: 'warn',
-            summary: 'No editable',
-            detail: 'Solo se pueden editar cotizaciones en estado "Cotización".',
-            life: 4000
-        });
-        return;
-    }
-
     // Preparar formEdit desde los datos actuales
     formEdit.codigo = cotizacion.value.codigo || `COT-${String(cotizacion.value.id).padStart(3, '0')}`;
     formEdit.tipo_evento_id = cotizacion.value.evento?.id || cotizacion.value.evento_id;
@@ -2897,11 +2918,11 @@ watch([() => formEdit.fecha_ini, () => formEdit.fecha_fin], ([newIni, newFin]) =
 
         if (diffDays > 0) {
             // Actualizar días en espacios
-            if (!bloqueados.value.dias) formEdit.espacios.forEach(esp => {
+            formEdit.espacios.forEach(esp => {
                 esp.dias = diffDays;
             });
             // Actualizar días en servicios (los que no son por evento)
-            if (!bloqueados.value.servicios) formEdit.servicios.forEach(s => {
+            formEdit.servicios.forEach(s => {
                 const sv = serviciosDisponibles.value.find(serv => Number(serv.id) === Number(s.servicio_id));
                 if (sv && !sv.porEv) {
                     s.dias = diffDays;
@@ -2968,11 +2989,8 @@ const guardarVersionEditada = async () => {
             }))
         };
 
-        // Días y servicios bloqueados no se envían: conservan su precio aplicado
-        if (bloqueados.value.dias) delete payload.tarifas;
-        if (bloqueados.value.servicios) delete payload.servicios;
-
-        await cotizacionServices.actualizar(cotizacion.value.id, payload);
+        // Con los datos base cerrados solo se envían las fases
+        await cotizacionServices.actualizar(cotizacion.value.id, motivoCierre.value ? { fases: payload.fases, motivo: payload.motivo } : payload);
 
         toast.add({
             severity: 'success',

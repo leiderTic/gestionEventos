@@ -6,14 +6,13 @@
             <span class="text-xs font-semibold text-surface-500 dark:text-surface-400">Antes y después del evento</span>
         </div>
         <p class="m-0 text-xs font-semibold text-surface-500 dark:text-surface-400">
-            Puede dejarlas vacías si aún no se conocen. <span v-if="exigidas">{{ exigidas }} se piden al generar el Acta.</span>
+            Puede dejarlas vacías si aún no se conocen. <span v-if="exigidas">{{ exigidas }} deben estar registrados antes de generar el Acta.</span>
         </p>
         <small v-if="errores.fases" data-error-campo="fases" class="block text-xs font-semibold text-red-600 dark:text-red-400">{{ errores.fases }}</small>
 
         <div v-for="(fila, idx) in modelValue" :key="fila.fase_ocupacion_id" class="grid grid-cols-1 sm:grid-cols-[8rem_1fr_1fr] gap-2 sm:gap-3 items-start">
             <span class="text-sm font-semibold text-surface-800 dark:text-surface-100 sm:pt-2">
                 {{ nombreFase(fila.fase_ocupacion_id) }}
-                <i v-if="bloqueo(fila)" v-tooltip.top="`Figura en un documento firmado: ${bloqueo(fila)}`" class="pi pi-lock text-xs text-surface-400" />
             </span>
             <div>
                 <DatePicker
@@ -24,7 +23,7 @@
                     fluid
                     placeholder="Inicio"
                     dateFormat="dd/mm/yy"
-                    :disabled="disabled || !!bloqueo(fila)"
+                    :disabled="disabled"
                     :invalid="!!errores[`fases.${idx}.fecha_inicio`]"
                 />
                 <small v-if="errores[`fases.${idx}.fecha_inicio`]" :data-error-campo="`fases.${idx}.fecha_inicio`" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores[`fases.${idx}.fecha_inicio`] }}</small>
@@ -39,7 +38,7 @@
                     placeholder="Fin"
                     dateFormat="dd/mm/yy"
                     :minDate="fila.fecha_inicio || undefined"
-                    :disabled="disabled || !!bloqueo(fila)"
+                    :disabled="disabled"
                     :invalid="!!errores[`fases.${idx}.fecha_fin`]"
                 />
                 <small v-if="errores[`fases.${idx}.fecha_fin`]" :data-error-campo="`fases.${idx}.fecha_fin`" class="block mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{{ errores[`fases.${idx}.fecha_fin`] }}</small>
@@ -60,16 +59,13 @@ const props = defineProps({
     guardadas: { type: Array, default: () => [] },
     // Errores del 422 con la clave de Laravel (fases.N.fecha_inicio); se quitan al cambiar el valor
     errores: { type: Object, default: () => ({}) },
-    disabled: { type: Boolean, default: false },
-    // Fases que ya no se editan: { MONTAJE: 'título del documento firmado' } (datos_bloqueados del backend)
-    bloqueadas: { type: Object, default: () => ({}) }
+    disabled: { type: Boolean, default: false }
 });
 const emit = defineEmits(['update:modelValue', 'limpiar-error']);
 
 const catalogo = ref([]);
 const fase = (id) => catalogo.value.find((f) => Number(f.id) === Number(id));
 const nombreFase = (id) => fase(id)?.nombre || '';
-const bloqueo = (fila) => props.bloqueadas[fase(fila.fase_ocupacion_id)?.codigo];
 // Se pueden dejar vacías al cotizar; las obligatorias las exige el backend al generar el Acta
 const exigidas = computed(() => catalogo.value.filter((f) => f.obligatoria).map((f) => f.nombre).join(' y '));
 
