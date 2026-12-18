@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Catálogo de documentos financieros que carga UAF (C31, Factura, ...). Cuáles son obligatorios
+ * Catálogo de documentos financieros que carga UAF (C21, Factura, ...). Cuáles son obligatorios
  * para devolver el expediente a Comercial es un dato del catálogo.
  */
 class TipoDocumentoUaf extends Model

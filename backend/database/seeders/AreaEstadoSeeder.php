@@ -28,10 +28,10 @@ class AreaEstadoSeeder extends Seeder
 
         $estados = [
             [1, 'COTIZACION', 'Cotización', 'Solicitud, cotización y documentos firmados'],
-            [2, 'VERIFICACION_UAF', 'Verificación UAF', 'Validación de bouchers y carga de C31 y Factura'],
+            [2, 'VERIFICACION_UAF', 'Verificación UAF', 'Validación de bouchers y carga de C21 y Factura'],
             [3, 'REUNION_OPERATIVA', 'Acta', 'Acta de reunión operativa'],
             [4, 'EN_ESPERA', 'En espera', 'Saldo, garantía y Emisión de Factura de los nuevos depósitos'],
-            [5, 'LIQUIDACION', 'Liquidación', 'Validación de los pagos restantes y carga de C31 y Factura'],
+            [5, 'LIQUIDACION', 'Liquidación', 'Validación de los pagos restantes y carga de C21 y Factura'],
             [6, 'INFORME_INICIO', 'Informe de inicio', 'Informe de inicio del evento'],
             [7, 'REVISION_LEGAL', 'Revisión legal', 'Revisión del informe de inicio y Contrato Administrativo de Arrendamiento'],
             // Última etapa: Logística, Nota a Seguridad, Registro de vehículos, actas de entrega y devolución e Informe de cierre

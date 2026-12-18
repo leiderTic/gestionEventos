@@ -63,7 +63,7 @@
                     <div>
                         <h1 class="!text-xl font-bold text-surface-900 dark:text-surface-0 !m-0">Bandeja Financiera (UAF)</h1>
                         <p class="text-sm text-surface-500 dark:text-surface-400 mt-0.5 m-0">
-                            Validación de vouchers bancarios y carga de C31 y Factura de los expedientes enviados por Comercial.
+                            Validación de vouchers bancarios y carga de C21 y Factura de los expedientes enviados por Comercial.
                         </p>
                     </div>
                     <div class="flex items-center gap-2 w-full md:w-auto">
@@ -184,7 +184,7 @@
                             label="Validar"
                             icon="pi pi-check-square"
                             size="small"
-                            v-tooltip.left="'Validar vouchers y cargar C31 y Factura'"
+                            v-tooltip.left="'Validar vouchers y cargar C21 y Factura'"
                             @click="abrirExpediente(data.id)"
                         />
                         <Button

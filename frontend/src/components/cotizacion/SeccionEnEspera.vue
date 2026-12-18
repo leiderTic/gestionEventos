@@ -194,7 +194,7 @@ const procesandoId = ref(null);
 const enviarAUaf = async () => {
     const ok = await confirmar({
         titulo: '¿Enviar el expediente a UAF?',
-        mensaje: `Pasará a ${estadosStore.porCodigo[ESTADO.LIQUIDACION]?.nombre} para que UAF valide los depósitos y cargue su C31 y Factura.`,
+        mensaje: `Pasará a ${estadosStore.porCodigo[ESTADO.LIQUIDACION]?.nombre} para que UAF valide los depósitos y cargue su C21 y Factura.`,
         aceptar: 'Sí, enviar a UAF',
         severity: 'success',
         icono: 'pi pi-send'

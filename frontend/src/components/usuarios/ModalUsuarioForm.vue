@@ -77,7 +77,7 @@ const catalogoRoles = [
     },
     {
         name: 'Tecnico UAF',
-        desc: 'Verificación de depósitos, C31 y Factura'
+        desc: 'Verificación de depósitos, C21 y Factura'
     },
     {
         name: 'Tecnico Legal',

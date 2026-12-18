@@ -13,7 +13,7 @@ class TipoDocumentoUafSeeder extends Seeder
     public function run(): void
     {
         $tipos = [
-            ['codigo' => 'C31', 'nombre' => 'Comprobante C31', 'nombre_corto' => 'C31', 'descripcion' => 'Registro presupuestario / contable UAF', 'obligatorio' => true, 'orden' => 1],
+            ['codigo' => 'C21', 'nombre' => 'Comprobante C21', 'nombre_corto' => 'C21', 'descripcion' => 'Registro presupuestario / contable UAF', 'obligatorio' => true, 'orden' => 1],
             ['codigo' => 'FACTURA', 'nombre' => 'Factura emitida', 'nombre_corto' => 'Factura', 'descripcion' => 'Factura fiscal emitida por Tesorería', 'obligatorio' => true, 'orden' => 2],
         ];
 

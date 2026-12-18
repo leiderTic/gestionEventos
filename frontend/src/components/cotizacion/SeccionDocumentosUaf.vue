@@ -205,7 +205,7 @@ const getStorageUrl = (path) => {
     return `${baseUrl}/storage/${path.replace(/^\/+/, '')}`;
 };
 
-// Una sección por revisión de UAF (Verificación UAF, Liquidación): cada una con sus bouchers y su propio C31 y Factura
+// Una sección por revisión de UAF (Verificación UAF, Liquidación): cada una con sus bouchers y su propio C21 y Factura
 const props = defineProps({
     cotizacion: {
         type: Object,

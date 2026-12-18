@@ -270,7 +270,7 @@
                         @pago-actualizado="fetchCotizacion"
                     />
 
-                    <!-- SECCIÓN INDEPENDIENTE DE DOCUMENTOS FINANCIEROS UAF (C31 Y FACTURA) -->
+                    <!-- SECCIÓN INDEPENDIENTE DE DOCUMENTOS FINANCIEROS UAF (C21 Y FACTURA) -->
                     <SeccionDocumentosUaf
                         :cotizacion="cotizacion"
                         :etapa="ESTADO.VERIFICACION_UAF"
@@ -300,7 +300,7 @@
                         @ver-pdf="({ titulo, subtitulo, path }) => abrirVisorPdf(titulo, subtitulo, path)"
                     />
 
-                    <!-- LIQUIDACIÓN: SEGUNDO C31 Y FACTURA DE UAF -->
+                    <!-- LIQUIDACIÓN: SEGUNDO C21 Y FACTURA DE UAF -->
                     <SeccionDocumentosUaf
                         :cotizacion="cotizacion"
                         :etapa="ESTADO.LIQUIDACION"

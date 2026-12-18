@@ -23,7 +23,7 @@ class DocumentoUafController extends Controller
             abort(Cotizacion::whereKey($cotizacionId)->exists() ? 403 : 404, 'No tiene acceso a esta cotización.');
         }
 
-        // Cada revisión de UAF (Verificación UAF, Liquidación) carga su propio C31 y Factura
+        // Cada revisión de UAF (Verificación UAF, Liquidación) carga su propio C21 y Factura
         if (!$cotizacion->revisionUafActual()) {
             return response()->json([
                 'message' => 'El expediente no está en revisión de UAF: sus documentos UAF no pueden cargarse ni reemplazarse.',

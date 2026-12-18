@@ -377,7 +377,7 @@ class CotizacionController extends Controller
             );
         }
 
-        // Lo que sube UAF (C31 y Factura) en la revisión en curso no lo ven otros hasta devolverlo a Comercial
+        // Lo que sube UAF (C21 y Factura) en la revisión en curso no lo ven otros hasta devolverlo a Comercial
         $cotizacion->setRelation(
             'documentosUaf',
             $cotizacion->documentosUaf
