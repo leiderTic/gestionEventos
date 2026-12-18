@@ -13,6 +13,7 @@ const openSections = ref({
     comercial: false,
     financiera: false,
     juridica: false,
+    reportes: false,
     recinto: false,
     sistema: false
 });
@@ -117,7 +118,24 @@ const seccionesColapsables = computed(() => {
         });
     }
 
-    // D. Recintos y Catálogos (Administrador)
+    // D. Reportes (Jefe y Administrador)
+    const reportesItems = [];
+    if (authStore.can('reportes.ver')) {
+        reportesItems.push({ label: 'Cartera por técnico', icon: 'pi pi-fw pi-users', to: '/admin/reportes/cartera' });
+        reportesItems.push({ label: 'Avance de expedientes', icon: 'pi pi-fw pi-sort-amount-down', to: '/admin/reportes/avance' });
+        reportesItems.push({ label: 'Pago del anticipo', icon: 'pi pi-fw pi-check-circle', to: '/admin/reportes/anticipo' });
+        reportesItems.push({ label: 'Cotizado y recaudado', icon: 'pi pi-fw pi-wallet', to: '/admin/reportes/recaudacion' });
+    }
+    if (reportesItems.length > 0) {
+        secciones.push({
+            key: 'reportes',
+            label: 'Reportes',
+            icon: 'pi pi-fw pi-chart-pie',
+            items: reportesItems
+        });
+    }
+
+    // E. Recintos y Catálogos (Administrador)
     const recintoItems = [];
     if (authStore.can('catalogos.gestionar')) {
         recintoItems.push({ label: 'Espacios y Tarifas', icon: 'pi pi-fw pi-building', to: '/admin/espacios' });
@@ -133,7 +151,7 @@ const seccionesColapsables = computed(() => {
         });
     }
 
-    // E. Configuración del Sistema (Administrador)
+    // F. Configuración del Sistema (Administrador)
     const sistemaItems = [];
     if (authStore.can('usuarios.gestionar')) {
         sistemaItems.push({ label: 'Usuarios y Roles', icon: 'pi pi-fw pi-users', to: '/admin/usuarios' });

@@ -17,6 +17,10 @@ import UsuarioPerfil from '@/views/admin/perfil/UsuarioPerfil.vue';
 import ClienteList from '@/views/admin/clientes/ClienteList.vue';
 import InstitucionList from '@/views/admin/clientes/InstitucionList.vue';
 import BitacoraList from '@/views/admin/bitacora/BitacoraList.vue';
+import ReporteCartera from '@/views/admin/reportes/ReporteCartera.vue';
+import ReporteAvance from '@/views/admin/reportes/ReporteAvance.vue';
+import ReporteAnticipo from '@/views/admin/reportes/ReporteAnticipo.vue';
+import ReporteRecaudacion from '@/views/admin/reportes/ReporteRecaudacion.vue';
 import { useAuthStore } from '@/stores/auth';
 import { useEstadosStore } from '@/stores/estados';
 
@@ -150,6 +154,12 @@ const routes = [
                     permission: 'usuarios.gestionar'
                 }
             },
+            // Reportes: una hoja por pregunta sobre el desempeño de los técnicos comerciales
+            { path: 'reportes', redirect: { name: 'reporteCartera' } },
+            { path: 'reportes/cartera', name: 'reporteCartera', component: ReporteCartera, meta: { permission: 'reportes.ver' } },
+            { path: 'reportes/avance', name: 'reporteAvance', component: ReporteAvance, meta: { permission: 'reportes.ver' } },
+            { path: 'reportes/anticipo', name: 'reporteAnticipo', component: ReporteAnticipo, meta: { permission: 'reportes.ver' } },
+            { path: 'reportes/recaudacion', name: 'reporteRecaudacion', component: ReporteRecaudacion, meta: { permission: 'reportes.ver' } },
             {
                 path: 'perfil',
                 name: 'perfil',

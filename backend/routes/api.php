@@ -31,6 +31,7 @@ use App\Http\Controllers\TipoDocumentoUafController;
 use App\Http\Controllers\FaseOcupacionController;
 use App\Http\Controllers\CargoController;
 use App\Http\Controllers\AreaController;
+use App\Http\Controllers\ReporteController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('/v1/auth')->group(function () {
@@ -213,6 +214,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Lookups Maestros
     Route::get('bancos', [BancoController::class, 'index']);
     Route::get('estados', [EstadoController::class, 'index']);
+    Route::get('reportes/comercial', [ReporteController::class, 'comercial'])->middleware('permission:reportes.ver');
     Route::get('resultados-habilitacion', [ResultadoHabilitacionController::class, 'index']);
     Route::get('tipos-documento-uaf', [TipoDocumentoUafController::class, 'index']);
     Route::get('fases-ocupacion', [FaseOcupacionController::class, 'index']);

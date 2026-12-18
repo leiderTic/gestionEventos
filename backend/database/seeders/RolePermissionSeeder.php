@@ -34,6 +34,7 @@ class RolePermissionSeeder extends Seeder
             'legal.ver_pagadas',
             'legal.revisar',
             'contratos.gestionar',
+            'reportes.ver',
         ];
 
         foreach ($permisos as $p) {
@@ -46,6 +47,7 @@ class RolePermissionSeeder extends Seeder
                 'cotizaciones.ver_todas',
                 'uaf.ver_con_boucher',
                 'legal.ver_pagadas',
+                'reportes.ver',
             ],
             self::COMERCIAL => [
                 'cotizaciones.ver_propias',
